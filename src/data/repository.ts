@@ -1,0 +1,148 @@
+import {
+  parseBackup,
+  backupSnapshotSchema,
+  restorePreviewSchema,
+  restoreRequestSchema,
+  type LedgerBackup,
+  type RestorePreview,
+  type RestoreRequest,
+} from "../../shared/backup";
+import {
+  accountWriteSchema,
+  categoryWriteSchema,
+  ledgerCatalogSchema,
+  type AccountWrite,
+  type PersonWrite,
+  type CategoryWrite,
+  type LedgerCatalog,
+  personWriteSchema,
+  snapshotResponseSchema,
+  transactionWriteSchema,
+  transactionResponseSchema,
+} from "../../shared/contracts";
+import type { AppState } from "../state/store-model";
+import type { Account, Person, Transaction } from "../types";
+
+export interface FrontendRepository {
+  /** Optional preloaded snapshot for tests or an explicitly provided initial render. */
+  initialSnapshot?: AppState;
+  loadSnapshot: () => Promise<AppState>;
+  exportBackup: () => Promise<LedgerBackup>;
+  previewRestore: (backup: LedgerBackup) => Promise<RestorePreview>;
+  restoreBackup: (request: RestoreRequest) => Promise<AppState>;
+  createTransaction: (transaction: Transaction) => Promise<Transaction>;
+  updateTransaction: (transaction: Transaction) => Promise<Transaction>;
+  deleteTransaction: (id: string) => Promise<void>;
+  createAccount: (account: Account) => Promise<Account>;
+  createPerson: (person: Person) => Promise<Person>;
+  updateAccount: (account: AccountWrite) => Promise<LedgerCatalog>;
+  updatePerson: (person: PersonWrite) => Promise<LedgerCatalog>;
+  saveCategory: (category: CategoryWrite, create: boolean) => Promise<LedgerCatalog>;
+  deleteLedger: (id: string) => Promise<LedgerCatalog>;
+  setLedgerArchived: (id: string, archived: boolean) => Promise<LedgerCatalog>;
+}
+
+export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(...args)): FrontendRepository {
+  async function request<T>(path: string, method = "GET", body?: unknown, timeout = 15_000): Promise<T> {
+    let response: Response;
+    try {
+      response = await fetcher(`/api${path}`, {
+        method,
+        cache: "no-store",
+        credentials: "same-origin",
+        signal: AbortSignal.timeout(timeout),
+        ...(body === undefined
+          ? {}
+          : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      });
+    } catch {
+      throw new Error("Could not reach your ledger. Check the connection and retry.");
+    }
+    if (!response.ok) {
+      let message = "The ledger request failed. Please retry.";
+      try {
+        const result: unknown = await response.json();
+        if (
+          typeof result === "object" &&
+          result !== null &&
+          "error" in result &&
+          typeof result.error === "string"
+        )
+          message = result.error;
+      } catch {
+        /* A proxy or unavailable local API may return HTML. */
+      }
+      throw new Error(message);
+    }
+    if (response.status === 204) return undefined as T;
+    try {
+      return (await response.json()) as T;
+    } catch {
+      throw new Error("The ledger returned an invalid response. Please retry.");
+    }
+  }
+  const draft = (tx: Transaction) =>
+    transactionWriteSchema.parse({
+      id: tx.id,
+      date: tx.date,
+      type: tx.type,
+      description: tx.description,
+      note: tx.note,
+      accountId: tx.accountId,
+      toAccountId: tx.toAccountId,
+      lines: tx.lines,
+    });
+  return {
+    exportBackup: async () => parseBackup(await request("/backup", "GET", undefined, 45_000)),
+    previewRestore: async (backup) =>
+      restorePreviewSchema.parse(await request("/backup/preview", "POST", backup, 45_000)),
+    restoreBackup: async (input) =>
+      backupSnapshotSchema.parse(
+        await request("/backup/restore", "POST", restoreRequestSchema.parse(input), 45_000),
+      ),
+    loadSnapshot: async () => {
+      const snapshot: unknown = await request("/snapshot");
+      const parsed = snapshotResponseSchema.safeParse(snapshot);
+      if (!parsed.success) throw new Error("The ledger returned an invalid snapshot. Please retry.");
+      return parsed.data;
+    },
+    createTransaction: async (tx) =>
+      transactionResponseSchema.parse(await request("/transactions", "POST", draft(tx))),
+    updateTransaction: async (tx) =>
+      transactionResponseSchema.parse(
+        await request(`/transactions/${encodeURIComponent(tx.id)}`, "PUT", draft(tx)),
+      ),
+    deleteTransaction: (id) => request<void>(`/transactions/${encodeURIComponent(id)}`, "DELETE"),
+    createAccount: async (account) =>
+      accountWriteSchema.parse(await request("/accounts", "POST", accountWriteSchema.parse(account))),
+    updateAccount: async (account) =>
+      ledgerCatalogSchema.parse(
+        await request(
+          `/accounts/${encodeURIComponent(account.id)}`,
+          "PUT",
+          accountWriteSchema.parse(account),
+        ),
+      ),
+    updatePerson: async (person) =>
+      ledgerCatalogSchema.parse(
+        await request(`/people/${encodeURIComponent(person.id)}`, "PUT", personWriteSchema.parse(person)),
+      ),
+    saveCategory: async (category, create) =>
+      ledgerCatalogSchema.parse(
+        await request(
+          create ? "/categories" : `/categories/${encodeURIComponent(category.id)}`,
+          create ? "POST" : "PUT",
+          categoryWriteSchema.parse(category),
+        ),
+      ),
+    deleteLedger: async (id) =>
+      ledgerCatalogSchema.parse(await request(`/ledgers/${encodeURIComponent(id)}`, "DELETE")),
+    setLedgerArchived: async (id, archived) =>
+      ledgerCatalogSchema.parse(
+        await request(`/ledgers/${encodeURIComponent(id)}/archive`, "PUT", { archived }),
+      ),
+    createPerson: async (person) =>
+      personWriteSchema.parse(await request("/people", "POST", personWriteSchema.parse(person))),
+  };
+}
+export const apiRepository = createApiRepository();

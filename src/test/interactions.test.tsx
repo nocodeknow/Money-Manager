@@ -1,0 +1,195 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { Button, Modal } from "../components/ui";
+import { Combobox } from "../components/ui/combobox";
+import { AddTransactionDialog } from "../features/transactions/add-transaction-dialog";
+import { StoreProvider } from "../store";
+
+function ModalExample({ busy = false }: { busy?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Open dialog</Button>
+      {open && (
+        <Modal
+          title="Test dialog"
+          description="Dialog test"
+          busy={busy}
+          onClose={() => setOpen(false)}
+          footer={<Button onClick={() => setOpen(false)}>Done</Button>}
+        >
+          <input aria-label="Name" />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+describe("dialog interactions", () => {
+  it("focuses content, traps Tab and restores the trigger after Escape", async () => {
+    const user = userEvent.setup();
+    render(<ModalExample />);
+    const trigger = screen.getByRole("button", { name: "Open dialog" });
+    await user.click(trigger);
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await user.click(trigger);
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Close dialog" })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Done" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
+  });
+  it("blocks Escape and close while busy", async () => {
+    const user = userEvent.setup();
+    render(<ModalExample busy />);
+    await user.click(screen.getByRole("button", { name: "Open dialog" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close dialog" })).toBeDisabled();
+  });
+});
+
+describe("searchable dropdown preview", () => {
+  it("filters options, selects by keyboard and restores focus", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Combobox
+        label="Account"
+        value=""
+        onChange={onChange}
+        options={[
+          { value: "hdfc", label: "HDFC Savings" },
+          { value: "cash", label: "Cash in hand" },
+        ]}
+      />,
+    );
+    const trigger = screen.getByRole("button", { name: "Account" });
+    await user.click(trigger);
+    await user.type(screen.getByRole("combobox"), "Cash");
+    expect(screen.queryByRole("option", { name: "HDFC Savings" })).not.toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(onChange).toHaveBeenCalledWith("cash");
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+  it("shows empty feedback and Escape closes without selection", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Combobox label="Account" value="" onChange={onChange} options={[{ value: "cash", label: "Cash" }]} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Account" }));
+    await user.type(screen.getByRole("combobox"), "missing");
+    expect(screen.getByRole("status")).toHaveTextContent("No matches found");
+    await user.keyboard("{Escape}");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+});
+
+it("validates a transaction form and submits a valid entry once", async () => {
+  const user = userEvent.setup();
+  const toast = vi.fn();
+  const onClose = vi.fn();
+  render(
+    <StoreProvider>
+      <AddTransactionDialog onClose={onClose} toast={toast} />
+    </StoreProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Add expense" }));
+  expect(await screen.findByText("Enter an amount.")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Amount (INR)" })).toHaveFocus();
+  await user.type(screen.getByRole("textbox", { name: "Amount (INR)" }), "100");
+  await user.type(screen.getByLabelText("Merchant / description"), "Test merchant");
+  await user.click(screen.getByRole("button", { name: "Category" }));
+  await user.type(screen.getByRole("combobox"), "Others");
+  await user.keyboard("{Enter}");
+  await user.click(screen.getByRole("button", { name: "Add expense" }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  expect(toast).toHaveBeenCalledTimes(1);
+});
+
+it("closes a dropdown before its parent dialog when Escape is pressed", async () => {
+  const user = userEvent.setup();
+  render(
+    <Modal title="Nested controls" description="Keyboard test" onClose={vi.fn()}>
+      <Combobox label="Category" value="" onChange={vi.fn()} options={[{ value: "food", label: "Food" }]} />
+    </Modal>,
+  );
+  await user.click(screen.getByRole("button", { name: "Category" }));
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  expect(screen.getByRole("dialog", { name: "Nested controls" })).toBeInTheDocument();
+});
+
+it("uses a native date input and rejects dates outside its bounds", async () => {
+  const { DatePicker } = await import("../components/ui/date-picker");
+  function Example() {
+    const [value, setValue] = useState("2024-02-28");
+    return (
+      <>
+        <DatePicker label="Date" value={value} onChange={setValue} min="2024-02-01" max="2024-03-01" />
+        <output aria-label="Stored date">{value}</output>
+      </>
+    );
+  }
+  render(<Example />);
+  const input = screen.getByLabelText("Date");
+  expect(input).toHaveAttribute("type", "date");
+  expect(input).toHaveAttribute("min", "2024-02-01");
+  expect(input).toHaveAttribute("max", "2024-03-01");
+  fireEvent.change(input, { target: { value: "2024-02-29" } });
+  expect(screen.getByLabelText("Stored date")).toHaveTextContent("2024-02-29");
+  fireEvent.change(input, { target: { value: "2024-03-02" } });
+  expect(input).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByLabelText("Stored date")).toBeEmptyDOMElement();
+});
+
+it("applies and clears a range using native date inputs", async () => {
+  const { DateRangePicker } = await import("../components/ui/date-range-picker");
+  function Example() {
+    const [range, setRange] = useState({ from: "", to: "" });
+    return (
+      <>
+        <DateRangePicker {...range} onChange={setRange} max="2026-06-18" />
+        <output aria-label="Stored range">
+          {range.from}/{range.to}
+        </output>
+      </>
+    );
+  }
+  const user = userEvent.setup();
+  render(<Example />);
+  const trigger = screen.getByRole("button", { name: "Choose date range" });
+  await user.click(trigger);
+  expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-05-18" } });
+  expect(screen.getByLabelText("To")).toHaveAttribute("min", "2026-05-18");
+  fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-06-17" } });
+  expect(screen.getByLabelText("Stored range")).toHaveTextContent("/");
+  await user.click(screen.getByRole("button", { name: "Apply" }));
+  expect(screen.getByLabelText("Stored range")).toHaveTextContent("2026-05-18/2026-06-17");
+  expect(trigger).toHaveTextContent("18-05-2026 – 17-06-2026");
+  await waitFor(() => expect(trigger).toHaveFocus());
+  await user.click(trigger);
+  await user.click(screen.getByRole("button", { name: "Clear dates" }));
+  expect(trigger).toHaveTextContent("Choose dates");
+});
+
+it("rejects future dates in the native date field even without a max", async () => {
+  const { DatePicker } = await import("../components/ui/date-picker");
+  const { TODAY, addDays } = await import("../lib/format");
+  const onChange = vi.fn();
+  render(<DatePicker label="Date" value="" onChange={onChange} />);
+  const input = screen.getByLabelText("Date");
+  expect(input).toHaveAttribute("max", TODAY);
+  fireEvent.change(input, { target: { value: addDays(TODAY, 1) } });
+  expect(input).toHaveAttribute("aria-invalid", "true");
+  expect(onChange).toHaveBeenLastCalledWith("");
+});

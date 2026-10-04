@@ -1,0 +1,131 @@
+import { type LucideIcon } from "lucide-react";
+import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { cn } from "../../utils/cn";
+import { FieldContext, useField } from "./field-context";
+
+export const inputCls =
+  "h-9 w-full rounded-lg border border-sand-7 bg-surface px-3 text-sm text-sand-12 placeholder:text-sand-10 hover:border-sand-8 focus:border-teal-9 focus:outline-2 focus:outline-teal-9/40 disabled:bg-sand-3 disabled:text-sand-10 disabled:cursor-not-allowed aria-[invalid=true]:border-red-9";
+
+export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  const field = useField();
+  return (
+    <input
+      id={field?.id}
+      aria-invalid={field?.invalid || undefined}
+      aria-describedby={field?.describedBy}
+      className={cn(inputCls, className)}
+      {...rest}
+    />
+  );
+}
+
+export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const field = useField();
+  return (
+    <textarea
+      id={field?.id}
+      aria-invalid={field?.invalid || undefined}
+      aria-describedby={field?.describedBy}
+      className={cn(inputCls, "h-auto min-h-[64px] py-2 resize-y", className)}
+      {...rest}
+    />
+  );
+}
+
+export function Field({
+  label,
+  error,
+  hint,
+  htmlFor,
+  children,
+  className,
+  hideLabel = false,
+}: {
+  label: string;
+  hideLabel?: boolean;
+  error?: string;
+  hint?: string;
+  htmlFor: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <FieldContext.Provider
+      value={{
+        id: htmlFor,
+        label,
+        invalid: !!error,
+        describedBy: error ? `${htmlFor}-err` : hint ? `${htmlFor}-hint` : undefined,
+      }}
+    >
+      <div className={className}>
+        <label
+          htmlFor={htmlFor}
+          className={hideLabel ? "sr-only" : "mb-1.5 block text-[13px] font-medium text-sand-12"}
+        >
+          {label}
+        </label>
+        {children}
+        {error ? (
+          <p id={`${htmlFor}-err`} role="alert" className="mt-1.5 text-xs font-medium text-red-11">
+            {error}
+          </p>
+        ) : hint ? (
+          <p id={`${htmlFor}-hint`} className="mt-1.5 text-xs text-sand-11">
+            {hint}
+          </p>
+        ) : null}
+      </div>
+    </FieldContext.Provider>
+  );
+}
+
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  size = "md",
+  className,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string; icon?: LucideIcon }[];
+  label: string;
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  const name = useId();
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={cn("inline-flex rounded-lg bg-sand-4 p-0.5", className)}
+    >
+      {options.map((o) => {
+        const Icon = o.icon;
+        return (
+          <label key={o.value} className="relative cursor-pointer">
+            <input
+              type="radio"
+              name={name}
+              value={o.value}
+              checked={value === o.value}
+              onChange={() => onChange(o.value)}
+              className="peer sr-only"
+            />
+            <span
+              className={cn(
+                "flex items-center gap-1.5 rounded-md font-medium text-sand-11 transition-colors hover:text-sand-12 peer-checked:bg-surface peer-checked:text-sand-12 peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-9",
+                size === "sm" ? "h-7 px-2.5 text-[13px]" : "h-8 px-3 text-sm",
+              )}
+            >
+              {Icon && <Icon className="size-3.5" aria-hidden />}
+              {o.label}
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}

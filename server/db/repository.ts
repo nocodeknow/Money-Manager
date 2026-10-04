@@ -1,0 +1,233 @@
+import { asc } from "drizzle-orm";
+import type { Account, Category, Person, Transaction } from "../../src/types";
+import { createDatabase } from "./client";
+import { fromPaise } from "./money";
+import { ledgers, ledgerState } from "./schema";
+import type { LedgerCatalog } from "../../shared/contracts";
+import type { LedgerRow, TransactionRow, JournalLineRow } from "./schema";
+import type { LedgerSnapshot } from "./snapshot";
+
+// Pack bounded groups in SQLite to avoid thousands of per-cell ORM conversions
+// in the Worker. At 32 records, even maximum-length escaped notes stay below D1's
+// 2 MB string limit. Identifiers and expressions below are fixed code literals.
+function packedQuery(
+  binding: D1Database,
+  columns: Record<string, string>,
+  from: string,
+  order: string,
+  transactionId?: string,
+) {
+  const selection = Object.entries(columns)
+    .map(([name, expression]) => `${expression} AS ${name}`)
+    .join(",");
+  const object = Object.keys(columns)
+    .map((name) => `'${name}',${name}`)
+    .join(",");
+  const statement = binding.prepare(`
+    SELECT json_group_array(json_object(${object}) ORDER BY snapshot_position) AS data
+    FROM (SELECT ${selection}, row_number() OVER (ORDER BY ${order}) AS snapshot_position ${from})
+    GROUP BY CAST((snapshot_position - 1) / 32 AS INTEGER)
+    ORDER BY CAST((snapshot_position - 1) / 32 AS INTEGER)`);
+  return transactionId === undefined ? statement : statement.bind(transactionId);
+}
+function snapshotQueries(binding: D1Database, transactionId?: string) {
+  const filter = transactionId === undefined ? "" : " AND t.id = ?";
+  return [
+    packedQuery(
+      binding,
+      {
+        id: "id",
+        kind: "kind",
+        name: "name",
+        accountKind: "account_kind",
+        detail: "detail",
+        parentId: "parent_id",
+        openingBalancePaise: "opening_balance_paise",
+        openedOn: "opened_on",
+        archived: "archived",
+        sortOrder: "sort_order",
+      },
+      "FROM ledgers",
+      "sort_order",
+    ),
+    packedQuery(
+      binding,
+      {
+        id: "t.id",
+        date: "t.date",
+        type: "t.type",
+        description: "t.description",
+        note: "t.note",
+        source: "t.source",
+        accountId: "t.account_id",
+        toAccountId: "t.to_account_id",
+        posted: "t.posted",
+      },
+      `FROM transactions t WHERE t.posted = 1${filter}`,
+      "t.date DESC,t.id DESC",
+      transactionId,
+    ),
+    packedQuery(
+      binding,
+      {
+        transactionId: "j.transaction_id",
+        position: "j.position",
+        ledgerId: "j.ledger_id",
+        debitPaise: "j.debit_paise",
+        creditPaise: "j.credit_paise",
+      },
+      `FROM journal_lines j JOIN transactions t ON t.id = j.transaction_id WHERE t.posted = 1${filter}`,
+      "j.position,j.transaction_id",
+      transactionId,
+    ),
+  ];
+}
+function unpack<T>(result: D1Result<{ data: string }>): T[] {
+  return result.results.flatMap((row) => JSON.parse(row.data) as T[]);
+}
+function unpackSnapshot(results: D1Result<{ data: string }>[]) {
+  return snapshotFromRows(
+    unpack<LedgerRow>(results[0]),
+    unpack<TransactionRow>(results[1]),
+    unpack<JournalLineRow>(results[2]),
+  );
+}
+
+/** A consistent database snapshot; batches prevent reads spanning concurrent edits. */
+export async function loadSnapshot(binding: D1Database, transactionId?: string): Promise<LedgerSnapshot> {
+  return unpackSnapshot(await binding.batch<{ data: string }>(snapshotQueries(binding, transactionId)));
+}
+
+export async function loadSnapshotWithState(binding: D1Database) {
+  const results = await binding.batch<{ data: string }>([
+    ...snapshotQueries(binding),
+    binding.prepare(`SELECT json_object('id',id,'revision',revision,'lastRestoreId',last_restore_id,
+      'lastRestoreHash',last_restore_hash,'lastRestoreRevision',last_restore_revision) AS data
+      FROM ledger_state WHERE id = 1`),
+  ]);
+  if (!results[3].results[0]) throw new Error("Missing ledger revision. Apply database migrations.");
+  const state = JSON.parse(results[3].results[0].data) as typeof ledgerState.$inferSelect;
+  return { snapshot: unpackSnapshot(results), state };
+}
+
+type RestoreState = typeof ledgerState.$inferSelect;
+export async function loadRestoreState(binding: D1Database): Promise<RestoreState> {
+  const state = await binding
+    .prepare(
+      `SELECT id, revision, last_restore_id AS lastRestoreId,
+    last_restore_hash AS lastRestoreHash, last_restore_revision AS lastRestoreRevision
+    FROM ledger_state WHERE id = 1`,
+    )
+    .first<RestoreState>();
+  if (!state) throw new Error("Missing ledger revision. Apply database migrations.");
+  return state;
+}
+
+/** Counts and revision in one consistent statement; review needs no financial text. */
+export async function loadLedgerSummary(binding: D1Database) {
+  const summary = await binding
+    .prepare(
+      `SELECT revision,
+    (SELECT count(*) FROM ledgers WHERE kind = 'asset') AS accounts,
+    (SELECT count(*) FROM ledgers WHERE kind = 'person') AS people,
+    (SELECT count(*) FROM ledgers WHERE kind IN ('expense','income')) AS categories,
+    (SELECT count(*) FROM transactions WHERE posted = 1) AS transactions,
+    (SELECT count(*) FROM journal_lines j JOIN transactions t ON t.id = j.transaction_id WHERE t.posted = 1) AS allocations,
+    (SELECT count(*) FROM ledgers WHERE archived = 1) AS archived
+    FROM ledger_state WHERE id = 1`,
+    )
+    .first<{
+      revision: number;
+      accounts: number;
+      people: number;
+      categories: number;
+      transactions: number;
+      allocations: number;
+      archived: number;
+    }>();
+  if (!summary) throw new Error("Missing ledger revision. Apply database migrations.");
+  const { revision, ...current } = summary;
+  return { revision, current };
+}
+
+function snapshotFromRows(
+  ledgerRows: LedgerRow[],
+  txRows: TransactionRow[],
+  lineRows: JournalLineRow[],
+): LedgerSnapshot {
+  const { accounts, people, categories } = catalogFromRows(ledgerRows);
+  const kinds = new Map(ledgerRows.map((row) => [row.id, row.kind]));
+  const linesByTx = new Map<string, typeof lineRows>();
+  for (const line of lineRows) {
+    const lines = linesByTx.get(line.transactionId) ?? [];
+    lines.push(line);
+    linesByTx.set(line.transactionId, lines);
+  }
+  const result: Transaction[] = txRows.map((row) => {
+    const lines = linesByTx.get(row.id) ?? [];
+    const categoryIds = lines
+      .filter((line) => ["expense", "income"].includes(kinds.get(line.ledgerId)!))
+      .map((line) => line.ledgerId);
+    return {
+      id: row.id,
+      date: row.date,
+      type: row.type,
+      description: row.description,
+      amount: fromPaise(lines.reduce((sum, line) => sum + line.creditPaise, 0)),
+      accountId: row.accountId,
+      ...(row.toAccountId !== null ? { toAccountId: row.toAccountId } : {}),
+      ...(categoryIds[0] ? { categoryId: categoryIds[0], categoryIds } : {}),
+      ...(row.note !== null ? { note: row.note } : {}),
+      source: row.source,
+      lines: lines.map((line) => ({
+        ledgerId: line.ledgerId,
+        debit: fromPaise(line.debitPaise),
+        credit: fromPaise(line.creditPaise),
+      })),
+    };
+  });
+  return { accounts, people, categories, transactions: result };
+}
+
+export function catalogFromRows(ledgerRows: LedgerRow[]): LedgerCatalog {
+  const accounts: Account[] = [];
+  const people: Person[] = [];
+  const categories: Category[] = [];
+  for (const row of ledgerRows) {
+    if (row.kind === "asset") {
+      if (!row.accountKind || !row.openedOn) throw new Error("Invalid stored account.");
+      accounts.push({
+        id: row.id,
+        name: row.name,
+        kind: row.accountKind,
+        openingBalance: fromPaise(row.openingBalancePaise),
+        openedOn: row.openedOn,
+        ...(row.detail !== null ? { detail: row.detail } : {}),
+        ...(row.archived ? { archived: true } : {}),
+      });
+    } else if (row.kind === "person") {
+      if (!row.openedOn) throw new Error("Invalid stored person.");
+      people.push({
+        id: row.id,
+        name: row.name,
+        openingBalance: fromPaise(row.openingBalancePaise),
+        openedOn: row.openedOn,
+        ...(row.archived ? { archived: true } : {}),
+      });
+    } else {
+      categories.push({
+        id: row.id,
+        name: row.name,
+        kind: row.kind,
+        parentId: row.parentId,
+        ...(row.archived ? { archived: true } : {}),
+      });
+    }
+  }
+  return { accounts, people, categories };
+}
+export async function loadCatalog(binding: D1Database): Promise<LedgerCatalog> {
+  return catalogFromRows(
+    await createDatabase(binding).select().from(ledgers).orderBy(asc(ledgers.sortOrder)),
+  );
+}

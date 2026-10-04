@@ -1,0 +1,169 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+  type AnySQLiteColumn,
+} from "drizzle-orm/sqlite-core";
+
+// Up to ₹90 billion per allocation; 100 allocations still sum safely in JavaScript.
+import { MAX_PAISE } from "../../shared/money";
+export { MAX_PAISE } from "../../shared/money";
+export const MAX_JOURNAL_LINES = 100;
+
+export const ledgers = sqliteTable(
+  "ledgers",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind", { enum: ["asset", "person", "expense", "income"] }).notNull(),
+    name: text("name").notNull(),
+    accountKind: text("account_kind", {
+      enum: ["bank", "cash", "wallet", "giftcard", "other"],
+    }),
+    detail: text("detail"),
+    parentId: text("parent_id").references((): AnySQLiteColumn => ledgers.id, {
+      onDelete: "restrict",
+    }),
+    openingBalancePaise: integer("opening_balance_paise").notNull().default(0),
+    openedOn: text("opened_on"),
+    archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+    sortOrder: integer("sort_order").notNull(),
+  },
+  (t) => [
+    index("ledgers_kind_order_idx").on(t.kind, t.sortOrder),
+    index("ledgers_parent_idx").on(t.parentId),
+    check("ledger_kind", sql`${t.kind} IN ('asset', 'person', 'expense', 'income')`),
+    check(
+      "ledger_id",
+      sql`length(${t.id}) BETWEEN 5 AND 120 AND (
+        (${t.kind} = 'asset' AND substr(${t.id}, 1, 4) = 'acc_') OR
+        (${t.kind} = 'person' AND substr(${t.id}, 1, 4) = 'per_') OR
+        (${t.kind} = 'expense' AND substr(${t.id}, 1, 4) = 'exp_') OR
+        (${t.kind} = 'income' AND substr(${t.id}, 1, 4) = 'inc_'))`,
+    ),
+    check("ledger_name", sql`length(trim(${t.name})) BETWEEN 1 AND 120`),
+    check("ledger_detail", sql`${t.detail} IS NULL OR length(${t.detail}) <= 1000`),
+    check("ledger_order", sql`typeof(${t.sortOrder}) = 'integer' AND ${t.sortOrder} >= 0`),
+    check("ledger_archived", sql`${t.archived} IN (0, 1)`),
+    check(
+      "opening_money",
+      sql`typeof(${t.openingBalancePaise}) = 'integer'
+        AND ${t.openingBalancePaise} BETWEEN ${sql.raw(String(-MAX_PAISE))} AND ${sql.raw(String(MAX_PAISE))}`,
+    ),
+    check(
+      "ledger_shape",
+      sql`(${t.kind} = 'asset' AND ${t.accountKind} IS NOT NULL
+          AND ${t.accountKind} IN ('bank','cash','wallet','giftcard','other') AND ${t.parentId} IS NULL) OR
+        (${t.kind} = 'person' AND ${t.accountKind} IS NULL AND ${t.parentId} IS NULL) OR
+        (${t.kind} IN ('expense','income') AND ${t.accountKind} IS NULL
+          AND ${t.openingBalancePaise} = 0 AND ${t.openedOn} IS NULL)`,
+    ),
+    check(
+      "opening_date",
+      sql`${t.kind} IN ('expense','income') OR (${t.openedOn} IS NOT NULL
+        AND ${t.openedOn} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND ${t.openedOn} >= '0001-01-01' AND date(${t.openedOn}, '+0 days') IS ${t.openedOn})`,
+    ),
+  ],
+);
+
+export const transactions = sqliteTable(
+  "transactions",
+  {
+    id: text("id").primaryKey(),
+    date: text("date").notNull(),
+    type: text("type", { enum: ["expense", "income", "transfer", "split"] }).notNull(),
+    description: text("description").notNull(),
+    note: text("note"),
+    source: text("source", { enum: ["manual", "import"] }).notNull(),
+    // Display hints preserve existing imported rows. Money/category totals come from lines.
+    accountId: text("account_id")
+      .notNull()
+      .references(() => ledgers.id, { onDelete: "restrict" }),
+    toAccountId: text("to_account_id").references(() => ledgers.id, { onDelete: "restrict" }),
+    // Set only by the final statement of an atomic batch, after line validation.
+    posted: integer("posted", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [
+    index("transactions_date_idx").on(t.posted, t.date, t.id),
+    index("transactions_type_date_idx").on(t.posted, t.type, t.date),
+    check("transaction_id", sql`length(${t.id}) BETWEEN 1 AND 120`),
+    check("transaction_type", sql`${t.type} IN ('expense','income','transfer','split')`),
+    check("transaction_source", sql`${t.source} IN ('manual','import')`),
+    check("transaction_description", sql`length(trim(${t.description})) BETWEEN 1 AND 500`),
+    check("transaction_note", sql`${t.note} IS NULL OR length(${t.note}) <= 4000`),
+    check("transaction_posted", sql`${t.posted} IN (0, 1)`),
+    check(
+      "transaction_date",
+      sql`${t.date} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND ${t.date} >= '0001-01-01' AND date(${t.date}, '+0 days') IS ${t.date}`,
+    ),
+  ],
+);
+
+export const journalLines = sqliteTable(
+  "journal_lines",
+  {
+    transactionId: text("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    ledgerId: text("ledger_id")
+      .notNull()
+      .references(() => ledgers.id, { onDelete: "restrict" }),
+    debitPaise: integer("debit_paise").notNull(),
+    creditPaise: integer("credit_paise").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.transactionId, t.position] }),
+    uniqueIndex("journal_transaction_ledger_idx").on(t.transactionId, t.ledgerId),
+    index("journal_ledger_idx").on(t.ledgerId, t.transactionId),
+    check("line_position", sql`typeof(${t.position}) = 'integer' AND ${t.position} BETWEEN 0 AND 99`),
+    check(
+      "line_money",
+      sql`typeof(${t.debitPaise}) = 'integer' AND typeof(${t.creditPaise}) = 'integer'
+        AND ${t.debitPaise} BETWEEN 0 AND ${sql.raw(String(MAX_PAISE))}
+        AND ${t.creditPaise} BETWEEN 0 AND ${sql.raw(String(MAX_PAISE))}
+        AND ((${t.debitPaise} > 0 AND ${t.creditPaise} = 0)
+          OR (${t.creditPaise} > 0 AND ${t.debitPaise} = 0))`,
+    ),
+  ],
+);
+
+// An installation is one ledger. No users, tenants or authentication data in backups.
+export const bootstrap = sqliteTable(
+  "bootstrap",
+  {
+    id: integer("id").primaryKey(),
+    fingerprint: text("fingerprint").notNull(),
+    appliedAt: text("applied_at").notNull(),
+  },
+  (t) => [check("bootstrap_singleton", sql`${t.id} = 1`)],
+);
+
+export type LedgerRow = typeof ledgers.$inferSelect;
+export type TransactionRow = typeof transactions.$inferSelect;
+export type JournalLineRow = typeof journalLines.$inferSelect;
+
+// Revision guards full-ledger replacement. Restore receipts make uncertain retries safe.
+export const ledgerState = sqliteTable(
+  "ledger_state",
+  {
+    id: integer("id").primaryKey(),
+    revision: integer("revision").notNull().default(0),
+    lastRestoreId: text("last_restore_id"),
+    lastRestoreHash: text("last_restore_hash"),
+    lastRestoreRevision: integer("last_restore_revision"),
+  },
+  (t) => [
+    check("ledger_state_singleton", sql`${t.id} = 1`),
+    check(
+      "ledger_revision",
+      sql`typeof(${t.revision}) = 'integer' AND ${t.revision} BETWEEN 0 AND 9007199254740991`,
+    ),
+  ],
+);

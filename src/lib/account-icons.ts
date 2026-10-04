@@ -1,0 +1,40 @@
+import amazon from "../../SVG/amazon_icon.svg?url";
+import cash from "../../SVG/cash_icon.svg?url";
+import flipkart from "../../SVG/flipkart_icon.svg?url";
+import hdfc from "../../SVG/hdfc_icon.svg?url";
+import kotak from "../../SVG/kotak_811_icon.svg?url";
+import myntra from "../../SVG/myntra_icon.svg?url";
+import payzapp from "../../SVG/payzapp_icon.svg?url";
+import sbi from "../../SVG/sbi_icon.svg?url";
+import type { Account } from "../types";
+
+/** Keep artwork references in one place; stable IDs preserve icons when accounts are renamed. */
+const accountArtwork: Record<string, string> = {
+  acc_amazon: amazon,
+  acc_cash: cash,
+  acc_flipkart: flipkart,
+  acc_hdfc: hdfc,
+  acc_kotak: kotak,
+  acc_myntra: myntra,
+  acc_payzapp: payzapp,
+  acc_sbi: sbi,
+};
+
+const namedArtwork: Record<string, string> = {
+  amazon,
+  cash,
+  flipkart,
+  hdfc,
+  hdfcbank: hdfc,
+  kotak,
+  kotak811: kotak,
+  kotakbank: kotak,
+  myntra,
+  payzapp,
+  sbi,
+  statebankofindia: sbi,
+};
+
+export function accountIconSource(account: Pick<Account, "id" | "name">): string | undefined {
+  return accountArtwork[account.id] ?? namedArtwork[account.name.toLowerCase().replace(/[^a-z0-9]/g, "")];
+}

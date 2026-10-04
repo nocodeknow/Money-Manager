@@ -1,0 +1,125 @@
+import { eq, sql } from "drizzle-orm";
+import type { AccountWrite, PersonWrite, TransactionWrite } from "../../shared/contracts";
+import { categoryIsArchived } from "../../shared/categories";
+import { createDatabase, prepareQuery } from "../db/client";
+import { fromPaise, toPaise } from "../db/money";
+import { loadSnapshot } from "../db/repository";
+import { journalLines, ledgers, transactions } from "../db/schema";
+import { normalizeSnapshot } from "../db/snapshot";
+import { ApiError } from "./errors";
+
+export async function saveTransaction(
+  binding: D1Database,
+  input: TransactionWrite,
+  mode: "create" | "update",
+) {
+  const snapshot = await loadSnapshot(binding, input.id);
+  const original = snapshot.transactions[0];
+  if (mode === "update" && !original)
+    throw new ApiError(404, "Transaction no longer exists. Reload your ledger.");
+  const allLedgers = [...snapshot.accounts, ...snapshot.people, ...snapshot.categories];
+  const previousIds = new Set(original?.lines.map((line) => line.ledgerId));
+  for (const line of input.lines) {
+    const ledger = allLedgers.find((record) => record.id === line.ledgerId);
+    if (!ledger) throw new ApiError(400, "An allocation references a ledger that does not exist.");
+    const category = snapshot.categories.find((record) => record.id === ledger.id);
+    if ("openedOn" in ledger && input.date < ledger.openedOn)
+      throw new ApiError(400, "Transaction date cannot be before a ledger's opening date.");
+    const archived = category ? categoryIsArchived(category.id, snapshot.categories) : ledger.archived;
+    if (archived && (!original || !previousIds.has(ledger.id)))
+      throw new ApiError(400, "Archived ledgers cannot be used in new allocations.");
+    if (
+      category &&
+      snapshot.categories.some((child) => child.parentId === category.id) &&
+      (!original || !previousIds.has(ledger.id))
+    )
+      throw new ApiError(400, "Choose a category without subcategories for new allocations.");
+  }
+  let tx;
+  try {
+    tx = normalizeSnapshot({
+      ...snapshot,
+      transactions: [
+        {
+          ...input,
+          amount: fromPaise(input.lines.reduce((total, line) => total + toPaise(line.credit), 0)),
+          source: original?.source ?? "manual",
+        },
+      ],
+    }).transactions[0];
+  } catch (error) {
+    throw new ApiError(400, error instanceof Error ? error.message : "Invalid transaction.");
+  }
+  // A repeated create with the same stable client ID is safe after an uncertain network response.
+  if (mode === "create" && original) {
+    if (JSON.stringify(tx) === JSON.stringify(original)) return { transaction: original, created: false };
+    throw new ApiError(409, "A different transaction already uses this ID.");
+  }
+  const db = createDatabase(binding);
+  const statements: D1PreparedStatement[] = [];
+  const add = (query: Parameters<typeof prepareQuery>[1]) => statements.push(prepareQuery(binding, query));
+  const header = {
+    date: tx.date,
+    type: tx.type,
+    description: tx.description,
+    note: tx.note ?? null,
+    source: tx.source,
+    accountId: tx.accountId,
+    toAccountId: tx.toAccountId ?? null,
+  };
+  if (mode === "update") {
+    add(db.update(transactions).set({ posted: false }).where(eq(transactions.id, tx.id)));
+    add(db.delete(journalLines).where(eq(journalLines.transactionId, tx.id)));
+    add(db.update(transactions).set(header).where(eq(transactions.id, tx.id)));
+  } else add(db.insert(transactions).values({ id: tx.id, ...header }));
+  for (let offset = 0; offset < tx.lines.length; offset += 20) {
+    add(
+      db.insert(journalLines).values(
+        tx.lines.slice(offset, offset + 20).map((line, index) => ({
+          transactionId: tx.id,
+          position: offset + index,
+          ledgerId: line.ledgerId,
+          debitPaise: toPaise(line.debit),
+          creditPaise: toPaise(line.credit),
+        })),
+      ),
+    );
+  }
+  add(db.update(transactions).set({ posted: true }).where(eq(transactions.id, tx.id)));
+  await binding.batch(statements);
+  return { transaction: tx, created: mode === "create" };
+}
+
+export async function addLedger(
+  binding: D1Database,
+  input: AccountWrite | PersonWrite,
+  kind: "asset" | "person",
+) {
+  const db = createDatabase(binding);
+  const existing = await db.select().from(ledgers).where(eq(ledgers.id, input.id)).get();
+  if (existing) {
+    const snapshot = await loadSnapshot(binding, "__metadata__");
+    const record = (kind === "asset" ? snapshot.accounts : snapshot.people).find(
+      (ledger) => ledger.id === input.id,
+    );
+    if (record && JSON.stringify(record) === JSON.stringify(input)) return record;
+    throw new ApiError(409, "A different ledger already uses this ID.");
+  }
+  const duplicate = await db
+    .select({ id: ledgers.id })
+    .from(ledgers)
+    .where(sql`${ledgers.kind} IN ('asset','person') AND lower(${ledgers.name}) = lower(${input.name})`)
+    .limit(1);
+  if (duplicate.length) throw new ApiError(409, "An account or person already has this name.");
+  await db.insert(ledgers).values({
+    id: input.id,
+    name: input.name,
+    kind,
+    accountKind: "kind" in input ? input.kind : null,
+    detail: "detail" in input ? input.detail : null,
+    openingBalancePaise: toPaise(input.openingBalance),
+    openedOn: input.openedOn,
+    sortOrder: sql`(SELECT COALESCE(MAX(sort_order), -1) + 1 FROM ledgers)`,
+  });
+  return input;
+}

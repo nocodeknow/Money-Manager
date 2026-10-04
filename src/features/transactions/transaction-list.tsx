@@ -1,0 +1,404 @@
+import { ArrowDown, ArrowUp, ArrowUpDown, Plus, ReceiptText, Search, SearchX } from "lucide-react";
+import { useMemo, useState } from "react";
+import { TransactionMoney, useAccountLabel } from "../../components/txlist";
+import { AccountSelect } from "../../components/shared";
+import { Button, Card, EmptyState, Input, PageHeader, Segmented, Th, TypeBadge } from "../../components/ui";
+import { DateRangePicker } from "../../components/ui/date-range-picker";
+import { TODAY, addDays, fmtDate, inr } from "../../lib/format";
+import { accountLedger, counterLedgerLabel } from "../../lib/account-ledger";
+import { categoryPath, touches } from "../../lib/ledger";
+import { ledgerDatePresets, ledgerDateRange } from "../../lib/ledger-date-range";
+import { usePageSearch } from "../../navigation";
+import { useLedgerStore } from "../../store";
+import type { TxType } from "../../types";
+import { useUI } from "../../ui-context";
+import { cn } from "../../utils/cn";
+
+type SortKey = "date" | "amount";
+const PAGE = 25;
+
+export function TransactionList({ ledger = false }: { ledger?: boolean }) {
+  const { params, patch } = usePageSearch();
+  const { state } = useLedgerStore();
+  const { openTx, openAdd } = useUI();
+  const { transactions, categories, accounts, people } = state;
+  const selected = ledger ? [...accounts, ...people].find((item) => item.id === params.ledgerId) : undefined;
+  const selectedId = selected?.id;
+  const runningBalances = useMemo(
+    () =>
+      new Map(
+        selected
+          ? accountLedger(selected, transactions, TODAY).entries.map((entry) => [
+              entry.transaction.id,
+              entry.balance,
+            ])
+          : [],
+      ),
+    [selected, transactions],
+  );
+  const label = useAccountLabel();
+
+  const q = params.q ?? "";
+  const type = ledger ? "all" : (params.type ?? "all");
+  const period =
+    ledger && ledgerDatePresets.some((preset) => preset.value === params.period)
+      ? params.period!
+      : ledger
+        ? "15"
+        : "all";
+  const [from, to] = useMemo(
+    () => ledgerDateRange(period, params.from ?? "", params.to ?? "", TODAY),
+    [period, params.from, params.to],
+  );
+  const sort = useMemo<{ key: SortKey; dir: "asc" | "desc" }>(
+    () => ({
+      key: params.sort === "amount" ? "amount" : "date",
+      dir: params.order ?? (ledger ? "asc" : "desc"),
+    }),
+    [params.sort, params.order, ledger],
+  );
+  const openingBalance = useMemo(
+    () =>
+      selected
+        ? from
+          ? accountLedger(selected, transactions, addDays(from, -1)).closingBalance
+          : selected.openingBalance
+        : undefined,
+    [selected, transactions, from],
+  );
+  const setQ = (q: string) => patch({ q });
+  const setType = (type: TxType | "all") => patch({ type });
+  const [limit, setLimit] = useState(PAGE);
+
+  const rows = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    const list = transactions.filter((t) => {
+      if (ledger && (!selectedId || !touches(t, selectedId))) return false;
+      if (ledger && ((from && t.date < from) || (to && t.date > to))) return false;
+      if (type !== "all" && t.type !== type) return false;
+      if (term) {
+        const categoryNames = (t.categoryIds ?? (t.categoryId ? [t.categoryId] : []))
+          .map((id) => categoryPath(id, categories))
+          .join(" ");
+        const hay = `${t.description} ${categoryNames} ${label(t)} ${t.note ?? ""} ${t.amount}`.toLowerCase();
+        if (!hay.includes(term)) return false;
+      }
+      return true;
+    });
+    const mul = sort.dir === "asc" ? 1 : -1;
+    return list.sort((a, b) =>
+      sort.key === "amount"
+        ? (a.amount - b.amount) * mul
+        : a.date === b.date
+          ? ledger
+            ? a.id.localeCompare(b.id) * mul
+            : 0
+          : (a.date < b.date ? -1 : 1) * mul,
+    );
+  }, [transactions, type, q, sort, categories, label, ledger, selectedId, from, to]);
+
+  const active = q || type !== "all" || (ledger && period !== "all");
+  const reset = () => {
+    patch({
+      q: undefined,
+      type: undefined,
+      ...(ledger ? { period: "all", from: undefined, to: undefined } : {}),
+    });
+    setLimit(PAGE);
+  };
+  const toggleSort = (key: SortKey) =>
+    patch({ sort: key, order: sort.key === key && sort.dir === "desc" ? "asc" : "desc" });
+
+  return (
+    <>
+      <PageHeader
+        title={ledger ? "Ledger" : "Transactions"}
+        actions={
+          <Button variant="primary" icon={Plus} onClick={() => openAdd()}>
+            Add transaction
+          </Button>
+        }
+      />
+
+      <Card>
+        <div className="space-y-3 border-b border-sand-5 px-5 py-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-[16rem] flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-sand-10"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                aria-label="Search transactions"
+                placeholder="Search description, category, account or amount"
+                value={q}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                  setLimit(PAGE);
+                }}
+                className="pl-9"
+              />
+            </div>
+            {ledger ? (
+              <div className="w-full sm:w-80">
+                <AccountSelect
+                  id="ledger-selector"
+                  label="Ledger account or person"
+                  placeholder="Choose an account or person…"
+                  accounts={accounts}
+                  people={people}
+                  includePeople
+                  preservedIds={selectedId ? new Set([selectedId]) : undefined}
+                  value={selectedId ?? ""}
+                  onChange={(ledgerId) => {
+                    patch({ ledgerId: ledgerId || undefined });
+                    setLimit(PAGE);
+                  }}
+                />
+              </div>
+            ) : (
+              <Segmented
+                label="Transaction type"
+                value={type}
+                onChange={(v) => {
+                  setType(v);
+                  setLimit(PAGE);
+                }}
+                options={[
+                  { value: "all", label: "All" },
+                  { value: "expense", label: "Expense" },
+                  { value: "income", label: "Income" },
+                  { value: "transfer", label: "Transfer" },
+                  { value: "split", label: "Split" },
+                ]}
+              />
+            )}
+            {active && (
+              <Button variant="ghost" size="sm" onClick={reset}>
+                Clear filters
+              </Button>
+            )}
+          </div>
+          {ledger && (
+            <div className="flex flex-wrap items-center gap-3">
+              {ledgerDatePresets.map((preset) => (
+                <Button
+                  key={preset.value}
+                  variant={period === preset.value ? "primary" : "secondary"}
+                  aria-pressed={period === preset.value}
+                  onClick={() => {
+                    patch({
+                      period: preset.value,
+                      from: preset.value === "custom" ? from || undefined : undefined,
+                      to: preset.value === "custom" ? to || undefined : undefined,
+                    });
+                    setLimit(PAGE);
+                  }}
+                >
+                  {preset.label}
+                </Button>
+              ))}
+              {period === "custom" && (
+                <DateRangePicker
+                  from={from}
+                  to={to}
+                  max={TODAY}
+                  onChange={(range) => {
+                    patch({
+                      period: "custom",
+                      from: range.from || undefined,
+                      to: range.to || undefined,
+                    });
+                    setLimit(PAGE);
+                  }}
+                />
+              )}
+              {selected && openingBalance !== undefined && (
+                <div role="status" aria-label="Ledger opening balance" className="ml-auto text-right text-sm">
+                  <div className="flex flex-wrap justify-end gap-x-3 gap-y-1">
+                    <span className="text-sand-11">
+                      Opening balance as on {fmtDate(from || selected.openedOn)}
+                    </span>
+                    <span className="font-semibold tabular-nums text-sand-12">{inr(openingBalance)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {ledger && !selected ? (
+          <EmptyState
+            icon={ReceiptText}
+            title={params.ledgerId ? "Account or person not found" : "Choose an account or person"}
+            body="Select one account or person to view its entries and running balances."
+          />
+        ) : transactions.length === 0 ? (
+          <EmptyState
+            icon={ReceiptText}
+            title="No transactions yet"
+            body="Add one manually or approve entries from your review inbox."
+          />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title="No transactions match these filters"
+            body="Try clearing the filters or changing the search."
+            action={
+              <Button size="sm" onClick={reset}>
+                Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          <>
+            <div className="overflow-x-auto scroll-thin">
+              <table className="w-full min-w-[760px] text-sm">
+                <caption className="sr-only">{ledger ? "Ledger" : "Transactions"}</caption>
+                <thead>
+                  <tr>
+                    <Th
+                      sort={sort.key === "date" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+                    >
+                      <SortBtn
+                        label="Date"
+                        active={sort.key === "date"}
+                        dir={sort.dir}
+                        onClick={() => toggleSort("date")}
+                      />
+                    </Th>
+                    <Th>Description</Th>
+                    <Th>Category / account</Th>
+                    <Th>Type</Th>
+                    <Th
+                      align="right"
+                      sort={
+                        sort.key === "amount" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"
+                      }
+                    >
+                      <SortBtn
+                        label="Amount"
+                        active={sort.key === "amount"}
+                        dir={sort.dir}
+                        onClick={() => toggleSort("amount")}
+                        right
+                      />
+                    </Th>
+                    {ledger && <Th align="right">Running balance</Th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-sand-4">
+                  {rows.slice(0, limit).map((t) => (
+                    <tr key={t.id} onClick={() => openTx(t.id)} className="cursor-pointer hover:bg-sand-2">
+                      <td className="px-4 py-3 whitespace-nowrap text-sand-11">{fmtDate(t.date)}</td>
+                      <td className="max-w-[20rem] px-4 py-3">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openTx(t.id);
+                          }}
+                          className="block max-w-full truncate text-left font-medium text-sand-12 hover:underline"
+                        >
+                          {t.description}
+                        </button>
+                      </td>
+                      <td className="max-w-[22rem] px-4 py-3 text-sand-12">
+                        {ledger && selectedId ? (
+                          <span
+                            className="block truncate"
+                            title={counterLedgerLabel(t, selectedId, accounts, people, categories)}
+                          >
+                            {counterLedgerLabel(t, selectedId, accounts, people, categories)}
+                          </span>
+                        ) : (
+                          <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                            {(t.type === "expense" || t.type === "income") && (
+                              <span
+                                className="shrink-0"
+                                title={(t.categoryIds ?? (t.categoryId ? [t.categoryId] : []))
+                                  .map((id) => categoryPath(id, categories))
+                                  .join(" · ")}
+                              >
+                                {t.categoryIds && t.categoryIds.length > 1
+                                  ? "Multiple categories"
+                                  : (categories.find((category) => category.id === t.categoryId)?.name ??
+                                    "—")}
+                              </span>
+                            )}
+                            {(t.type === "expense" || t.type === "income") && (
+                              <span className="text-sand-8" aria-hidden>
+                                ·
+                              </span>
+                            )}
+                            <span className="min-w-0 truncate text-sand-11" title={label(t)}>
+                              {label(t)}
+                            </span>
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <TypeBadge type={t.type} />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <TransactionMoney tx={t} compact />
+                      </td>
+                      {ledger && (
+                        <td className="px-4 py-3 text-right font-medium whitespace-nowrap text-sand-12 tabular-nums">
+                          {runningBalances.has(t.id) ? inr(runningBalances.get(t.id)!) : "—"}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-sand-5 bg-sand-2 px-5 py-3 text-[13px] text-sand-11">
+              <span>
+                Showing {Math.min(limit, rows.length)} of {rows.length}
+                {active ? " matching" : ""}
+              </span>
+              {rows.length > limit && (
+                <Button size="sm" onClick={() => setLimit((l) => l + PAGE)}>
+                  Show {Math.min(PAGE, rows.length - limit)} more
+                </Button>
+              )}
+            </div>
+          </>
+        )}
+      </Card>
+    </>
+  );
+}
+
+function SortBtn({
+  label,
+  active,
+  dir,
+  onClick,
+  right,
+}: {
+  label: string;
+  active: boolean;
+  dir: "asc" | "desc";
+  onClick: () => void;
+  right?: boolean;
+}) {
+  const Icon = !active ? ArrowUpDown : dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Sort by ${label.toLowerCase()}${active ? `, currently ${dir === "asc" ? "ascending" : "descending"}` : ""}`}
+      className={cn(
+        "inline-flex items-center gap-1 uppercase hover:text-sand-12",
+        active && "text-sand-12",
+        right && "flex-row-reverse",
+      )}
+    >
+      {label}
+      <Icon className="size-3" aria-hidden />
+    </button>
+  );
+}

@@ -1,0 +1,416 @@
+{
+  "id": "a8b41dd6-fef2-4999-bafc-b2560064c0c5",
+  "prevId": "5627acd8-ebae-4d92-add4-4fc474f95335",
+  "version": "6",
+  "dialect": "sqlite",
+  "tables": {
+    "bootstrap": {
+      "name": "bootstrap",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "applied_at": {
+          "name": "applied_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "bootstrap_singleton": {
+          "name": "bootstrap_singleton",
+          "value": "\"bootstrap\".\"id\" = 1"
+        }
+      }
+    },
+    "journal_lines": {
+      "name": "journal_lines",
+      "columns": {
+        "transaction_id": {
+          "name": "transaction_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ledger_id": {
+          "name": "ledger_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "debit_paise": {
+          "name": "debit_paise",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "credit_paise": {
+          "name": "credit_paise",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "journal_transaction_ledger_idx": {
+          "name": "journal_transaction_ledger_idx",
+          "columns": ["transaction_id", "ledger_id"],
+          "isUnique": true
+        },
+        "journal_ledger_idx": {
+          "name": "journal_ledger_idx",
+          "columns": ["ledger_id", "transaction_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "journal_lines_transaction_id_transactions_id_fk": {
+          "name": "journal_lines_transaction_id_transactions_id_fk",
+          "tableFrom": "journal_lines",
+          "columnsFrom": ["transaction_id"],
+          "tableTo": "transactions",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "journal_lines_ledger_id_ledgers_id_fk": {
+          "name": "journal_lines_ledger_id_ledgers_id_fk",
+          "tableFrom": "journal_lines",
+          "columnsFrom": ["ledger_id"],
+          "tableTo": "ledgers",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "journal_lines_transaction_id_position_pk": {
+          "columns": ["transaction_id", "position"],
+          "name": "journal_lines_transaction_id_position_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "line_position": {
+          "name": "line_position",
+          "value": "typeof(\"journal_lines\".\"position\") = 'integer' AND \"journal_lines\".\"position\" BETWEEN 0 AND 99"
+        },
+        "line_money": {
+          "name": "line_money",
+          "value": "typeof(\"journal_lines\".\"debit_paise\") = 'integer' AND typeof(\"journal_lines\".\"credit_paise\") = 'integer'\n        AND \"journal_lines\".\"debit_paise\" BETWEEN 0 AND 9000000000000\n        AND \"journal_lines\".\"credit_paise\" BETWEEN 0 AND 9000000000000\n        AND ((\"journal_lines\".\"debit_paise\" > 0 AND \"journal_lines\".\"credit_paise\" = 0)\n          OR (\"journal_lines\".\"credit_paise\" > 0 AND \"journal_lines\".\"debit_paise\" = 0))"
+        }
+      }
+    },
+    "ledgers": {
+      "name": "ledgers",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_kind": {
+          "name": "account_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "opening_balance_paise": {
+          "name": "opening_balance_paise",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "opened_on": {
+          "name": "opened_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "archived": {
+          "name": "archived",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ledgers_kind_order_idx": {
+          "name": "ledgers_kind_order_idx",
+          "columns": ["kind", "sort_order"],
+          "isUnique": false
+        },
+        "ledgers_parent_idx": {
+          "name": "ledgers_parent_idx",
+          "columns": ["parent_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "ledgers_parent_id_ledgers_id_fk": {
+          "name": "ledgers_parent_id_ledgers_id_fk",
+          "tableFrom": "ledgers",
+          "columnsFrom": ["parent_id"],
+          "tableTo": "ledgers",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ledger_kind": {
+          "name": "ledger_kind",
+          "value": "\"ledgers\".\"kind\" IN ('asset', 'person', 'expense', 'income')"
+        },
+        "ledger_id": {
+          "name": "ledger_id",
+          "value": "length(\"ledgers\".\"id\") BETWEEN 5 AND 120 AND (\n        (\"ledgers\".\"kind\" = 'asset' AND substr(\"ledgers\".\"id\", 1, 4) = 'acc_') OR\n        (\"ledgers\".\"kind\" = 'person' AND substr(\"ledgers\".\"id\", 1, 4) = 'per_') OR\n        (\"ledgers\".\"kind\" = 'expense' AND substr(\"ledgers\".\"id\", 1, 4) = 'exp_') OR\n        (\"ledgers\".\"kind\" = 'income' AND substr(\"ledgers\".\"id\", 1, 4) = 'inc_'))"
+        },
+        "ledger_name": {
+          "name": "ledger_name",
+          "value": "length(trim(\"ledgers\".\"name\")) BETWEEN 1 AND 120"
+        },
+        "ledger_detail": {
+          "name": "ledger_detail",
+          "value": "\"ledgers\".\"detail\" IS NULL OR length(\"ledgers\".\"detail\") <= 1000"
+        },
+        "ledger_order": {
+          "name": "ledger_order",
+          "value": "typeof(\"ledgers\".\"sort_order\") = 'integer' AND \"ledgers\".\"sort_order\" >= 0"
+        },
+        "ledger_archived": {
+          "name": "ledger_archived",
+          "value": "\"ledgers\".\"archived\" IN (0, 1)"
+        },
+        "opening_money": {
+          "name": "opening_money",
+          "value": "typeof(\"ledgers\".\"opening_balance_paise\") = 'integer'\n        AND \"ledgers\".\"opening_balance_paise\" BETWEEN -9000000000000 AND 9000000000000"
+        },
+        "ledger_shape": {
+          "name": "ledger_shape",
+          "value": "(\"ledgers\".\"kind\" = 'asset' AND \"ledgers\".\"account_kind\" IS NOT NULL\n          AND \"ledgers\".\"account_kind\" IN ('bank','cash','wallet','giftcard','other') AND \"ledgers\".\"parent_id\" IS NULL) OR\n        (\"ledgers\".\"kind\" = 'person' AND \"ledgers\".\"account_kind\" IS NULL AND \"ledgers\".\"parent_id\" IS NULL) OR\n        (\"ledgers\".\"kind\" IN ('expense','income') AND \"ledgers\".\"account_kind\" IS NULL\n          AND \"ledgers\".\"opening_balance_paise\" = 0 AND \"ledgers\".\"opened_on\" IS NULL)"
+        },
+        "opening_date": {
+          "name": "opening_date",
+          "value": "\"ledgers\".\"kind\" IN ('expense','income') OR (\"ledgers\".\"opened_on\" IS NOT NULL\n        AND \"ledgers\".\"opened_on\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'\n        AND \"ledgers\".\"opened_on\" >= '0001-01-01' AND date(\"ledgers\".\"opened_on\", '+0 days') IS \"ledgers\".\"opened_on\")"
+        }
+      }
+    },
+    "transactions": {
+      "name": "transactions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "date": {
+          "name": "date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "to_account_id": {
+          "name": "to_account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "posted": {
+          "name": "posted",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {
+        "transactions_date_idx": {
+          "name": "transactions_date_idx",
+          "columns": ["posted", "date", "id"],
+          "isUnique": false
+        },
+        "transactions_type_date_idx": {
+          "name": "transactions_type_date_idx",
+          "columns": ["posted", "type", "date"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "transactions_account_id_ledgers_id_fk": {
+          "name": "transactions_account_id_ledgers_id_fk",
+          "tableFrom": "transactions",
+          "columnsFrom": ["account_id"],
+          "tableTo": "ledgers",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "transactions_to_account_id_ledgers_id_fk": {
+          "name": "transactions_to_account_id_ledgers_id_fk",
+          "tableFrom": "transactions",
+          "columnsFrom": ["to_account_id"],
+          "tableTo": "ledgers",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "transaction_id": {
+          "name": "transaction_id",
+          "value": "length(\"transactions\".\"id\") BETWEEN 1 AND 120"
+        },
+        "transaction_type": {
+          "name": "transaction_type",
+          "value": "\"transactions\".\"type\" IN ('expense','income','transfer','split')"
+        },
+        "transaction_source": {
+          "name": "transaction_source",
+          "value": "\"transactions\".\"source\" IN ('manual','import')"
+        },
+        "transaction_description": {
+          "name": "transaction_description",
+          "value": "length(trim(\"transactions\".\"description\")) BETWEEN 1 AND 500"
+        },
+        "transaction_note": {
+          "name": "transaction_note",
+          "value": "\"transactions\".\"note\" IS NULL OR length(\"transactions\".\"note\") <= 4000"
+        },
+        "transaction_posted": {
+          "name": "transaction_posted",
+          "value": "\"transactions\".\"posted\" IN (0, 1)"
+        },
+        "transaction_date": {
+          "name": "transaction_date",
+          "value": "\"transactions\".\"date\" GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'\n        AND \"transactions\".\"date\" >= '0001-01-01' AND date(\"transactions\".\"date\", '+0 days') IS \"transactions\".\"date\""
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

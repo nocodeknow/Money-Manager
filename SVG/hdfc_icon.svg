@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%">
+  <!-- HDFC Official Red Background / Outer Blocks -->
+  <rect width="100" height="100" fill="#ED232A"/>
+  <!-- Inner White Layer -->
+  <rect x="17.5" y="17.5" width="65" height="65" fill="#FFFFFF"/>
+  <!-- White Cross Cutouts -->
+  <rect x="45" y="0" width="10" height="100" fill="#FFFFFF"/>
+  <rect x="0" y="45" width="100" height="10" fill="#FFFFFF"/>
+  <!-- Center HDFC Blue Square -->
+  <rect x="35" y="35" width="30" height="30" fill="#004C8F"/>
+</svg>

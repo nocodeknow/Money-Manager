@@ -1,0 +1,206 @@
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it } from "vitest";
+import { apiRepository } from "../data/repository";
+import { createAppRouter } from "../router";
+import { TODAY, addDays, fmtDate } from "../lib/format";
+
+function mount(path: string) {
+  const history = createMemoryHistory({ initialEntries: [path] });
+  const router = createAppRouter(history);
+  render(<RouterProvider router={router} />);
+  return { router, history };
+}
+
+it("opens an empty selection from the Ledger menu instead of mixing all accounts", async () => {
+  mount("/ledger");
+  await screen.findByRole("heading", { name: "Ledger", level: 1 });
+  expect(screen.getByText("Choose an account or person")).toBeInTheDocument();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Ledger account or person" }));
+  await user.click(screen.getByRole("option", { name: "HDFC" }));
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  expect(within(table).queryByText("Shared dinner")).not.toBeInTheDocument();
+  expect(
+    within(table)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent),
+  ).toEqual(["Date", "Description", "Category / account", "Type", "Amount", "Running balance"]);
+  expect(
+    within(table)
+      .getAllByRole("button")
+      .filter((button) => ["Lunch", "Earnings"].includes(button.textContent ?? ""))
+      .map((button) => button.textContent),
+  ).toEqual(["Earnings", "Lunch"]);
+  expect(within(table).getAllByRole("columnheader")[0]).toHaveAttribute("aria-sort", "ascending");
+  const earnings = within(table).getByRole("button", { name: "Earnings" }).closest("tr")!;
+  const lunch = within(table).getByRole("button", { name: "Lunch" }).closest("tr")!;
+  expect(within(earnings).getAllByRole("cell")[5]).toHaveTextContent("₹20,000");
+  expect(within(lunch).getAllByRole("cell")[5]).toHaveTextContent("₹19,989.99");
+  expect(screen.queryByRole("radio", { name: "Expense" })).not.toBeInTheDocument();
+  expect(within(earnings).getAllByRole("cell")[2]).toHaveTextContent("Earnings");
+  expect(within(earnings).getAllByRole("cell")[2]).not.toHaveTextContent("HDFC");
+  expect(within(lunch).getAllByRole("cell")[2]).not.toHaveTextContent("HDFC");
+  await user.type(screen.getByRole("searchbox", { name: "Search transactions" }), "Lunch");
+  const filtered = await screen.findByRole("table", { name: "Ledger" });
+  expect(within(filtered).getAllByRole("row")).toHaveLength(2);
+  expect(within(filtered).getAllByRole("cell")[5]).toHaveTextContent("₹19,989.99");
+});
+
+it("calculates the running balance from the selected person's split share and opens entry details", async () => {
+  mount("/ledger?ledgerId=per_friends");
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  const row = within(table).getByRole("button", { name: "Shared dinner" }).closest("tr")!;
+  expect(within(row).getAllByRole("cell")[5]).toHaveTextContent("₹770");
+  expect(within(row).getAllByRole("cell")[2]).toHaveTextContent("Kotak");
+  expect(within(row).getAllByRole("cell")[2]).toHaveTextContent("Others");
+  expect(within(row).getAllByRole("cell")[2]).not.toHaveTextContent("Friends");
+  const user = userEvent.setup();
+  await user.click(within(row).getByRole("button", { name: "Shared dinner" }));
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+});
+
+it("wires Accounts & people to Ledger and keeps Transactions as a separate daybook", async () => {
+  const { router, history } = mount("/accounts?selected=per_alex");
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "Accounts & people", level: 1 });
+  expect(screen.getByRole("table", { name: "Alex ledger" })).toBeInTheDocument();
+  expect(screen.queryByText("Balance brought forward")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("One account per person — direction is derived from the balance"),
+  ).not.toBeInTheDocument();
+  expect(screen.getByText("as on 28-09-2026")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Open in transactions" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /Open Ledger/ }));
+  await screen.findByRole("heading", { name: "Ledger", level: 1 });
+  expect(router.state.location.search.ledgerId).toBe("per_alex");
+  expect(screen.getByRole("table", { name: "Ledger" })).toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "Transactions" }));
+  const table = await screen.findByRole("table", { name: "Transactions" });
+  expect(within(table).getByRole("button", { name: "Earnings" })).toBeInTheDocument();
+  expect(within(table).getByText("Shared dinner")).toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "Ledger" }));
+  expect(await screen.findByRole("table", { name: "Ledger" })).toBeInTheDocument();
+  await act(async () => {
+    history.back();
+  });
+  expect(await screen.findByRole("table", { name: "Transactions" })).toBeInTheDocument();
+});
+
+it("does not apply old account/category/date links to the daybook", async () => {
+  mount("/transactions?accountId=acc_hdfc&category=inc_earnings&period=custom&from=2026-09-25&to=2026-09-25");
+  const table = await screen.findByRole("table", { name: "Transactions" });
+  expect(within(table).getAllByRole("row")).toHaveLength(5);
+  expect(screen.getByRole("radio", { name: "Expense" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Choose date range" })).not.toBeInTheDocument();
+  const earnings = within(table).getByRole("button", { name: "Earnings" }).closest("tr")!;
+  expect(within(earnings).getAllByRole("cell")[2]).toHaveTextContent("HDFC");
+  expect(within(table).getByText("Shared settlement")).toBeInTheDocument();
+  expect(within(table).getAllByRole("columnheader")[0]).toHaveAttribute("aria-sort", "descending");
+});
+
+it("keeps archived ledger history accessible through a saved link", async () => {
+  apiRepository.initialSnapshot!.accounts[1].archived = true;
+  mount("/ledger?ledgerId=acc_kotak");
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  expect(screen.getByRole("button", { name: "Ledger account or person" })).toHaveTextContent("Kotak");
+  expect(within(table).getByText("Shared dinner")).toBeInTheDocument();
+  expect(within(table).getByText("₹0")).toBeInTheDocument();
+});
+
+it("does not silently choose another ledger when the requested id is invalid", async () => {
+  mount("/ledger?ledgerId=missing");
+  expect(await screen.findByText("Account or person not found")).toBeInTheDocument();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+});
+
+it("removes generated opening narration from account displays while retaining user-written details", async () => {
+  apiRepository.initialSnapshot!.accounts[0].detail = "Opening master account for HDFC";
+  apiRepository.initialSnapshot!.accounts[1].detail = "Holiday savings";
+  mount("/accounts");
+  await screen.findByRole("heading", { name: "Accounts & people", level: 1 });
+  expect(screen.queryByText(/Opening master account/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Holiday savings/)).toBeInTheDocument();
+  expect(screen.queryByText("Balance brought forward")).not.toBeInTheDocument();
+});
+
+it("ignores a saved Ledger type filter after removing its picker", async () => {
+  mount("/ledger?ledgerId=acc_hdfc&type=income");
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  expect(within(table).getByRole("button", { name: "Lunch" })).toBeInTheDocument();
+  expect(within(table).getByRole("button", { name: "Earnings" })).toBeInTheDocument();
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+});
+
+it("applies a custom Ledger date range without resetting the running balance", async () => {
+  const { router } = mount("/ledger?ledgerId=acc_hdfc");
+  await screen.findByRole("table", { name: "Ledger" });
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Custom" }));
+  await user.click(screen.getByRole("button", { name: "Choose date range" }));
+  fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-09-26" } });
+  fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-09-26" } });
+  expect(screen.getByLabelText("To")).toHaveAttribute("min", "2026-09-26");
+  expect(screen.getByLabelText("To")).toHaveAttribute("max", TODAY);
+  await user.click(screen.getByRole("button", { name: "Apply" }));
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  expect(within(table).getAllByRole("row")).toHaveLength(2);
+  expect(within(table).getAllByRole("cell")[5]).toHaveTextContent("₹19,989.99");
+  expect(router.state.location.search.period).toBe("custom");
+  expect(router.state.location.search.from).toBe("2026-09-26");
+  const opening = screen.getByRole("status", { name: "Ledger opening balance" });
+  expect(opening).toHaveTextContent("Opening balance as on 26-09-2026");
+  expect(opening).toHaveTextContent("₹20,000");
+  await user.type(screen.getByRole("searchbox", { name: "Search transactions" }), "Lunch");
+  expect(opening).toHaveTextContent("₹20,000");
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(within(screen.getByRole("table", { name: "Ledger" })).getAllByRole("row")).toHaveLength(3);
+  expect(router.state.location.search.ledgerId).toBe("acc_hdfc");
+});
+
+it("offers the requested Ledger presets and displays only the opening date beside them", async () => {
+  const { router } = mount("/ledger?ledgerId=acc_hdfc");
+  await screen.findByRole("table", { name: "Ledger" });
+  const user = userEvent.setup();
+  expect(screen.getByRole("button", { name: "15 Days" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByRole("button", { name: "Choose date range" })).not.toBeInTheDocument();
+  const controls = screen.getByRole("button", { name: "All time" }).parentElement!;
+  expect(
+    within(controls)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["All time", "7 Days", "15 Days", "30 Days", "Custom"]);
+  expect(screen.queryByRole("button", { name: "Ledger date period" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Last 90 days" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "This month" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Last month" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "7 Days" }));
+  expect(screen.getByRole("button", { name: "7 Days" })).toHaveAttribute("aria-pressed", "true");
+  expect(router.state.location.search.period).toBe("7");
+  expect(screen.getByRole("status", { name: "Ledger opening balance" })).toHaveTextContent(
+    `Opening balance as on ${fmtDate(addDays(TODAY, -6))}`,
+  );
+  await user.click(screen.getByRole("button", { name: "30 Days" }));
+  expect(router.state.location.search.period).toBe("30");
+  expect(screen.getByRole("status", { name: "Ledger opening balance" })).toHaveTextContent(
+    `Opening balance as on ${fmtDate(addDays(TODAY, -29))}`,
+  );
+  expect(screen.queryByRole("button", { name: "Choose date range" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Custom" }));
+  expect(screen.getByRole("button", { name: "Choose date range" })).toHaveTextContent(
+    `${fmtDate(addDays(TODAY, -29))} – ${fmtDate(TODAY)}`,
+  );
+  await user.click(screen.getByRole("button", { name: "All time" }));
+  expect(screen.queryByRole("button", { name: "Choose date range" })).not.toBeInTheDocument();
+  expect(screen.getByRole("status", { name: "Ledger opening balance" })).toHaveTextContent("₹10,000");
+});
+
+it("includes prior split allocations in a person's opening balance, excluding entries on the start date", async () => {
+  mount("/ledger?ledgerId=per_friends&period=custom&from=2026-09-28&to=2026-09-28");
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  expect(within(table).getAllByRole("row")).toHaveLength(2);
+  expect(within(table).getAllByRole("cell")[5]).toHaveTextContent("₹870");
+  expect(screen.getByRole("status", { name: "Ledger opening balance" })).toHaveTextContent("₹770");
+});
