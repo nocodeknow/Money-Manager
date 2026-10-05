@@ -8,11 +8,24 @@ import {
   Landmark,
   Boxes,
   Wallet,
+  Coins,
+  ReceiptText,
+  Utensils,
+  Fuel,
+  IceCreamBowl,
+  Repeat2,
+  Percent,
+  BriefcaseBusiness,
+  Shapes,
+  ShoppingBasket,
+  HeartPulse,
+  GraduationCap,
+  CarFront,
   type LucideIcon,
 } from "lucide-react";
 import { type ReactNode } from "react";
 import { inr } from "../../lib/format";
-import type { Account, AccountKind, TxType } from "../../types";
+import type { Account, AccountKind, Category, TxType } from "../../types";
 import { accountIconSource } from "../../lib/account-icons";
 import { cn } from "../../utils/cn";
 
@@ -164,6 +177,75 @@ export function AccountChip({
       ) : (
         <Icon className="size-[18px]" aria-hidden />
       )}
+    </span>
+  );
+}
+
+export function PersonChip({
+  name,
+  balance = 0,
+  className,
+}: {
+  name: string;
+  balance?: number;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+        balance > 0
+          ? "bg-jade-3 text-jade-12"
+          : balance < 0
+            ? "bg-red-3 text-red-12"
+            : "bg-sand-4 text-sand-11",
+        className,
+      )}
+    >
+      {name.trim().slice(0, 1).toUpperCase() || "?"}
+    </span>
+  );
+}
+
+const categoryIcons: Record<string, LucideIcon> = {
+  "capital good": Boxes,
+  diet: Utensils,
+  "expense against income": BriefcaseBusiness,
+  fuel: Fuel,
+  "junk food": IceCreamBowl,
+  others: Shapes,
+  "recurring expense": Repeat2,
+  cashback: Coins,
+  earnings: BriefcaseBusiness,
+  "gift card discount": Gift,
+  "sb interest": Percent,
+  groceries: ShoppingBasket,
+  healthcare: HeartPulse,
+  education: GraduationCap,
+  transport: CarFront,
+};
+
+/** Category identity shared across settings, entry forms, and ledger views. */
+export function CategoryChip({
+  category,
+  className,
+}: {
+  category: Pick<Category, "name" | "kind">;
+  className?: string;
+}) {
+  const Icon =
+    categoryIcons[category.name.trim().toLowerCase()] ?? (category.kind === "income" ? Coins : ReceiptText);
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-lg",
+        category.kind === "income" ? "bg-jade-3 text-jade-11" : "bg-red-3 text-red-11",
+        className,
+      )}
+    >
+      <Icon className="size-[55%]" />
     </span>
   );
 }

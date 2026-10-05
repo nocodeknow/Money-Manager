@@ -115,4 +115,6 @@ The UI reviews counts, offers a current-backup download, requires an acknowledge
 
 The local readiness review is recorded in [readiness.md](readiness.md). Production configuration, data migration and free-tier CPU/quota verification belong to the next, separately authorized deployment preparation step. Nothing has been deployed.
 
-Imports/review and authentication remain v2. Nothing in this increment creates a cloud resource or deploys the application.
+Public Sheets CSV sync and manual Inbox review are now implemented; see [Inbox setup](inbox.md). Other import sources and authentication remain v2. Nothing in this increment creates a cloud resource or deploys the application.
+
+Categories may be flat or have optional subcategories. Only leaf categories accept new allocations. A category already used by journal entries cannot become a parent; create an unused group instead. Settings displays the hierarchy, and transaction dropdowns show each selectable category path once without redundant kind headings. Migration 0008 removes only the verified unused generic initial-import roots and preserves all transaction allocations.

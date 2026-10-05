@@ -71,7 +71,7 @@ it("wires Accounts & people to Ledger and keeps Transactions as a separate daybo
   expect(
     screen.queryByText("One account per person — direction is derived from the balance"),
   ).not.toBeInTheDocument();
-  expect(screen.getByText("as on 28-09-2026")).toBeInTheDocument();
+  expect(screen.queryByText("as on 28-09-2026")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Open in transactions" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: /Open Ledger/ }));
   await screen.findByRole("heading", { name: "Ledger", level: 1 });

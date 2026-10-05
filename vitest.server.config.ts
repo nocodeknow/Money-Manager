@@ -9,7 +9,9 @@ export default defineConfig(async () => ({
       miniflare: {
         // API/DB tests run before the frontend build, including on a clean checkout.
         assets: { directory: "./server/test/assets" },
-        bindings: { TEST_MIGRATIONS: await readD1Migrations("./server/db/migrations") },
+        bindings: {
+          TEST_MIGRATIONS: await readD1Migrations("./server/db/migrations"),
+        },
       },
     }),
   ],

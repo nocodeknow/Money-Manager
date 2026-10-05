@@ -1,3 +1,4 @@
+import type { InboxItem, InboxSyncResult } from "../shared/inbox";
 import type { LedgerBackup, RestorePreview, RestoreRequest } from "../shared/backup";
 import {
   createContext,
@@ -25,6 +26,10 @@ export type { AppState, NewTransactionInput } from "./state/store-model";
 
 interface StoreApi {
   state: AppState;
+  loadInbox: () => Promise<InboxItem[]>;
+  syncInbox: () => Promise<InboxSyncResult>;
+  approveInbox: (id: string, input: NewTransactionInput) => Promise<Transaction>;
+  discardInbox: (id: string) => Promise<void>;
   exportBackup: () => Promise<LedgerBackup>;
   previewRestore: (backup: LedgerBackup) => Promise<RestorePreview>;
   restoreBackup: (request: RestoreRequest) => Promise<void>;
@@ -86,6 +91,19 @@ export function StoreProvider({
   const addTransaction = useCallback(
     async (input: NewTransactionInput, id = nextId("tx")) => {
       const tx = await repository.createTransaction(makeTx(input, id));
+      dispatch({ type: "add_tx", tx });
+      return tx;
+    },
+    [repository],
+  );
+  const syncInbox = useCallback(() => repository.syncInbox(), [repository]);
+  const loadInbox = useCallback(() => repository.loadInbox(), [repository]);
+  const discardInbox = useCallback((id: string) => repository.discardInbox(id), [repository]);
+  const approveInbox = useCallback(
+    async (id: string, input: NewTransactionInput) => {
+      const tx = await repository.approveInbox(id, makeTx({ ...input, source: "import" }, `tx_${id}`));
+      // An uncertain approval response can be retried with the same transaction ID.
+      dispatch({ type: "delete_tx", id: tx.id });
       dispatch({ type: "add_tx", tx });
       return tx;
     },
@@ -180,6 +198,10 @@ export function StoreProvider({
   );
   const actions = useMemo(
     () => ({
+      loadInbox,
+      syncInbox,
+      approveInbox,
+      discardInbox,
       addTransaction,
       updateTransaction,
       deleteTransaction,
@@ -195,6 +217,10 @@ export function StoreProvider({
       restoreBackup,
     }),
     [
+      loadInbox,
+      syncInbox,
+      approveInbox,
+      discardInbox,
       addTransaction,
       updateTransaction,
       deleteTransaction,

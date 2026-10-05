@@ -1,3 +1,4 @@
+import type { InboxItem } from "../../shared/inbox";
 import {
   createContext,
   lazy,
@@ -33,12 +34,14 @@ const EditTransactionDialog = lazy(() =>
 
 type Dialog =
   | { kind: "tx"; id: string }
+  | { kind: "inbox"; item: InboxItem; onApproved: () => void }
   | { kind: "add"; type: TxType }
   | { kind: "ledger"; mode: "account" | "person" }
   | null;
 
 interface DialogApi {
   openTx: (id: string) => void;
+  openReview: (item: InboxItem, onApproved: () => void) => void;
   openAdd: (type?: TxType) => void;
   openAddLedger: (mode: "account" | "person") => void;
 }
@@ -55,6 +58,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   const api = useMemo<DialogApi>(
     () => ({
       openTx: (id) => open({ kind: "tx", id }),
+      openReview: (item, onApproved) => open({ kind: "inbox", item, onApproved }),
       openAdd: (type = "expense") => open({ kind: "add", type }),
       openAddLedger: (mode) => open({ kind: "ledger", mode }),
     }),
@@ -64,9 +68,21 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (e.key.toLowerCase() !== "n" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (
+        e.key.toLowerCase() !== "n" ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.repeat ||
+        e.isComposing ||
+        e.defaultPrevented
+      )
+        return;
       if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable) return;
-      if (!dialog) open({ kind: "add", type: "expense" });
+      if (!dialog) {
+        e.preventDefault();
+        open({ kind: "add", type: "expense" });
+      }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -85,6 +101,15 @@ export function DialogProvider({ children }: { children: ReactNode }) {
         >
           {dialog?.kind === "tx" && (
             <EditTransactionDialog key={dialog.id} id={dialog.id} onClose={closeDialog} toast={toast} />
+          )}
+          {dialog?.kind === "inbox" && (
+            <AddTransactionDialog
+              key={dialog.item.id}
+              review={{ item: dialog.item, onApproved: dialog.onApproved }}
+              initialType={dialog.item.direction === "debit" ? "expense" : "income"}
+              onClose={closeDialog}
+              toast={toast}
+            />
           )}
           {dialog?.kind === "add" && (
             <AddTransactionDialog initialType={dialog.type} onClose={closeDialog} toast={toast} />

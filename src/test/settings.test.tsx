@@ -127,14 +127,14 @@ it("creates a nested category with a stable ID after a failed save and excludes 
   await user.click(screen.getByRole("button", { name: "Add category" }));
   await user.type(screen.getByLabelText("Name"), "Meals");
   await user.click(screen.getByRole("button", { name: "Parent category" }));
-  await user.click(screen.getByRole("option", { name: "Daily expenses › Others" }));
+  await user.click(screen.getByRole("option", { name: "Daily expenses" }));
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Category unavailable");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   const save = vi.mocked(repository.saveCategory);
   expect(save.mock.calls[0][0].id).toBe(save.mock.calls[1][0].id);
-  expect(saved().categories.at(-1)).toMatchObject({ name: "Meals", parentId: "exp_others", kind: "expense" });
+  expect(saved().categories.at(-1)).toMatchObject({ name: "Meals", parentId: "exp_daily", kind: "expense" });
   await user.click(screen.getByRole("button", { name: "Edit Daily expenses" }));
   expect(screen.getByLabelText("Type")).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Parent category" }));
@@ -285,7 +285,7 @@ it("groups category names under Expense and Income without repeating type labels
   expect(screen.queryByText("Daily expenses › Others", { exact: true })).not.toBeInTheDocument();
 });
 
-it("omits generic income and expense roots from every shared category display path", () => {
+it("shows the actual category hierarchy without hiding specially named parents", () => {
   const categories = [
     { id: "exp_root", name: "Expenses", kind: "expense" as const, parentId: null },
     { id: "exp_fuel", name: "Fuel", kind: "expense" as const, parentId: "exp_root" },
@@ -295,12 +295,12 @@ it("omits generic income and expense roots from every shared category display pa
     { id: "inc_salary", name: "Salary", kind: "income" as const, parentId: "inc_root" },
   ];
   const before = structuredClone(categories);
-  expect(categoryPath("exp_fuel", categories)).toBe("Fuel");
-  expect(categoryPath("inc_salary", categories)).toBe("Salary");
-  expect(categoryPath("exp_taxi", categories)).toBe("Travel › Taxi");
+  expect(categoryPath("exp_fuel", categories)).toBe("Expenses › Fuel");
+  expect(categoryPath("inc_salary", categories)).toBe("Income › Salary");
+  expect(categoryPath("exp_taxi", categories)).toBe("Expenses › Travel › Taxi");
   expect(categoryPath("exp_root", categories)).toBe("Expenses");
   expect(categoryPath("exp_fuel", [{ ...categories[0], name: "Expense" }, ...categories.slice(1)])).toBe(
-    "Fuel",
+    "Expense › Fuel",
   );
   expect(categories).toEqual(before);
 });

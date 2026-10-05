@@ -57,7 +57,8 @@ export function LedgerStatement({
     observer.observe(table);
     return () => observer.disconnect();
   }, [availableHeight, preview, ledger.id]);
-  const rows = entries.map(({ transaction, debit, credit, balance }) => {
+  const displayedEntries = preview ? [...entries].reverse() : entries;
+  const rows = displayedEntries.map(({ transaction, debit, credit, balance }) => {
     const meta = typeMeta[transaction.type];
     const Icon = meta.icon;
     const change = debit - credit;
@@ -93,33 +94,35 @@ export function LedgerStatement({
   return (
     <>
       <div ref={chromeRef}>
-        <dl className="grid grid-cols-3 gap-3 px-5 py-4">
-          <div>
-            <dt className="min-h-8 text-xs text-sand-11">
-              Opening balance <span className="block">as on {fmtDate(statement.openingDate)}</span>
-            </dt>
-            <dd className="mt-1 text-base font-semibold text-sand-12 tabular-nums">
-              {inr(statement.openingBalance)}
-            </dd>
-          </div>
-          <div>
-            <dt className="min-h-8 text-xs text-sand-11">Current balance</dt>
-            <dd
-              className={cn(
-                "mt-1 text-base font-semibold tabular-nums",
-                statement.closingBalance < 0 ? "text-red-11" : "text-teal-11",
-              )}
-            >
-              {inr(statement.closingBalance)}
-            </dd>
-          </div>
-          <div>
-            <dt className="min-h-8 text-xs text-sand-11">Entries</dt>
-            <dd className="mt-1 text-base font-semibold text-sand-12 tabular-nums">
-              {statement.totalEntries}
-            </dd>
-          </div>
-        </dl>
+        {!preview && (
+          <dl className="grid grid-cols-3 gap-3 px-5 py-4">
+            <div>
+              <dt className="min-h-8 text-xs text-sand-11">
+                Opening balance <span className="block">as on {fmtDate(statement.openingDate)}</span>
+              </dt>
+              <dd className="mt-1 text-base font-semibold text-sand-12 tabular-nums">
+                {inr(statement.openingBalance)}
+              </dd>
+            </div>
+            <div>
+              <dt className="min-h-8 text-xs text-sand-11">Current balance</dt>
+              <dd
+                className={cn(
+                  "mt-1 text-base font-semibold tabular-nums",
+                  statement.closingBalance < 0 ? "text-red-11" : "text-teal-11",
+                )}
+              >
+                {inr(statement.closingBalance)}
+              </dd>
+            </div>
+            <div>
+              <dt className="min-h-8 text-xs text-sand-11">Entries</dt>
+              <dd className="mt-1 text-base font-semibold text-sand-12 tabular-nums">
+                {statement.totalEntries}
+              </dd>
+            </div>
+          </dl>
+        )}
         {isPerson && (
           <p className="border-t border-sand-4 px-5 py-3 text-sm text-sand-11">
             {statement.closingBalance > 0
@@ -134,7 +137,9 @@ export function LedgerStatement({
             {preview ? "Recent ledger entries" : "Ledger entries"}
           </h3>
           <p className="text-xs text-sand-11">
-            {preview ? `Latest ${entries.length} of ${statement.totalEntries} · ` : ""}Oldest first
+            {preview
+              ? `Latest ${entries.length} of ${statement.totalEntries} · Newest first`
+              : "Oldest first"}
           </p>
         </div>
       </div>
@@ -145,7 +150,11 @@ export function LedgerStatement({
         <EmptyState
           icon={BookOpen}
           title="No ledger entries yet"
-          body="The opening balance is shown above. Entries for this account or person will appear here."
+          body={
+            preview
+              ? "Entries for this account or person will appear here."
+              : "The opening balance is shown above. Entries for this account or person will appear here."
+          }
         />
       )}
     </>

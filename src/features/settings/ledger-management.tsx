@@ -1,7 +1,18 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { categoryIsArchived, categoryIsWithin } from "../../../shared/categories";
 import { accountWriteSchema, categoryWriteSchema, personWriteSchema } from "../../../shared/contracts";
-import { AccountChip, Button, Field, Input, Modal, Select, accountKindLabel } from "../../components/ui";
+import {
+  AccountChip,
+  PersonChip,
+  CategoryChip,
+  Switch,
+  Button,
+  Field,
+  Input,
+  Modal,
+  Select,
+  accountKindLabel,
+} from "../../components/ui";
 import { DatePicker } from "../../components/ui/date-picker";
 import { TODAY } from "../../lib/format";
 import { accountDetail } from "../../lib/account-detail";
@@ -88,11 +99,6 @@ export function LedgerManagement({ mode }: { mode: Mode }) {
   return (
     <SettingsSection
       title={labels[mode]}
-      description={
-        mode === "category"
-          ? "Organize income and expenses. Archiving a parent also archives its descendants; restore the parent, then the children you want."
-          : undefined
-      }
       action={
         <Button size="sm" onClick={() => setEditor({})} disabled={!!pending}>
           Add {mode}
@@ -104,33 +110,7 @@ export function LedgerManagement({ mode }: { mode: Mode }) {
           {records.filter((record) => !record.archived).length} active ·{" "}
           {records.filter((record) => record.archived).length} archived
         </p>
-        {mode === "category" ? (
-          <label className="flex items-center gap-2 text-sm text-sand-11">
-            <input
-              type="checkbox"
-              checked={showArchived}
-              onChange={(e) => setShowArchived(e.target.checked)}
-            />
-            Show archived
-          </label>
-        ) : (
-          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-sand-11">
-            Show archived
-            <button
-              type="button"
-              role="switch"
-              aria-label="Show archived"
-              aria-checked={showArchived}
-              onClick={() => setShowArchived((value) => !value)}
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-9 ${showArchived ? "bg-teal-9" : "bg-sand-7"}`}
-            >
-              <span
-                className={`size-4 rounded-full bg-white shadow-sm transition-transform ${showArchived ? "translate-x-4" : "translate-x-0.5"}`}
-                aria-hidden
-              />
-            </button>
-          </label>
-        )}
+        <Switch label="Show archived" checked={showArchived} onCheckedChange={setShowArchived} />
       </div>
       {error && (
         <p role="alert" className="pb-3 text-sm text-red-11">
@@ -145,9 +125,12 @@ export function LedgerManagement({ mode }: { mode: Mode }) {
       {mode === "category" ? (
         <div className="divide-y divide-sand-5">
           {(["expense", "income"] as const).map((kind) => {
-            const categories = state.categories.filter(
-              (category) => category.kind === kind && (showArchived || !category.archived),
-            );
+            const categories = state.categories
+              .filter((category) => category.kind === kind && (showArchived || !category.archived))
+              .sort((a, b) =>
+                categoryPath(a.id, state.categories).localeCompare(categoryPath(b.id, state.categories)),
+              );
+
             return (
               <section key={kind} aria-label={kind === "expense" ? "Expense" : "Income"} className="py-4">
                 <h3 className="mb-2 text-sm font-semibold text-sand-12">
@@ -155,9 +138,21 @@ export function LedgerManagement({ mode }: { mode: Mode }) {
                 </h3>
                 <ul className="divide-y divide-sand-4">
                   {categories.map((category) => (
-                    <li key={category.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <li
+                      key={category.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                      style={{
+                        paddingLeft: `${categoryPath(category.id, state.categories).split(" › ").length * 16 - 16}px`,
+                      }}
+                    >
+                      <CategoryChip category={category} className="size-7" />
                       <p className="min-w-0 flex-1 break-words text-sm font-medium text-sand-12">
                         {category.name}
+                        {state.categories.some((child) => child.parentId === category.id) && (
+                          <span className="ml-2 text-xs font-normal text-sand-11">
+                            Group · subcategories only
+                          </span>
+                        )}
                         {category.archived && (
                           <span className="ml-2 text-xs font-normal text-sand-11">Archived</span>
                         )}
@@ -195,12 +190,18 @@ export function LedgerManagement({ mode }: { mode: Mode }) {
               {visible.map((record) => (
                 <tr key={record.id} className="border-b border-sand-4 transition-colors hover:bg-sand-2">
                   <th scope="row" className="px-3 py-3 font-medium text-sand-12">
-                    {record.name}
+                    <span className="inline-flex items-center gap-2.5">
+                      {"kind" in record && "openingBalance" in record ? (
+                        <AccountChip kind={record.kind} account={record} className="size-7" />
+                      ) : (
+                        <PersonChip name={record.name} balance={balances.get(record.id)} className="size-7" />
+                      )}
+                      <span>{record.name}</span>
+                    </span>
                   </th>
                   {mode === "account" && "kind" in record && "openingBalance" in record && (
                     <td className="px-3 py-3 text-sand-11">
                       <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                        <AccountChip kind={record.kind} account={record} className="size-6" />
                         <span className="text-xs">{accountKindLabel[record.kind]}</span>
                       </span>
                     </td>
@@ -275,6 +276,8 @@ function LedgerEditor({
     (category) =>
       category.kind === kind &&
       !categoryIsWithin(category.id, id, state.categories) &&
+      (!state.transactions.some((tx) => tx.lines.some((line) => line.ledgerId === category.id)) ||
+        (record && "parentId" in record && record.parentId === category.id)) &&
       (!categoryIsArchived(category.id, state.categories) ||
         (record?.archived && "parentId" in record && category.id === record.parentId)),
   );

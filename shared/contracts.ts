@@ -34,7 +34,7 @@ export const transactionWriteSchema = z
     id: z.string().startsWith("tx_").min(4).max(120),
     date: calendarDate,
     type: z.enum(["expense", "income", "transfer", "split"]),
-    description: z.string().trim().min(1).max(500),
+    description: z.string().trim().max(500),
     note: z.string().trim().max(4000).optional(),
     accountId: ledgerId,
     toAccountId: ledgerId.optional(),
@@ -66,11 +66,7 @@ export type AccountWrite = z.infer<typeof accountWriteSchema>;
 export type PersonWrite = z.infer<typeof personWriteSchema>;
 
 export const transactionResponseSchema = transactionWriteSchema.safeExtend({
-  description: z
-    .string()
-    .min(1)
-    .max(500)
-    .refine((value) => value.trim().length > 0),
+  description: z.string().max(500),
   note: z.string().max(4000).optional(),
   amount: rupees,
   source: z.enum(["manual", "import"]),

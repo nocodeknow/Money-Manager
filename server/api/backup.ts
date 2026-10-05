@@ -156,6 +156,7 @@ export async function restoreBackup(binding: D1Database, input: RestoreRequest) 
       )
       .bind(input.expectedRevision),
     binding.prepare("DELETE FROM transactions"),
+    binding.prepare("DELETE FROM inbox_entries"),
     // The parent foreign key is RESTRICT; detach all categories before removing ledgers.
     binding.prepare("UPDATE ledgers SET parent_id = NULL WHERE parent_id IS NOT NULL"),
     binding.prepare("DELETE FROM ledgers"),

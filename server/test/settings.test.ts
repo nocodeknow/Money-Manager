@@ -23,7 +23,7 @@ const draft = (tx: Transaction) => ({
   toAccountId: tx.toAccountId,
   lines: tx.lines,
 });
-const category = { id: "exp_food", name: "Food", kind: "expense", parentId: "exp_others" };
+const category = { id: "exp_food", name: "Food", kind: "expense", parentId: "exp_daily" };
 beforeEach(async () => {
   await bootstrapLocalDatabase(env.DB, fixture);
 });
@@ -105,36 +105,38 @@ it("rolls back new transactions before opening dates and permits entries on the 
     (await request("/transactions", { ...draft(tx), id: "tx_opening", date: "2026-04-01" }, "POST")).status,
   ).toBe(201);
 });
-it("creates and reparents nested categories while preserving direct historical allocations", async () => {
-  expect((await request("/categories", category, "POST")).status).toBe(201);
-  expect((await request("/categories", category, "POST")).status).toBe(201);
-  expect(
-    (await request(`/categories/${category.id}`, { ...category, name: "Meals", parentId: "exp_daily" }))
-      .status,
-  ).toBe(200);
+it("supports optional subcategories while preventing used categories from becoming parents", async () => {
   const before = await loadSnapshot(env.DB);
-  const income = { id: "inc_salary", name: "Salary", kind: "income", parentId: "inc_earnings" };
-  expect((await request("/categories", income, "POST")).status).toBe(201);
-  const original = fixture.transactions.find((tx) => tx.type === "income")!;
+  expect((await request("/categories", category, "POST")).status).toBe(201);
+  expect((await request("/categories", category, "POST")).status).toBe(201);
+  const group = { id: "exp_group", name: "Travel", kind: "expense", parentId: null };
+  expect((await request("/categories", group, "POST")).status).toBe(201);
+  expect((await request(`/categories/${category.id}`, { ...category, parentId: group.id })).status).toBe(200);
   expect(
-    (await request(`/transactions/${original.id}`, { ...draft(original), description: "Changed earnings" }))
+    (await request("/categories", { ...category, id: "exp_used_parent", parentId: "exp_others" }, "POST"))
       .status,
-  ).toBe(200);
-  expect((await request("/transactions", { ...draft(original), id: "tx_parent" }, "POST")).status).toBe(400);
-  const after = await loadSnapshot(env.DB);
-  expect(after.categories.filter((c) => c.id === category.id)).toHaveLength(1);
-  expect(after.categories.find((c) => c.id === category.id)).toMatchObject({
-    name: "Meals",
-    parentId: "exp_daily",
-  });
+  ).toBe(400);
   expect(
-    categoryReport(
-      after.categories,
-      "income",
-      categoryTotals(after.transactions, "income", new Set(["2026-09"])),
-    ).total,
-  ).toBe(10000);
-  expect(after.transactions.map((tx) => tx.lines)).toEqual(before.transactions.map((tx) => tx.lines));
+    (
+      await request(
+        "/categories",
+        { id: "inc_salary", name: "Salary", kind: "income", parentId: "inc_earnings" },
+        "POST",
+      )
+    ).status,
+  ).toBe(400);
+  const after = await loadSnapshot(env.DB);
+  expect(after.categories.find((c) => c.id === category.id)?.parentId).toBe(group.id);
+  expect(after.transactions).toEqual(before.transactions);
+  const original = fixture.transactions.find((tx) => tx.type === "expense")!;
+  const invalid = {
+    ...draft(original),
+    id: "tx_parent",
+    lines: original.lines.map((line) =>
+      line.ledgerId === "exp_others" ? { ...line, ledgerId: "exp_daily" } : line,
+    ),
+  };
+  expect((await request("/transactions", invalid, "POST")).status).toBe(400);
 });
 it("rejects category cycles, kind changes, missing parents and duplicate sibling names", async () => {
   expect((await request("/categories", category, "POST")).status).toBe(201);

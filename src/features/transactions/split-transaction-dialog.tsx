@@ -1,3 +1,4 @@
+import { AccountChip, PersonChip, CategoryChip } from "../../components/ui";
 import { selectableCategories } from "../../../shared/categories";
 import { categoryPath } from "../../lib/ledger";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,12 +10,13 @@ import { TODAY, inr } from "../../lib/format";
 import { nextId } from "../../state/store-model";
 import { useLedgerStore } from "../../store";
 import type { Transaction } from "../../types";
-import type { ToastFn } from "./dialog-types";
+import type { InboxReview, ToastFn } from "./dialog-types";
 import { parsePaise, splitSchema, type SplitFormValues } from "./split-schema";
 import { AllocationSide } from "./split-allocation-side";
 
 const emptyRow = () => ({ ledgerId: "", amount: "" });
 export function SplitTransactionForm({
+  review,
   transaction,
   onClose,
   toast,
@@ -22,22 +24,33 @@ export function SplitTransactionForm({
   onSavingChange,
 }: {
   transaction?: Transaction;
+  review?: InboxReview;
   onClose: () => void;
   toast: ToastFn;
   formId: string;
   onSavingChange: (saving: boolean) => void;
 }) {
-  const { state, addTransaction, updateTransaction } = useLedgerStore();
+  const { state, addTransaction, updateTransaction, approveInbox } = useLedgerStore();
   const uid = useId();
   const options = useMemo(() => {
     const preservedIds = new Set(transaction?.lines.map((line) => line.ledgerId) ?? []);
     const common = [
       ...state.accounts
         .filter((record) => !record.archived || preservedIds.has(record.id))
-        .map((a) => ({ value: a.id, label: a.name, group: "Accounts" })),
+        .map((a) => ({
+          value: a.id,
+          label: a.name,
+          group: "Accounts",
+          leading: <AccountChip kind={a.kind} account={a} className="size-5" />,
+        })),
       ...state.people
         .filter((record) => !record.archived || preservedIds.has(record.id))
-        .map((p) => ({ value: p.id, label: p.name, group: "People" })),
+        .map((p) => ({
+          value: p.id,
+          label: p.name,
+          group: "People",
+          leading: <PersonChip name={p.name} className="size-5 text-[10px]" />,
+        })),
     ];
     return {
       from: [
@@ -45,6 +58,7 @@ export function SplitTransactionForm({
         ...selectableCategories(state.categories, "income", preservedIds).map((c) => ({
           value: c.id,
           label: categoryPath(c.id, state.categories),
+          leading: <CategoryChip category={c} className="size-5 rounded" />,
           group: "Income categories",
         })),
       ],
@@ -53,6 +67,7 @@ export function SplitTransactionForm({
         ...selectableCategories(state.categories, "expense", preservedIds).map((c) => ({
           value: c.id,
           label: categoryPath(c.id, state.categories),
+          leading: <CategoryChip category={c} className="size-5 rounded" />,
           group: "Expense categories",
         })),
       ],
@@ -65,19 +80,29 @@ export function SplitTransactionForm({
   const { control, setValue, handleSubmit, formState, setFocus } = useForm<SplitFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      date: transaction?.date ?? TODAY,
+      date: transaction?.date ?? review?.item.date ?? TODAY,
       description: transaction?.description ?? "",
       note: transaction?.note ?? "",
       from: transaction
         ? transaction.lines
             .filter((line) => line.credit > 0)
             .map((line) => ({ ledgerId: line.ledgerId, amount: String(line.credit) }))
-        : [{ ledgerId: state.accounts.find((record) => !record.archived)?.id ?? "", amount: "" }],
+        : review?.item.direction === "credit"
+          ? [emptyRow(), emptyRow()]
+          : [
+              {
+                ledgerId:
+                  review?.item.accountId ?? state.accounts.find((record) => !record.archived)?.id ?? "",
+                amount: review ? String(review.item.amount) : "",
+              },
+            ],
       to: transaction
         ? transaction.lines
             .filter((line) => line.debit > 0)
             .map((line) => ({ ledgerId: line.ledgerId, amount: String(line.debit) }))
-        : [emptyRow(), emptyRow()],
+        : review?.item.direction === "credit"
+          ? [{ ledgerId: review.item.accountId, amount: String(review.item.amount) }]
+          : [emptyRow(), emptyRow()],
     },
   });
   const fromRows = useFieldArray({ control, name: "from" });
@@ -118,11 +143,13 @@ export function SplitTransactionForm({
           ],
         };
         if (transaction) await updateTransaction(transaction.id, input);
+        else if (review) await approveInbox(review.item.id, input);
         else await addTransaction(input, newId);
         toast(
-          `Split ${transaction ? "updated" : "added"} · ${data.description} · ${inr(totals.from / 100)}`,
+          `Split ${review ? "approved" : transaction ? "updated" : "added"} · ${data.description} · ${inr(totals.from / 100)}`,
           "success",
         );
+        review?.onApproved();
         onClose();
       },
       (errors) => {
@@ -154,6 +181,11 @@ export function SplitTransactionForm({
               label="Date"
               value={values.date}
               max={TODAY}
+              min={[...state.accounts, ...state.people]
+                .filter((ledger) => [...values.from, ...values.to].some((row) => row.ledgerId === ledger.id))
+                .map((ledger) => ledger.openedOn)
+                .sort()
+                .at(-1)}
               onChange={(date) => setValue("date", date)}
             />
           </Field>
@@ -197,11 +229,12 @@ export function SplitTransactionForm({
           label="Description"
           htmlFor={`${uid}-description`}
           error={formState.errors.description?.message}
+          hint={review ? "Reference only. Add your own description if needed." : "Optional."}
         >
           <Input
             id={`${uid}-description`}
             data-autofocus
-            placeholder="e.g. Shared dinner or wallet top-up"
+            placeholder={review?.item.narrationHint || "e.g. Shared dinner or wallet top-up"}
             {...control.register("description")}
           />
         </Field>

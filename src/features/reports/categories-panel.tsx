@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Card, CardHeader } from "../../components/ui";
+import { Card, CardHeader, CategoryChip } from "../../components/ui";
 import { inr, pct } from "../../lib/format";
 import { categoryTotals, categoryReport, categoryPath } from "../../lib/ledger";
 import { useLedgerStore } from "../../store";
@@ -53,7 +53,10 @@ export function CategoriesTab({ months }: { months: string[] }) {
                   ) : (
                     <ChevronRight className="size-4 text-sand-10" aria-hidden />
                   )}
-                  <span className="truncate text-sm font-medium text-sand-12">{p.name}</span>
+                  <span className="inline-flex min-w-0 items-center gap-2 truncate text-sm font-medium text-sand-12">
+                    <CategoryChip category={p} className="size-6" />
+                    {p.name}
+                  </span>
                   <span className="text-sm font-semibold text-sand-12 tabular-nums">
                     {inr(v)}{" "}
                     <span className="ml-1 w-10 inline-block text-right text-xs font-normal text-sand-11">
@@ -73,7 +76,8 @@ export function CategoriesTab({ months }: { months: string[] }) {
                     {kids.map(({ c, v: kv }) => (
                       <li key={c.id}>
                         <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                          <span className="truncate text-sand-12">
+                          <span className="inline-flex min-w-0 items-center gap-2 truncate text-sand-12">
+                            <CategoryChip category={c} className="size-5" />
                             {categoryPath(c.id, categories)}
                             {c.id === p.id ? " (direct entries)" : ""}
                           </span>
@@ -125,7 +129,10 @@ export function CategoriesTab({ months }: { months: string[] }) {
             {I.parents.map(({ p, v, kids }) => (
               <li key={p.id}>
                 <div className="flex items-baseline justify-between text-sm">
-                  <span className="font-medium text-sand-12">{p.name}</span>
+                  <span className="inline-flex items-center gap-2 font-medium text-sand-12">
+                    <CategoryChip category={p} className="size-6" />
+                    {p.name}
+                  </span>
                   <span className="font-semibold text-sand-12 tabular-nums">
                     {inr(v)}{" "}
                     <span className="ml-1 inline-block w-10 text-right text-xs font-normal text-sand-11">

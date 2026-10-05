@@ -10,7 +10,16 @@ import {
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { CashflowChart } from "../components/charts";
 import { CompactTxList } from "../components/txlist";
-import { AccountChip, Badge, Button, Card, CardHeader, PageHeader, Select } from "../components/ui";
+import {
+  AccountChip,
+  PersonChip,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  PageHeader,
+  Select,
+} from "../components/ui";
 import { TODAY, addDays, fmtDate, inr, monthLabel, monthRange, pct } from "../lib/format";
 import { balancesAsOf, ledgerStartDate, monthlyFlows, netWorthAsOf } from "../lib/ledger";
 import { usePageSearch } from "../navigation";
@@ -376,19 +385,7 @@ function PeopleBlock({
                   onClick={() => onSelect(p.id)}
                   className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-sand-2"
                 >
-                  <span
-                    className={cn(
-                      "inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-                      tone === "jade" ? "bg-jade-3 text-jade-12" : "bg-red-3 text-red-12",
-                    )}
-                    aria-hidden
-                  >
-                    {p.name
-                      .split(" ")
-                      .map((w) => w[0])
-                      .join("")
-                      .slice(0, 2)}
-                  </span>
+                  <PersonChip name={p.name} balance={bal} className="size-8" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-sand-12">{p.name}</span>
                     <span className="block text-xs text-sand-11">

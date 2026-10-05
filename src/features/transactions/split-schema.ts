@@ -14,7 +14,7 @@ export const splitSchema = (fromIds: Set<string>, toIds: Set<string>) =>
   z
     .object({
       date: z.string(),
-      description: z.string().trim().min(1, "Enter a description."),
+      description: z.string().trim().max(500),
       note: z.string(),
       from: z.array(row).min(1),
       to: z.array(row).min(1),

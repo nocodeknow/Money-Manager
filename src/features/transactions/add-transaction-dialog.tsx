@@ -13,7 +13,7 @@ import { parseAmount, createTransactionSchema, type TransactionFormValues } from
 import { SplitTransactionForm } from "./split-transaction-dialog";
 import { TransactionDialogShell } from "./transaction-dialog-shell";
 import { TransactionTypeMenu } from "./transaction-type-menu";
-import type { ToastFn } from "./dialog-types";
+import type { InboxReview, ToastFn } from "./dialog-types";
 
 export function EditTransactionDialog({
   id,
@@ -32,12 +32,14 @@ export function EditTransactionDialog({
 }
 
 export function AddTransactionDialog({
+  review,
   transaction,
   initialType = transaction?.type ?? "expense",
   onClose,
   toast,
 }: {
   transaction?: Transaction;
+  review?: InboxReview;
   initialType?: TxType;
   onClose: () => void;
   toast: ToastFn;
@@ -77,7 +79,7 @@ export function AddTransactionDialog({
   };
   return (
     <TransactionDialogShell
-      title={transaction ? "Edit transaction" : "Add transaction"}
+      title={review ? "Review transaction" : transaction ? "Edit transaction" : "Add transaction"}
       onClose={onClose}
       busy={saving}
       footer={
@@ -112,9 +114,11 @@ export function AddTransactionDialog({
             >
               {saving
                 ? "Saving…"
-                : transaction
-                  ? "Save changes"
-                  : `Add ${typeMeta[mode].label.toLowerCase()}`}
+                : review
+                  ? "Approve transaction"
+                  : transaction
+                    ? "Save changes"
+                    : `Add ${typeMeta[mode].label.toLowerCase()}`}
             </Button>
           )}
         </>
@@ -134,7 +138,15 @@ export function AddTransactionDialog({
         </div>
       )}
       <div hidden={confirmDelete} className="space-y-4">
-        <TransactionTypeMenu value={mode} onChange={changeMode} />
+        <TransactionTypeMenu
+          value={mode}
+          onChange={changeMode}
+          types={
+            review
+              ? [review.item.direction === "debit" ? "expense" : "income", "transfer", "split"]
+              : undefined
+          }
+        />
         <div hidden={mode === "split"}>
           <SimpleTransactionForm
             initialType={simpleType}
@@ -142,6 +154,7 @@ export function AddTransactionDialog({
             onClose={onClose}
             toast={toast}
             transaction={transaction}
+            review={review}
             onSavingChange={setSaving}
           />
         </div>
@@ -151,6 +164,7 @@ export function AddTransactionDialog({
             onClose={onClose}
             toast={toast}
             transaction={transaction}
+            review={review}
             onSavingChange={setSaving}
           />
         </div>
@@ -160,6 +174,7 @@ export function AddTransactionDialog({
 }
 
 function SimpleTransactionForm({
+  review,
   transaction,
   initialType,
   formId,
@@ -168,13 +183,14 @@ function SimpleTransactionForm({
   onSavingChange,
 }: {
   transaction?: Transaction;
+  review?: InboxReview;
   initialType: SimpleTxType;
   formId: string;
   onClose: () => void;
   toast: ToastFn;
   onSavingChange: (saving: boolean) => void;
 }) {
-  const { state, addTransaction, updateTransaction } = useLedgerStore();
+  const { state, addTransaction, updateTransaction, approveInbox } = useLedgerStore();
   const { accounts, people, categories } = state;
   const preservedIds = new Set(transaction?.lines.map((line) => line.ledgerId) ?? []);
   const uid = useId();
@@ -184,14 +200,19 @@ function SimpleTransactionForm({
     resolver: zodResolver(createTransactionSchema(!!transaction)),
     defaultValues: {
       type: initialType,
-      date: transaction?.date ?? TODAY,
-      amount: transaction && transaction.type !== "split" ? String(transaction.amount) : "",
+      date: transaction?.date ?? review?.item.date ?? TODAY,
+      amount:
+        transaction && transaction.type !== "split"
+          ? String(transaction.amount)
+          : review
+            ? String(review.item.amount)
+            : "",
       description: transaction?.description ?? "",
       category: transaction?.type !== "split" ? (transaction?.categoryId ?? "") : "",
       account:
         transaction && transaction.type !== "split"
           ? transaction.accountId
-          : (accounts.find((account) => !account.archived)?.id ?? ""),
+          : (review?.item.accountId ?? accounts.find((account) => !account.archived)?.id ?? ""),
       to: transaction?.toAccountId ?? "",
       note: transaction?.note ?? "",
     },
@@ -230,7 +251,7 @@ function SimpleTransactionForm({
         const input = {
           type: values.type,
           date: values.date,
-          description: values.description.trim() || "Transfer",
+          description: values.description.trim(),
           amount: parseAmount(values.amount),
           accountId: values.account,
           toAccountId: values.type === "transfer" ? values.to : undefined,
@@ -239,11 +260,14 @@ function SimpleTransactionForm({
         };
         const tx = await (transaction
           ? updateTransaction(transaction.id, input)
-          : addTransaction(input, newId));
+          : review
+            ? approveInbox(review.item.id, input)
+            : addTransaction(input, newId));
         toast(
-          `${typeMeta[values.type].label} ${transaction ? "updated" : "added"} · ${tx.description} · ${inr(tx.amount)}`,
+          `${typeMeta[values.type].label} ${review ? "approved" : transaction ? "updated" : "added"} · ${tx.description} · ${inr(tx.amount)}`,
           "success",
         );
+        review?.onApproved();
         onClose();
       },
       (invalid) => {
@@ -263,12 +287,21 @@ function SimpleTransactionForm({
 
   useEffect(() => {
     if (initialType === type) return;
+    if (review?.item.direction === "credit") {
+      if (initialType === "transfer") {
+        setValue("to", accountId);
+        setValue("account", "");
+      } else if (type === "transfer") {
+        setValue("account", toAccountId || review.item.accountId);
+        setValue("to", "");
+      }
+    }
     setValue("type", initialType);
     clearErrors();
     setValue("category", "");
     if (initialType !== "transfer" && accountId.startsWith("per_"))
       setValue("account", accounts.find((account) => !account.archived)?.id ?? "");
-  }, [initialType, type, accountId, accounts, setValue, clearErrors]);
+  }, [initialType, type, accountId, toAccountId, accounts, setValue, clearErrors, review]);
 
   const err = (k: string) => errors[k];
   const dby = (k: string) => (errors[k] ? `${f(k)}-err` : undefined);
@@ -309,6 +342,13 @@ function SimpleTransactionForm({
               id={f("date")}
               label="Date"
               max={TODAY}
+              min={[...accounts, ...people]
+                .filter(
+                  (ledger) => ledger.id === accountId || (type === "transfer" && ledger.id === toAccountId),
+                )
+                .map((ledger) => ledger.openedOn)
+                .sort()
+                .at(-1)}
               value={date}
               onChange={setDate}
               invalid={!!err("date")}
@@ -343,7 +383,7 @@ function SimpleTransactionForm({
                   accounts={accounts}
                   preservedIds={preservedIds}
                   people={people}
-                  includePeople={!!transaction}
+                  includePeople={type === "expense" || !!transaction}
                   value={accountId}
                   onChange={setAccountId}
                   invalid={!!err("account")}
@@ -356,11 +396,15 @@ function SimpleTransactionForm({
               label={type === "expense" ? "Merchant / description" : "Received from / description"}
               htmlFor={f("description")}
               error={err("description")}
+              hint={review ? "Reference only. Add your own description if needed." : "Optional."}
             >
               <Input
                 id={f("description")}
                 autoComplete="off"
-                placeholder={type === "expense" ? "e.g. Greenleaf Grocers" : "e.g. Northwind Studio – Salary"}
+                placeholder={
+                  review?.item.narrationHint ||
+                  (type === "expense" ? "e.g. Greenleaf Grocers" : "e.g. Northwind Studio – Salary")
+                }
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 aria-invalid={!!err("description") || undefined}
@@ -402,11 +446,16 @@ function SimpleTransactionForm({
               </Field>
             </div>
             {amountField}
-            <Field label="Description (optional)" htmlFor={f("description")}>
+            <Field
+              label="Description (optional)"
+              htmlFor={f("description")}
+              error={err("description")}
+              hint={review ? "Reference only. Add your own description if needed." : "Optional."}
+            >
               <Input
                 id={f("description")}
                 autoComplete="off"
-                placeholder="e.g. Move to savings"
+                placeholder={review?.item.narrationHint || "e.g. Move to savings"}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />

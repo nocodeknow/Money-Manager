@@ -1,9 +1,11 @@
+import type { InboxItem } from "../../../shared/inbox";
 import { backupCounts, createBackup } from "../../../shared/backup";
 import { categoryIsWithin } from "../../../shared/categories";
 import type { FrontendRepository } from "../../data/repository";
 import { fixture } from "./ledger";
 
-export function memoryRepository(): FrontendRepository {
+export function memoryRepository(pending: InboxItem[] = []): FrontendRepository {
+  let inbox = structuredClone(pending);
   const snapshot = structuredClone(fixture);
   const catalog = () =>
     structuredClone({
@@ -21,8 +23,20 @@ export function memoryRepository(): FrontendRepository {
       incoming: backupCounts(backup.data),
     }),
     restoreBackup: async (input) => {
+      inbox = [];
       Object.assign(snapshot, structuredClone(input.backup.data));
       return structuredClone(snapshot);
+    },
+    syncInbox: async () => ({ imported: 0, alreadyImported: false }),
+    loadInbox: async () => structuredClone(inbox),
+    approveInbox: async (id, tx) => {
+      if (!inbox.some((item) => item.id === id)) throw new Error("Inbox item no longer exists.");
+      inbox = inbox.filter((item) => item.id !== id);
+      snapshot.transactions.push(tx);
+      return tx;
+    },
+    discardInbox: async (id) => {
+      inbox = inbox.filter((item) => item.id !== id);
     },
     createTransaction: async (tx) => {
       snapshot.transactions.push(tx);

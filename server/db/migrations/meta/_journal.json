@@ -36,6 +36,34 @@
       "when": 1791034256401,
       "tag": "0004_restore_revision",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1791139027715,
+      "tag": "0005_safe_maelstrom",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1791143956190,
+      "tag": "0006_fat_sabra",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1791188586366,
+      "tag": "0007_modern_skullbuster",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1791190282348,
+      "tag": "0008_remove_generic_category_roots",
+      "breakpoints": true
     }
   ]
 }

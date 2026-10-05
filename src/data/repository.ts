@@ -1,4 +1,10 @@
 import {
+  inboxResponseSchema,
+  inboxSyncResponseSchema,
+  type InboxSyncResult,
+  type InboxItem,
+} from "../../shared/inbox";
+import {
   parseBackup,
   backupSnapshotSchema,
   restorePreviewSchema,
@@ -27,6 +33,10 @@ export interface FrontendRepository {
   /** Optional preloaded snapshot for tests or an explicitly provided initial render. */
   initialSnapshot?: AppState;
   loadSnapshot: () => Promise<AppState>;
+  loadInbox: () => Promise<InboxItem[]>;
+  syncInbox: () => Promise<InboxSyncResult>;
+  approveInbox: (id: string, transaction: Transaction) => Promise<Transaction>;
+  discardInbox: (id: string) => Promise<void>;
   exportBackup: () => Promise<LedgerBackup>;
   previewRestore: (backup: LedgerBackup) => Promise<RestorePreview>;
   restoreBackup: (request: RestoreRequest) => Promise<AppState>;
@@ -106,6 +116,13 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
       if (!parsed.success) throw new Error("The ledger returned an invalid snapshot. Please retry.");
       return parsed.data;
     },
+    syncInbox: async () => inboxSyncResponseSchema.parse(await request("/inbox/sync", "POST", {})),
+    loadInbox: async () => inboxResponseSchema.parse(await request("/inbox")),
+    approveInbox: async (id, tx) =>
+      transactionResponseSchema.parse(
+        await request(`/inbox/${encodeURIComponent(id)}/approve`, "POST", draft(tx)),
+      ),
+    discardInbox: (id) => request<void>(`/inbox/${encodeURIComponent(id)}`, "DELETE"),
     createTransaction: async (tx) =>
       transactionResponseSchema.parse(await request("/transactions", "POST", draft(tx))),
     updateTransaction: async (tx) =>

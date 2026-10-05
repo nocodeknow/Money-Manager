@@ -1,8 +1,18 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Plus, ReceiptText, Search, SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
-import { TransactionMoney, useAccountLabel } from "../../components/txlist";
+import { AccountLabel, TransactionMoney, useAccountLabel } from "../../components/txlist";
 import { AccountSelect } from "../../components/shared";
-import { Button, Card, EmptyState, Input, PageHeader, Segmented, Th, TypeBadge } from "../../components/ui";
+import {
+  Button,
+  Card,
+  CategoryChip,
+  EmptyState,
+  Input,
+  PageHeader,
+  Segmented,
+  Th,
+  TypeBadge,
+} from "../../components/ui";
 import { DateRangePicker } from "../../components/ui/date-range-picker";
 import { TODAY, addDays, fmtDate, inr } from "../../lib/format";
 import { accountLedger, counterLedgerLabel } from "../../lib/account-ledger";
@@ -316,11 +326,17 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                           <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
                             {(t.type === "expense" || t.type === "income") && (
                               <span
-                                className="shrink-0"
+                                className="inline-flex shrink-0 items-center gap-1"
                                 title={(t.categoryIds ?? (t.categoryId ? [t.categoryId] : []))
                                   .map((id) => categoryPath(id, categories))
                                   .join(" · ")}
                               >
+                                {categories.find((category) => category.id === t.categoryId) && (
+                                  <CategoryChip
+                                    category={categories.find((category) => category.id === t.categoryId)!}
+                                    className="size-4"
+                                  />
+                                )}
                                 {t.categoryIds && t.categoryIds.length > 1
                                   ? "Multiple categories"
                                   : (categories.find((category) => category.id === t.categoryId)?.name ??
@@ -333,7 +349,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                               </span>
                             )}
                             <span className="min-w-0 truncate text-sand-11" title={label(t)}>
-                              {label(t)}
+                              <AccountLabel tx={t} />
                             </span>
                           </div>
                         )}

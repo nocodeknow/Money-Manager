@@ -4,6 +4,7 @@ import { BalanceTag } from "../components/shared";
 import { LedgerStatement } from "../components/ledger-statement";
 import {
   AccountChip,
+  PersonChip,
   Button,
   Card,
   CardHeader,
@@ -79,9 +80,6 @@ export default function Accounts() {
       <PageHeader title="Accounts & people" />
 
       <div className="mb-6 grid gap-4 md:grid-cols-4">
-        <Summary label="Accounts & cash" value={inr(nw.accounts)} cls="text-sand-12" />
-        <Summary label="Owed to you" value={`+${inr(nw.receivables)}`} cls="text-jade-11" sub="Receivables" />
-        <Summary label="You owe" value={`\u2212${inr(nw.payables)}`} cls="text-red-11" sub="Payables" />
         <Card className="border-teal-6 bg-teal-2 p-4">
           <p className="text-[13px] font-medium text-teal-12">Net worth</p>
           <p className="mt-1.5 text-2xl font-semibold tracking-tight text-teal-12 tabular-nums">
@@ -89,6 +87,9 @@ export default function Accounts() {
           </p>
           <p className="mt-1 text-xs text-teal-12/80">accounts + owed to you − you owe</p>
         </Card>
+        <Summary label="Accounts & cash" value={inr(nw.accounts)} cls="text-sand-12" />
+        <Summary label="Owed to you" value={`+${inr(nw.receivables)}`} cls="text-jade-11" sub="Receivables" />
+        <Summary label="You owe" value={`\u2212${inr(nw.payables)}`} cls="text-red-11" sub="Payables" />
       </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
@@ -148,23 +149,7 @@ export default function Accounts() {
                 return (
                   <li key={p.id}>
                     <SelectRow active={selected === p.id} onClick={() => setSelected(p.id)}>
-                      <span
-                        className={cn(
-                          "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-                          bal > 0
-                            ? "bg-jade-3 text-jade-12"
-                            : bal < 0
-                              ? "bg-red-3 text-red-12"
-                              : "bg-sand-4 text-sand-11",
-                        )}
-                        aria-hidden
-                      >
-                        {p.name
-                          .split(" ")
-                          .map((w) => w[0])
-                          .join("")
-                          .slice(0, 2)}
-                      </span>
+                      <PersonChip name={p.name} balance={bal} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-sand-12">{p.name}</span>
                         <span className="mt-0.5 block">
@@ -192,22 +177,17 @@ export default function Accounts() {
             <>
               <div
                 ref={previewHeaderRef}
-                className="flex flex-wrap items-start justify-between gap-4 px-5 pt-5"
+                className="flex flex-wrap items-start justify-between gap-4 px-5 py-5"
               >
                 <div className="flex items-center gap-3">
                   {account ? (
                     <AccountChip kind={account.kind} account={account} className="size-11" />
                   ) : (
-                    <span
-                      className="inline-flex size-11 items-center justify-center rounded-full bg-sand-4 text-sm font-semibold text-sand-11"
-                      aria-hidden
-                    >
-                      {person!.name
-                        .split(" ")
-                        .map((w) => w[0])
-                        .join("")
-                        .slice(0, 2)}
-                    </span>
+                    <PersonChip
+                      name={person!.name}
+                      balance={balances.get(person!.id)}
+                      className="size-11 text-sm"
+                    />
                   )}
                   <div>
                     <h2 className="text-lg font-semibold tracking-tight text-sand-12">

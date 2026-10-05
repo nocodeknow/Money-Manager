@@ -89,7 +89,7 @@ it("previews and restores every field, archived history and out-of-order categor
     id: "exp_food",
     name: "Meals",
     kind: "expense",
-    parentId: "exp_others",
+    parentId: "exp_daily",
     archived: true,
   });
   target.categories.forEach((category) => {
@@ -295,4 +295,18 @@ it("bounds backup bodies while leaving ordinary transaction request limits uncha
   );
   expect(regular.status).toBe(413);
   expect(await loadSnapshot(env.DB)).toEqual(normalizeSnapshot(fixture));
+});
+
+it("rejects a backup with entries on a parent before replacing any data", async () => {
+  const before = await loadSnapshot(env.DB);
+  const backup = createBackup(fixture);
+  backup.data.categories.push({
+    id: "exp_invalid_child",
+    name: "Child",
+    kind: "expense",
+    parentId: "exp_others",
+  });
+  const response = await request("/backup/preview", backup);
+  expect(response.status).toBe(400);
+  expect(await loadSnapshot(env.DB)).toEqual(before);
 });

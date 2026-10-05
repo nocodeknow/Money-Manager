@@ -94,7 +94,7 @@ export const transactions = sqliteTable(
     check("transaction_id", sql`length(${t.id}) BETWEEN 1 AND 120`),
     check("transaction_type", sql`${t.type} IN ('expense','income','transfer','split')`),
     check("transaction_source", sql`${t.source} IN ('manual','import')`),
-    check("transaction_description", sql`length(trim(${t.description})) BETWEEN 1 AND 500`),
+    check("transaction_description", sql`length(${t.description}) <= 500`),
     check("transaction_note", sql`${t.note} IS NULL OR length(${t.note}) <= 4000`),
     check("transaction_posted", sql`${t.posted} IN (0, 1)`),
     check(
@@ -167,3 +167,38 @@ export const ledgerState = sqliteTable(
     ),
   ],
 );
+
+// Staged source information never contributes to the posted ledger.
+export const inboxEntries = sqliteTable(
+  "inbox_entries",
+  {
+    id: text("id").primaryKey(),
+    date: text("date").notNull(),
+    amountPaise: integer("amount_paise").notNull(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => ledgers.id, { onDelete: "restrict" }),
+    direction: text("direction", { enum: ["debit", "credit"] }).notNull(),
+    narrationHint: text("narration_hint").notNull(),
+    receivedAt: text("received_at").notNull(),
+  },
+  (t) => [
+    index("inbox_date_idx").on(t.date, t.receivedAt),
+    check(
+      "inbox_money",
+      sql`typeof(${t.amountPaise}) = 'integer' AND ${t.amountPaise} > 0 AND ${t.amountPaise} <= ${sql.raw(String(MAX_PAISE))}`,
+    ),
+    check("inbox_direction", sql`${t.direction} IN ('debit', 'credit')`),
+    check("inbox_hint", sql`length(${t.narrationHint}) <= 500`),
+    check(
+      "inbox_date",
+      sql`${t.date} >= '0001-01-01' AND ${t.date} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(${t.date}, '+0 days') IS ${t.date}`,
+    ),
+  ],
+);
+
+// Hashes only; imported sheet contents are not retained here.
+export const inboxSheetReceipts = sqliteTable("inbox_sheet_receipts", {
+  hash: text("hash").primaryKey(),
+  owner: text("owner").notNull(),
+});

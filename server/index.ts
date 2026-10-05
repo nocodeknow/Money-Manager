@@ -15,6 +15,9 @@ import { loadSnapshot } from "./db/repository";
 import { ApiError } from "./api/errors";
 import { deleteLedger, saveCategory, setLedgerArchived, updateBalanceLedger } from "./api/settings";
 import { addLedger, saveTransaction } from "./api/ledger";
+import { listInbox } from "./api/inbox";
+
+import { syncSheet } from "./api/sheet";
 
 const app = new Hono<{ Bindings: CloudflareBindings }>();
 app.use("/api/*", async (c, next) => {
@@ -50,6 +53,22 @@ async function jsonBody(request: Request): Promise<unknown> {
   }
 }
 app.get("/api/snapshot", async (c) => c.json(await loadSnapshot(c.env.DB)));
+app.post("/api/inbox/sync", async (c) => {
+  if (!c.env.INBOX_SHEET_URL) return c.json({ error: "Inbox sheet is not configured." }, 503);
+  return c.json(await syncSheet(c.env.DB, c.env.INBOX_SHEET_URL));
+});
+app.get("/api/inbox", async (c) => c.json(await listInbox(c.env.DB)));
+app.post("/api/inbox/:id/approve", async (c) => {
+  const id = z.string().uuid().parse(c.req.param("id"));
+  const input = transactionWriteSchema.parse(await jsonBody(c.req.raw));
+  if (input.id !== `tx_${id}`) throw new ApiError(400, "Transaction ID must match this Inbox entry.");
+  return c.json((await saveTransaction(c.env.DB, input, "create", id)).transaction, 201);
+});
+app.delete("/api/inbox/:id", async (c) => {
+  const id = z.string().uuid().parse(c.req.param("id"));
+  await c.env.DB.prepare("DELETE FROM inbox_entries WHERE id = ?").bind(id).run();
+  return c.body(null, 204);
+});
 app.post("/api/transactions", async (c) => {
   const input = transactionWriteSchema.parse(await jsonBody(c.req.raw));
   const result = await saveTransaction(c.env.DB, input, "create");

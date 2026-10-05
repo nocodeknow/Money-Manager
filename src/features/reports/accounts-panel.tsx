@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { LineChart } from "../../components/charts";
-import { Card, CardHeader, Th } from "../../components/ui";
+import { AccountChip, Card, CardHeader, Th } from "../../components/ui";
 import { TODAY, inr, monthEnd, monthLabel, monthLabelYear } from "../../lib/format";
 import { balancesAsOf, ledgerKind, netWorthAsOf } from "../../lib/ledger";
 import { useLedgerStore } from "../../store";
@@ -100,7 +100,12 @@ export function AccountsTab({ months }: { months: string[] }) {
                 const net = f.income - f.expense + f.tin - f.tout + f.sin - f.sout;
                 return (
                   <tr key={f.a.id} className="hover:bg-sand-2">
-                    <td className="px-4 py-2.5 font-medium text-sand-12">{f.a.name}</td>
+                    <td className="px-4 py-2.5 font-medium text-sand-12">
+                      <span className="inline-flex items-center gap-2">
+                        <AccountChip kind={f.a.kind} account={f.a} className="size-6" />
+                        <span>{f.a.name}</span>
+                      </span>
+                    </td>
                     <td className="px-4 py-2.5 text-right text-jade-11 tabular-nums">{inr(f.income)}</td>
                     <td className="px-4 py-2.5 text-right text-violet-11 tabular-nums">{inr(f.expense)}</td>
                     <td className="px-4 py-2.5 text-right text-blue-11 tabular-nums">{inr(f.tin)}</td>
@@ -146,7 +151,10 @@ export function AccountsTab({ months }: { months: string[] }) {
                 <Th>Month-end</Th>
                 {accounts.map((a) => (
                   <Th key={a.id} align="right">
-                    {a.name}
+                    <span className="inline-flex items-center gap-2">
+                      <AccountChip kind={a.kind} account={a} className="size-5" />
+                      <span>{a.name}</span>
+                    </span>
                   </Th>
                 ))}
                 <Th align="right">Owed to you</Th>

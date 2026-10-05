@@ -2,6 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "money-manager",
   "main": "server/index.ts",
+  "vars": {
+    "INBOX_SHEET_URL": "https://docs.google.com/spreadsheets/d/e/2PACX-1vQu4FStWOqlv_pe9g_rN2FWNdUbFYyOHIjljzj9cFnKJsbRR0A-v0CUmbAEvvPdnmrQbnNi1gO_W0sQ/pub?gid=0&single=true&output=csv",
+  },
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",

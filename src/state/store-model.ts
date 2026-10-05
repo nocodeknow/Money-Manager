@@ -88,7 +88,7 @@ export function makeTx(i: NewTransactionInput, id: string): Transaction {
       id,
       type: "split",
       date: i.date,
-      description: i.description.trim() || "Split transaction",
+      description: i.description.trim(),
       amount: transactionAmounts({ lines }).total,
       accountId: lines.find((l) => l.credit)?.ledgerId ?? "",
       categoryIds,

@@ -8,7 +8,7 @@ export const createTransactionSchema = (allowPersonToPerson = false) =>
       type: z.enum(["expense", "income", "transfer"]),
       date: z.string(),
       amount: z.string(),
-      description: z.string(),
+      description: z.string().max(500),
       category: z.string(),
       account: z.string(),
       to: z.string(),
@@ -23,16 +23,7 @@ export const createTransactionSchema = (allowPersonToPerson = false) =>
       else if (Math.round(amount * 100) / 100 !== amount) error("amount", "Use at most two decimal places.");
       if (!v.date) error("date", "Choose a date.");
       else if (v.date > TODAY) error("date", `Date can’t be after today (${fmtDate(TODAY)}).`);
-      if (v.type !== "transfer") {
-        if (!v.description.trim())
-          error(
-            "description",
-            v.type === "expense"
-              ? "Enter a merchant or description."
-              : "Enter who paid you or a description.",
-          );
-        if (!v.category) error("category", "Choose a category.");
-      }
+      if (v.type !== "transfer" && !v.category) error("category", "Choose a category.");
       if (!v.account)
         error("account", v.type === "transfer" ? "Choose the source account." : "Choose an account.");
       if (v.type === "transfer") {
@@ -73,7 +64,7 @@ export const reviewSchema = (accountId: string, isOut: boolean) =>
   z
     .object({
       type: z.enum(["expense", "income", "transfer"]),
-      description: z.string(),
+      description: z.string().max(500),
       category: z.string(),
       counter: z.string(),
       note: z.string(),
@@ -81,7 +72,6 @@ export const reviewSchema = (accountId: string, isOut: boolean) =>
     .superRefine((v, ctx) => {
       const error = (field: string, message: string) =>
         ctx.addIssue({ code: "custom", path: [field], message });
-      if (!v.description.trim()) error("description", "Description can’t be empty.");
       if (v.type === "transfer") {
         if (!v.counter)
           error("counter", isOut ? "Choose where the money went." : "Choose where the money came from.");

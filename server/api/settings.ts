@@ -67,6 +67,17 @@ export async function saveCategory(binding: D1Database, input: CategoryWrite, mo
     const parent = catalog.categories.find((record) => record.id === input.parentId);
     if (!parent || parent.kind !== input.kind)
       throw new ApiError(400, "Choose a parent category of the same kind.");
+    if (
+      input.parentId !== existing?.parentId &&
+      (await binding
+        .prepare("SELECT 1 FROM journal_lines WHERE ledger_id = ? LIMIT 1")
+        .bind(input.parentId)
+        .first())
+    )
+      throw new ApiError(
+        400,
+        "A category with transaction entries cannot become a parent. Choose an unused category or create a new group.",
+      );
     if (categoryIsWithin(input.parentId, input.id, catalog.categories))
       throw new ApiError(400, "A category cannot be placed inside itself or its descendants.");
     if (

@@ -1,10 +1,10 @@
-import { selectableCategories, categoryAncestors } from "../../shared/categories";
+import { selectableCategories } from "../../shared/categories";
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2 } from "lucide-react";
 import type { RefObject } from "react";
 import { inr } from "../lib/format";
 import { isBalanced, ledgerKind, ledgerName, categoryPath } from "../lib/ledger";
 import type { Account, Category, JournalLine, Person } from "../types";
-import { AccountChip, Badge } from "./ui";
+import { AccountChip, PersonChip, CategoryChip, Badge } from "./ui";
 import { Combobox } from "./ui/combobox";
 
 /** Active leaf categories, plus references retained when editing historical entries. */
@@ -36,7 +36,7 @@ export function CategorySelect({
       options={selectableCategories(categories, kind, preservedIds).map((category) => ({
         value: category.id,
         label: categoryPath(category.id, categories),
-        group: categoryAncestors(category.id, categories).at(-1)?.name,
+        leading: <CategoryChip category={category} className="size-5 rounded" />,
       }))}
       value={value}
       onChange={onChange}
@@ -96,7 +96,12 @@ export function AccountSelect({
         ...(includePeople
           ? people
               .filter((p) => p.id !== exclude && (!p.archived || preservedIds.has(p.id)))
-              .map((p) => ({ value: p.id, label: p.name, group: "People" }))
+              .map((p) => ({
+                value: p.id,
+                label: p.name,
+                group: "People",
+                leading: <PersonChip name={p.name} className="size-5 text-[10px]" />,
+              }))
           : []),
       ]}
     />
@@ -163,8 +168,25 @@ export function JournalTable({
           {sorted.map((l, i) => (
             <tr key={i}>
               <td className={`px-3 py-2.5 ${l.credit > 0 ? "pl-8" : ""}`}>
-                <span className="font-medium text-sand-12">
-                  {ledgerName(l.ledgerId, accounts, people, categories)}
+                <span className="inline-flex items-center gap-2 font-medium text-sand-12">
+                  {accounts.find((account) => account.id === l.ledgerId) ? (
+                    <AccountChip
+                      kind={accounts.find((account) => account.id === l.ledgerId)!.kind}
+                      account={accounts.find((account) => account.id === l.ledgerId)!}
+                      className="size-6"
+                    />
+                  ) : people.find((person) => person.id === l.ledgerId) ? (
+                    <PersonChip
+                      name={people.find((person) => person.id === l.ledgerId)!.name}
+                      className="size-6"
+                    />
+                  ) : categories.find((category) => category.id === l.ledgerId) ? (
+                    <CategoryChip
+                      category={categories.find((category) => category.id === l.ledgerId)!}
+                      className="size-6"
+                    />
+                  ) : null}
+                  <span>{ledgerName(l.ledgerId, accounts, people, categories)}</span>
                 </span>
                 <span className="ml-2 text-xs text-sand-11">{kindLabel[ledgerKind(l.ledgerId)]}</span>
               </td>

@@ -4,7 +4,7 @@ import { categoryIsArchived } from "../../shared/categories";
 import { createDatabase, prepareQuery } from "../db/client";
 import { fromPaise, toPaise } from "../db/money";
 import { loadSnapshot } from "../db/repository";
-import { journalLines, ledgers, transactions } from "../db/schema";
+import { inboxEntries, journalLines, ledgers, transactions } from "../db/schema";
 import { normalizeSnapshot } from "../db/snapshot";
 import { ApiError } from "./errors";
 
@@ -12,7 +12,13 @@ export async function saveTransaction(
   binding: D1Database,
   input: TransactionWrite,
   mode: "create" | "update",
+  inboxId?: string,
 ) {
+  if (
+    inboxId &&
+    input.date > new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())
+  )
+    throw new ApiError(400, "Transaction date cannot be in the future.");
   const snapshot = await loadSnapshot(binding, input.id);
   const original = snapshot.transactions[0];
   if (mode === "update" && !original)
@@ -43,7 +49,7 @@ export async function saveTransaction(
         {
           ...input,
           amount: fromPaise(input.lines.reduce((total, line) => total + toPaise(line.credit), 0)),
-          source: original?.source ?? "manual",
+          source: original?.source ?? (inboxId ? "import" : "manual"),
         },
       ],
     }).transactions[0];
@@ -56,6 +62,11 @@ export async function saveTransaction(
     throw new ApiError(409, "A different transaction already uses this ID.");
   }
   const db = createDatabase(binding);
+  if (
+    inboxId &&
+    !(await db.select({ id: inboxEntries.id }).from(inboxEntries).where(eq(inboxEntries.id, inboxId)).get())
+  )
+    throw new ApiError(404, "This Inbox entry was already approved or discarded. Refresh the Inbox.");
   const statements: D1PreparedStatement[] = [];
   const add = (query: Parameters<typeof prepareQuery>[1]) => statements.push(prepareQuery(binding, query));
   const header = {
@@ -71,6 +82,28 @@ export async function saveTransaction(
     add(db.update(transactions).set({ posted: false }).where(eq(transactions.id, tx.id)));
     add(db.delete(journalLines).where(eq(journalLines.transactionId, tx.id)));
     add(db.update(transactions).set(header).where(eq(transactions.id, tx.id)));
+  } else if (inboxId) {
+    // Consume first. The conditional insert and line foreign keys ensure a concurrent
+    // discard/approval cannot post an entry that no longer exists. Any failure rolls back consumption.
+    statements.push(binding.prepare("DELETE FROM inbox_entries WHERE id = ?").bind(inboxId));
+    statements.push(
+      binding
+        .prepare(
+          `INSERT INTO transactions
+      (id, date, type, description, note, source, account_id, to_account_id)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
+        )
+        .bind(
+          tx.id,
+          header.date,
+          header.type,
+          header.description,
+          header.note,
+          header.source,
+          header.accountId,
+          header.toAccountId,
+        ),
+    );
   } else add(db.insert(transactions).values({ id: tx.id, ...header }));
   for (let offset = 0; offset < tx.lines.length; offset += 20) {
     add(

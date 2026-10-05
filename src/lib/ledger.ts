@@ -47,14 +47,6 @@ export function isBalanced(lines: JournalLine[]): boolean {
 export function categoryPath(id: string | undefined, categories: Category[]): string {
   if (!id) return "—";
   const path = categoryAncestors(id, categories).reverse();
-  // Generic type roots organize records; they are not part of a category's display name.
-  const root = path[0];
-  if (
-    path.length > 1 &&
-    root.parentId === null &&
-    (root.kind === "expense" ? /^expenses?$/i : /^incomes?$/i).test(root.name.trim())
-  )
-    path.shift();
   return path.map((category) => category.name).join(" › ") || id;
 }
 

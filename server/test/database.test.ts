@@ -218,12 +218,27 @@ describe("local D1 ledger foundation", () => {
 
   it("enforces category hierarchy and preserves archive/opening balance values", async () => {
     await bootstrapLocalDatabase(env.DB, fixture);
+    await expect(
+      env.DB.prepare(
+        "INSERT INTO ledgers (id,kind,name,parent_id,sort_order) VALUES ('exp_child','expense','Child','exp_food',5)",
+      ).run(),
+    ).rejects.toThrow("entries cannot become a parent");
     await env.DB.prepare(
-      "INSERT INTO ledgers (id,kind,name,parent_id,sort_order) VALUES ('exp_child','expense','Child','exp_food',5)",
+      "INSERT INTO ledgers (id,kind,name,sort_order) VALUES ('exp_group','expense','Group',5)",
+    ).run();
+    await env.DB.prepare(
+      "INSERT INTO ledgers (id,kind,name,parent_id,sort_order) VALUES ('exp_child','expense','Child','exp_group',6)",
     ).run();
     await expect(
-      env.DB.prepare("UPDATE ledgers SET parent_id = 'exp_child' WHERE id = 'exp_food'").run(),
+      env.DB.prepare("UPDATE ledgers SET parent_id = 'exp_child' WHERE id = 'exp_group'").run(),
     ).rejects.toThrow("cycle");
+    await createHeader("tx_parent_category").run();
+    await createLine("tx_parent_category", 0, "exp_group", 100, 0).run();
+    await createLine("tx_parent_category", 1, "acc_cash", 0, 100).run();
+    await expect(
+      env.DB.prepare("UPDATE transactions SET posted = 1 WHERE id = 'tx_parent_category'").run(),
+    ).rejects.toThrow("Only leaf categories");
+
     await expect(
       env.DB.prepare("UPDATE ledgers SET parent_id = 'inc_salary' WHERE id = 'exp_food'").run(),
     ).rejects.toThrow("same kind");

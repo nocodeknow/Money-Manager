@@ -195,7 +195,7 @@ export function BackupCard() {
       {review && (
         <Modal
           title="Review ledger restore"
-          description="Your current ledger will be replaced after you confirm."
+          description="Your current ledger will be replaced and pending Inbox entries cleared after you confirm."
           onClose={close}
           busy={!!busy}
           scrollBody

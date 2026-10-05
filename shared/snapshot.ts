@@ -66,11 +66,7 @@ const snapshotSchema = z.object({
       id,
       date,
       type: z.enum(["expense", "income", "transfer", "split"]),
-      description: z
-        .string()
-        .min(1)
-        .max(500)
-        .refine((s) => s.trim().length > 0),
+      description: z.string().max(500),
       amount: money,
       grossAmount: money.optional(),
       accountId: id,
@@ -133,6 +129,7 @@ export function normalizeParsedSnapshot(snapshot: LedgerSnapshot): LedgerSnapsho
     }
     for (const id of seen) validated.add(id);
   }
+  const parentCategories = new Set(snapshot.categories.map((category) => category.parentId).filter(Boolean));
   const txIds = new Set<string>();
   snapshot.transactions = snapshot.transactions.map((tx) => {
     if (txIds.has(tx.id)) throw new Error("Transaction IDs must be unique.");
@@ -153,6 +150,8 @@ export function normalizeParsedSnapshot(snapshot: LedgerSnapshot): LedgerSnapsho
       if ((kind === "expense" && c > 0) || (kind === "income" && d > 0)) {
         throw new Error("Category allocations must follow the ledger's income/expense direction.");
       }
+      if (parentCategories.has(line.ledgerId))
+        throw new Error("Only leaf categories accept transaction entries.");
       if (kind === "expense" || kind === "income") categoryIds.push(line.ledgerId);
       debit += d;
       credit += c;

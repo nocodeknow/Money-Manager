@@ -42,11 +42,15 @@ The optional `build:demo` single-file build still requires the API and is no lon
 | Reports           | Cash flow, nested category totals, month-end account balances and net worth                               |
 | Accounts & people | Balances, ledger preview and Open Ledger, persistent creation of accounts and people                      |
 | Settings          | Persistent ledger management, nested categories, opening corrections, archiving, full JSON backup/restore |
-| Review inbox      | Imports/review deferred to v2                                                                             |
+| Review inbox      | Public Sheets CSV sync, editable review, expense/income/transfer/split approval and discard               |
 
 Press **N** when not typing to open Add transaction.
 
 Ledger reuses the Transactions layout and controls, adding a required single account/person selector and a Running balance column. Open `/ledger` and choose one account or person, or use **Open Ledger** from Accounts & people. Running balances include the selected account's opening balance and all its earlier journal allocations, including split shares; search, sorting and pagination do not change those calculations. Ledger defaults to ascending dates and the last 15 days. Horizontal All time, 7 Days, 15 Days, 30 Days and Custom buttons sit below search; selecting Custom reveals the shared native date range picker to its right. The opening balance beside these controls includes all entries before the range's first day. The account selector replaces the type picker in Ledger, and its Category / account column lists only the counterpart ledgers. Transactions remains the daybook across all accounts.
+
+## Review inbox
+
+The Inbox pulls a published Google Sheets CSV when you click Sync from Sheets. Review and approve each entry using the existing transaction form; imported references are temporary hints, and descriptions are optional. See [setup and sync behavior](docs/inbox.md).
 
 ## Finance model
 
@@ -71,7 +75,7 @@ Open `/settings?section=backup`. **Download backup** fetches the latest saved le
 
 **Choose backup** validates the complete file and shows current/backup record counts without writing anything. Earlier `money-manager-local-ledger` JSON exports are also supported. Download a current backup, acknowledge replacement, and type `REPLACE` to enable **Replace ledger**. Restore replaces everything atomically: an invalid file or failed database statement leaves the previous ledger intact. If another edit lands during review, restore refuses it; **Review again** fetches fresh counts and requires confirmation again. A failed response can be retried with the same operation ID without replaying over newer edits.
 
-Backup files support up to 8 MiB, 2,000 accounts, 2,000 people, 2,000 categories, 20,000 transactions and 100,000 journal allocations. These are application bounds, not a guarantee that maximum-size data fits every Workers runtime limit. Structural D1 limits are enforced before any replacement. An empty backup is allowed after explicit confirmation. General CSV/spreadsheet imports remain v2.
+Backup files support up to 8 MiB, 2,000 accounts, 2,000 people, 2,000 categories, 20,000 transactions and 100,000 journal allocations. These are application bounds, not a guarantee that maximum-size data fits every Workers runtime limit. Structural D1 limits are enforced before any replacement. An empty backup is allowed after explicit confirmation. General CSV/file imports remain v2. Daily Google Sheets delivery is supported through the [Inbox sender](docs/inbox.md). Pending Inbox entries are excluded from backups and cleared on full ledger restore.
 
 ## Personal migration input
 
@@ -107,7 +111,7 @@ Colours use Radix-style twelve-step scales in `src/index.css`: sand neutrals, te
 ## Current limitations
 
 - Manual backup/restore accepts complete Money Manager backups up to 8 MiB; scheduled backups remain v2.
-- Imports/review, edit history, deleted-entry recovery, scheduled backups, and passcode/90-day sessions are deferred to v2.
+- Other source integrations, duplicate detection, edit history, deleted-entry recovery, scheduled backups, and passcode/90-day sessions are deferred to v2.
 - Version 1 is strictly single user and has no application login or access protection. No deployment has been performed.
 - Other open browsers receive changes on reload; live synchronization is not implemented.
 - Desktop is the target; there is no dedicated mobile design.
