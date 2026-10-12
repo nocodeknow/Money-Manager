@@ -141,7 +141,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
               <Input
                 type="search"
                 aria-label="Search transactions"
-                placeholder="Search description, category, account or amount"
+                placeholder="Search category, account, description or amount"
                 value={q}
                 onChange={(e) => {
                   setQ(e.target.value);
@@ -278,8 +278,8 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                         onClick={() => toggleSort("date")}
                       />
                     </Th>
-                    <Th>Description</Th>
                     <Th>Category / account</Th>
+                    <Th>Description</Th>
                     <Th>Type</Th>
                     <Th
                       align="right"
@@ -302,56 +302,70 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                   {rows.slice(0, limit).map((t) => (
                     <tr key={t.id} onClick={() => openTx(t.id)} className="cursor-pointer hover:bg-sand-2">
                       <td className="px-4 py-3 whitespace-nowrap text-sand-11">{fmtDate(t.date)}</td>
-                      <td className="max-w-[20rem] px-4 py-3">
+                      <td className="max-w-[22rem] px-4 py-3 text-sand-12">
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
+                          aria-label={`Open entry: ${ledger && selectedId ? counterLedgerLabel(t, selectedId, accounts, people, categories) : [t.type === "expense" || t.type === "income" ? (t.categoryIds ?? (t.categoryId ? [t.categoryId] : [])).map((id) => categoryPath(id, categories)).join(" · ") : "", label(t)].filter(Boolean).join(" · ")}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
                             openTx(t.id);
                           }}
-                          className="block max-w-full truncate text-left font-medium text-sand-12 hover:underline"
+                          className="block max-w-full text-left font-medium text-sand-12 hover:underline"
                         >
-                          {t.description}
+                          {ledger && selectedId ? (
+                            <span
+                              className="block truncate"
+                              title={counterLedgerLabel(t, selectedId, accounts, people, categories)}
+                            >
+                              {counterLedgerLabel(t, selectedId, accounts, people, categories)}
+                            </span>
+                          ) : (
+                            <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                              {(t.type === "expense" || t.type === "income") && (
+                                <span
+                                  className="inline-flex shrink-0 items-center gap-1"
+                                  title={(t.categoryIds ?? (t.categoryId ? [t.categoryId] : []))
+                                    .map((id) => categoryPath(id, categories))
+                                    .join(" · ")}
+                                >
+                                  {categories.find((category) => category.id === t.categoryId) && (
+                                    <CategoryChip
+                                      category={categories.find((category) => category.id === t.categoryId)!}
+                                      className="size-4"
+                                    />
+                                  )}
+                                  {t.categoryIds && t.categoryIds.length > 1
+                                    ? "Multiple categories"
+                                    : (categories.find((category) => category.id === t.categoryId)?.name ??
+                                      "—")}
+                                </span>
+                              )}
+                              {(t.type === "expense" || t.type === "income") && (
+                                <span className="text-sand-8" aria-hidden>
+                                  ·
+                                </span>
+                              )}
+                              <span className="min-w-0 truncate text-sand-12" title={label(t)}>
+                                <AccountLabel tx={t} />
+                              </span>
+                            </span>
+                          )}
                         </button>
                       </td>
-                      <td className="max-w-[22rem] px-4 py-3 text-sand-12">
-                        {ledger && selectedId ? (
-                          <span
-                            className="block truncate"
-                            title={counterLedgerLabel(t, selectedId, accounts, people, categories)}
+                      <td className="max-w-[20rem] px-4 py-3">
+                        {t.description.trim() ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openTx(t.id);
+                            }}
+                            className="block max-w-full truncate text-left text-sand-11 hover:underline"
                           >
-                            {counterLedgerLabel(t, selectedId, accounts, people, categories)}
-                          </span>
+                            {t.description}
+                          </button>
                         ) : (
-                          <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
-                            {(t.type === "expense" || t.type === "income") && (
-                              <span
-                                className="inline-flex shrink-0 items-center gap-1"
-                                title={(t.categoryIds ?? (t.categoryId ? [t.categoryId] : []))
-                                  .map((id) => categoryPath(id, categories))
-                                  .join(" · ")}
-                              >
-                                {categories.find((category) => category.id === t.categoryId) && (
-                                  <CategoryChip
-                                    category={categories.find((category) => category.id === t.categoryId)!}
-                                    className="size-4"
-                                  />
-                                )}
-                                {t.categoryIds && t.categoryIds.length > 1
-                                  ? "Multiple categories"
-                                  : (categories.find((category) => category.id === t.categoryId)?.name ??
-                                    "—")}
-                              </span>
-                            )}
-                            {(t.type === "expense" || t.type === "income") && (
-                              <span className="text-sand-8" aria-hidden>
-                                ·
-                              </span>
-                            )}
-                            <span className="min-w-0 truncate text-sand-11" title={label(t)}>
-                              <AccountLabel tx={t} />
-                            </span>
-                          </div>
+                          <span className="text-sand-10">—</span>
                         )}
                       </td>
                       <td className="px-4 py-3">

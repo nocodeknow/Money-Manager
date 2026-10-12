@@ -1,36 +1,43 @@
 # Money Manager
 
-A desktop-first, light-theme, INR-only personal finance app for one user. React loads its ledger from a Hono API backed by Cloudflare D1. Transactions and account/person/category settings persist after reloads.
+A desktop-first, light-theme, INR-only personal finance app for one user. React loads its ledger from a Node.js/Hono API backed by local SQLite. Transactions, settings and Inbox state persist on the hosting computer.
 
-The **database, local API, frontend persistence, and ledger settings are implemented**. Full manual backup/restore is implemented. Passcode protection is deferred to v2. Nothing is deployed. See [backend implementation and local setup](docs/backend.md).
+The Linux laptop hosts the app today. A Linux mini PC can take over later using the same runtime and a verified database backup. Other devices connect over the home network; the host remains the single source of truth. See [Linux hosting and transfer](docs/deployment.md) and [backend implementation](docs/backend.md).
 
-## Run it locally
+## Everyday use
 
-Use Node 22.13+ in the 22.x line (`.nvmrc`), or Node 24+. CI uses Node 22.
+Open **Money Manager** from the Linux Applications menu. The existing control window supports Start App, Open App and Stop App. The current development launcher starts Vite hot reload and the watched API, then opens the browser when ready. Closing the browser/control window leaves the server running. On this laptop the service starts on demand and stops at desktop logout.
+
+The database is `data/ledger.sqlite`; the launcher never seeds or resets it. Automatic verified SQLite backups run on startup and every 24 hours while running, retaining 30 snapshots. Configure a backup folder on another disk or copy backups off the laptop. Settings > Backup and restore continues to provide manual ledger JSON backups.
+
+After moving the project or changing the Node installation, reinstall the launcher:
+
+```bash
+node scripts/install-local-launchers.mjs --dev
+```
+
+For the future mini PC, use the installer's `--boot` mode and enable systemd user lingering as described in [deployment.md](docs/deployment.md).
+
+## Run and develop
+
+Use Node 24 LTS for a new host, or Node 22.13+ (`.nvmrc`). CI uses Node 22.
 
 ```bash
 npm ci
-npm run build             # frontend assets for the local Worker
-npm run db:migrate:local   # apply local SQL migrations
-npm run db:seed:local      # first installation only; requires private migration input
-npm run dev:api           # app + API on http://127.0.0.1:8787
+npm run build
+npm start                 # built frontend + API
+npm run start:lan         # explicitly listen on the home network
+npm run check             # types, lint, formatting, tests and build
+npm run db:backup         # verified full SQLite backup
 ```
 
-This workspace already has the migrated local database. Start `npm run dev:api` to use it. To rebuild and start the complete local app in one command, use `npm run preview:local`.
+Configuration is in `.env`; see `.env.example`. The current laptop has `HOST=0.0.0.0`, port 8787 and the existing Sheets URL. Open `http://127.0.0.1:8787` on the host, or `http://<host-home-network-IP>:8787` on another device. Allow this port only on the trusted home network; do not forward it through the router. There is no login, so reachable devices can access the ledger.
 
-For frontend hot reload, keep `npm run dev:api` running in one terminal and run `npm run dev` in another. Vite forwards `/api` to the local Worker. `npm run preview` also forwards API calls and requires the local Worker. All commands use local D1; no Cloudflare account is needed.
+For frontend hot reload, run `npm run dev:api` and `npm run dev` in separate terminals. Vite forwards API calls to port 8787. Use a separate `MONEY_MANAGER_DB` for development. A new installation needs explicit database initialization (`npm run db:migrate:local`) or verified import (`npm run db:import -- /path/backup.sqlite`); startup refuses a missing database. Do not seed the active ledger.
 
-```bash
-npm run check             # types, lint, formatting, tests, build, offline Worker packaging
-npm run check:worker      # package built assets + Worker without uploading anything
-npm run db:verify:local   # read-only initial-migration parity check (before ledger edits)
-npm run worker:types      # regenerate Worker bindings after configuration changes
-npm run test:watch        # frontend tests during development
-```
+Stack: React 19, Vite, Tailwind CSS v4, TanStack Router, React Hook Form, Zod 4, Hono, Node.js, SQLite, Drizzle, Radix Dialog/Popover and lucide-react. Charts use SVG. Shared date pickers use native date inputs. Routes use browser history; the Node server serves SPA routes and handles `/api` first.
 
-Stack: React 19, Vite, Tailwind CSS v4, TanStack Router, React Hook Form, Zod 4, Hono, Drizzle, D1, Wrangler, Radix Dialog/Popover, DayPicker, and lucide-react. Charts use SVG. Routes use browser history; the Worker serves SPA routes from assets and handles `/api` first. Filters/report selections use validated URL search parameters. Sidebar collapse is a browser preference; ledger changes are stored in D1.
-
-The optional `build:demo` single-file build still requires the API and is no longer an offline ledger. Open `/components` for the component gallery. Settings uses URL sections such as `/settings?section=accounts` and `/settings?section=categories`. Backup and restore downloads the latest database snapshot and validates a complete backup before replacing the ledger.
+The optional `build:demo` single-file build still requires the API. Open `/components` for the shared component gallery. Filters and report selections use validated URL parameters; sidebar collapse is a browser preference.
 
 ## Screens
 
@@ -71,17 +78,17 @@ Archive/restore is reversible. Accounts and people can only be archived when the
 
 ## Manual backup and restore
 
-Open `/settings?section=backup`. **Download backup** fetches the latest saved ledger from D1, including archived records, opening balances/dates, notes, nested categories and all journal allocations. The versioned JSON file records INR, India timezone and export date/time. Stored text is preserved verbatim. Browser appearance settings and internal database metadata are excluded.
+Open `/settings?section=backup`. **Download backup** fetches the latest saved ledger from SQLite, including archived records, opening balances/dates, notes, nested categories and all journal allocations. The versioned JSON file records INR, India timezone and export date/time. Stored text is preserved verbatim. Browser appearance settings and internal database metadata are excluded.
 
 **Choose backup** validates the complete file and shows current/backup record counts without writing anything. Earlier `money-manager-local-ledger` JSON exports are also supported. Download a current backup, acknowledge replacement, and type `REPLACE` to enable **Replace ledger**. Restore replaces everything atomically: an invalid file or failed database statement leaves the previous ledger intact. If another edit lands during review, restore refuses it; **Review again** fetches fresh counts and requires confirmation again. A failed response can be retried with the same operation ID without replaying over newer edits.
 
-Backup files support up to 8 MiB, 2,000 accounts, 2,000 people, 2,000 categories, 20,000 transactions and 100,000 journal allocations. These are application bounds, not a guarantee that maximum-size data fits every Workers runtime limit. Structural D1 limits are enforced before any replacement. An empty backup is allowed after explicit confirmation. General CSV/file imports remain v2. Daily Google Sheets delivery is supported through the [Inbox sender](docs/inbox.md). Pending Inbox entries are excluded from backups and cleared on full ledger restore.
+Backup files support up to 8 MiB, 2,000 accounts, 2,000 people, 2,000 categories, 20,000 transactions and 100,000 journal allocations. File and record limits are validated before replacement. An empty backup is allowed after explicit confirmation. General CSV/file imports remain v2. Manual Google Sheets CSV sync is supported through the [Inbox](docs/inbox.md). Pending Inbox entries are excluded from backups and cleared on full ledger restore.
 
 ## Personal migration input
 
-The original CSV-derived snapshot is preserved in `private/initial-ledger.json`, ignored by version control and excluded from frontend assets. It has 13 accounts, 12 people, 11 categories, 18 nonzero opening balances, and 737 transactions including 74 splits. Local D1 contains the complete migration. No bank, spreadsheet, or other external source is contacted.
+The original CSV-derived snapshot is preserved in `private/initial-ledger.json`, ignored by version control and excluded from frontend assets. It has 13 accounts, 12 people, 11 categories, 18 nonzero opening balances, and 737 transactions including 74 splits. Local SQLite contains the complete migration. The optional Sheets integration runs only when you request a sync.
 
-The seed is first-install tooling and refuses to overwrite an existing or changed ledger. Run migrations alone after normal use. Tests use synthetic fixtures and do not require the private source. Preserve `.wrangler/state/v3/d1` and the private migration input before deleting local development state.
+The seed is first-install tooling and refuses to overwrite an existing or changed ledger. Run migrations alone after normal use. Tests use synthetic fixtures and do not require the private source. Preserve `data/ledger.sqlite`, full database backups and the private migration input before cleaning local data.
 
 ## Project layout
 
@@ -97,12 +104,12 @@ src/test/                 synthetic fixtures and interaction/persistence tests
 server/index.ts           Hono API entry point
 server/api/               persistent mutation operations
 server/db/                Drizzle schema, SQL migrations, snapshot repository
-server/test/              real Workers/D1 integration tests
+server/test/              real SQLite/API/Node HTTP integration tests
 shared/                   request/response validation and exact money conversion
 scripts/                  offline local migration and parity tools
 ```
 
-The repository is injectable into `StoreProvider`. The UI updates only after D1 confirms a write; failed requests leave drafts open. Initial loading has error/retry states and no seed fallback. Network requests time out after 15 seconds. New entry IDs stay stable across retries.
+The repository is injectable into `StoreProvider`. The UI updates only after SQLite confirms a write; failed requests leave drafts open. Initial loading has error/retry states and no seed fallback. Network requests time out after 15 seconds. New entry IDs stay stable across retries.
 
 ## Design system
 
@@ -110,12 +117,18 @@ Colours use Radix-style twelve-step scales in `src/index.css`: sand neutrals, te
 
 ## Current limitations
 
-- Manual backup/restore accepts complete Money Manager backups up to 8 MiB; scheduled backups remain v2.
-- Other source integrations, duplicate detection, edit history, deleted-entry recovery, scheduled backups, and passcode/90-day sessions are deferred to v2.
-- Version 1 is strictly single user and has no application login or access protection. No deployment has been performed.
+- Manual JSON backup/restore accepts complete Money Manager backups up to 8 MiB. Automatic full SQLite backups are implemented.
+- Other source integrations, duplicate detection, edit history and deleted-entry recovery are deferred to v2.
+- Version 1 is single user and runs on the trusted home network without a login. See [Linux hosting](docs/deployment.md).
 - Other open browsers receive changes on reload; live synchronization is not implemented.
 - Desktop is the target; there is no dedicated mobile design.
 
 GitHub Actions runs `npm run check` once the project is in a GitHub repository.
 
-The local readiness review is recorded in [docs/readiness.md](docs/readiness.md). Worker packaging checks use `--dry-run`; they do not deploy or create Cloudflare resources. Production free-tier CPU usage still requires separate verification.
+The local readiness review is recorded in [docs/readiness.md](docs/readiness.md).
+
+## Active development launcher
+
+The laptop launcher is installed in development mode with `node scripts/install-local-launchers.mjs --dev`. Start/Open runs Vite on port 5173 with React hot reload and the API on port 8787 with Node watch mode. Open `http://127.0.0.1:5173` locally or `http://<laptop-home-network-IP>:5173` on the home network. Both processes stop together through the existing launcher. Source edits appear without a build; API code edits restart the backend automatically. This mode uses the existing configured ledger database.
+
+`npm run dev:local` starts both development processes in a terminal. The normal installer mode and mini PC `--boot` mode continue to use the built application on port 8787. Development and production modes cannot share that API port simultaneously.

@@ -73,7 +73,7 @@ export function LedgerStatement({
       id: transaction.id,
       date: transaction.date,
       description: transaction.description,
-      detail: names.join(" · "),
+      detail: names,
       balance,
       amount: (
         <span

@@ -1,8 +1,8 @@
-export type ThemePreference = "light" | "dark" | "system";
+export type ThemePreference = "light" | "dark" | "system" | "glass";
 export const THEME_STORAGE_KEY = "money-manager.theme";
 
 export function parseTheme(value: string | null): ThemePreference {
-  return value === "light" || value === "dark" ? value : "system";
+  return value === "light" || value === "dark" || value === "glass" ? value : "system";
 }
 
 export function readTheme(): ThemePreference {
@@ -17,5 +17,5 @@ export function applyTheme(preference: ThemePreference) {
   const dark =
     preference === "dark" ||
     (preference === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.documentElement.dataset.theme = preference === "glass" ? "glass" : dark ? "dark" : "light";
 }

@@ -193,3 +193,90 @@ it("rejects future dates in the native date field even without a max", async () 
   expect(input).toHaveAttribute("aria-invalid", "true");
   expect(onChange).toHaveBeenLastCalledWith("");
 });
+
+it("opens dropdowns by typing and moves between modal fields with Tab", async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  render(
+    <Modal title="Keyboard form" onClose={vi.fn()}>
+      <input aria-label="Before" />
+      <Combobox
+        label="Account"
+        value=""
+        onChange={onChange}
+        options={[
+          { value: "blocked", label: "Blocked", disabled: true },
+          { value: "cash", label: "Cash" },
+          { value: "hdfc", label: "HDFC" },
+        ]}
+      />
+      <input aria-label="After" />
+    </Modal>,
+  );
+  await user.tab();
+  expect(screen.getByRole("button", { name: "Account" })).toHaveFocus();
+  await user.keyboard("h");
+  expect(screen.getByRole("combobox")).toHaveFocus();
+  expect(screen.getByRole("combobox")).toHaveValue("h");
+  await user.keyboard("{End}{Enter}");
+  expect(onChange).toHaveBeenLastCalledWith("hdfc");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Account" })).toHaveFocus());
+  await user.keyboard("{ArrowDown}");
+  expect(screen.getByRole("combobox")).toHaveFocus();
+  await user.tab();
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "After" })).toHaveFocus());
+  expect(screen.queryByRole("combobox")).toBeNull();
+  await user.tab({ shift: true });
+  await user.keyboard("{Enter}");
+  await user.tab({ shift: true });
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Before" })).toHaveFocus());
+});
+
+it("skips disabled dropdown options with Home, End, arrows and Enter", async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  render(
+    <Combobox
+      label="Account"
+      value=""
+      onChange={onChange}
+      options={[
+        { value: "blocked", label: "Blocked", disabled: true },
+        { value: "cash", label: "Cash" },
+        { value: "hdfc", label: "HDFC" },
+      ]}
+    />,
+  );
+  await user.tab();
+  await user.keyboard("{ArrowUp}{Home}{Enter}");
+  expect(onChange).toHaveBeenLastCalledWith("cash");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Account" })).toHaveFocus());
+  await user.keyboard("{ArrowDown}{End}{ArrowDown}{Enter}");
+  expect(onChange).toHaveBeenLastCalledWith("cash");
+});
+
+it("selects a transaction type with Enter without submitting", async () => {
+  const { Segmented } = await import("../components/ui/controls");
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  const onSubmit = vi.fn((event) => event.preventDefault());
+  render(
+    <form onSubmit={onSubmit}>
+      <Segmented
+        label="Type"
+        value="expense"
+        onChange={onChange}
+        options={[
+          { value: "expense", label: "Expense" },
+          { value: "income", label: "Income" },
+        ]}
+      />
+    </form>,
+  );
+  await user.tab();
+  await user.keyboard("{Enter}");
+  expect(onChange).toHaveBeenCalledWith("expense");
+  expect(onSubmit).not.toHaveBeenCalled();
+  await user.keyboard("{ArrowRight}");
+  expect(onChange).toHaveBeenLastCalledWith("income");
+});

@@ -41,7 +41,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             <div
               key={t.id}
               className={cn(
-                "anim-slide pointer-events-auto flex max-w-xl items-start gap-3 rounded-xl border bg-surface py-3 pr-2 pl-4 text-sm shadow-pop",
+                "glass-panel anim-slide pointer-events-auto flex max-w-xl items-start gap-3 rounded-xl border bg-surface py-3 pr-2 pl-4 text-sm shadow-pop",
                 t.tone === "success"
                   ? "border-jade-7"
                   : t.tone === "error"
@@ -61,7 +61,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
                 type="button"
                 aria-label="Dismiss notification"
                 onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}
-                className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-sand-11 hover:bg-sand-4"
+                className="motion-interactive inline-flex size-6 shrink-0 items-center justify-center rounded-md text-sand-11 hover:bg-sand-4"
               >
                 <X className="size-3.5" aria-hidden />
               </button>

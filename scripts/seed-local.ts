@@ -4,7 +4,7 @@ import { bootstrapLocalDatabase } from "../server/db/bootstrap";
 import { loadSnapshot } from "../server/db/repository";
 import { openLocalDatabase, projectRoot } from "./local-database";
 
-const { mf, db } = await openLocalDatabase();
+const { db } = await openLocalDatabase();
 try {
   const input: unknown = JSON.parse(
     await readFile(resolve(projectRoot, "private/initial-ledger.json"), "utf8"),
@@ -14,7 +14,7 @@ try {
   console.log(
     JSON.stringify(
       {
-        target: "local D1",
+        target: "local SQLite",
         status,
         accounts: snapshot.accounts.length,
         people: snapshot.people.length,
@@ -27,5 +27,5 @@ try {
     ),
   );
 } finally {
-  await mf.dispose();
+  db.close();
 }

@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Archive, Wallet, Users, Tags, ShieldCheck, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { useId, useRef, type ComponentType, type KeyboardEvent } from "react";
-import { PageHeader } from "../../components/ui";
+import { Card, PageHeader } from "../../components/ui";
 import { usePageSearch } from "../../navigation";
 import { cn } from "../../utils/cn";
 import { AccountSettings, PeopleSettings, CategorySettings } from "./ledger-management";
@@ -52,7 +52,7 @@ export function SettingsWorkspace() {
     <>
       <PageHeader title="Settings" subtitle="Make Money Manager work for you." />
       <div className="grid items-start gap-4 lg:grid-cols-[210px_minmax(0,1fr)]">
-        <div className="rounded-2xl border border-sand-5 bg-surface p-3 lg:sticky lg:top-8">
+        <Card className="rounded-2xl p-3 shadow-none lg:sticky lg:top-8">
           <div
             role="tablist"
             aria-label="Settings sections"
@@ -99,8 +99,8 @@ export function SettingsWorkspace() {
               </div>
             ))}
           </div>
-        </div>
-        <div className="min-w-0 overflow-hidden rounded-2xl border border-sand-5 bg-surface">
+        </Card>
+        <Card className="min-w-0 overflow-hidden rounded-2xl shadow-none">
           {sections.map(({ id, panel: Panel }) => (
             <div
               key={id}
@@ -114,7 +114,7 @@ export function SettingsWorkspace() {
               <Panel />
             </div>
           ))}
-        </div>
+        </Card>
       </div>
     </>
   );

@@ -35,6 +35,9 @@ export function memoryRepository(pending: InboxItem[] = []): FrontendRepository 
       snapshot.transactions.push(tx);
       return tx;
     },
+    clearInbox: async () => {
+      inbox = [];
+    },
     discardInbox: async (id) => {
       inbox = inbox.filter((item) => item.id !== id);
     },

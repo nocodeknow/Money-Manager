@@ -34,14 +34,14 @@ const EditTransactionDialog = lazy(() =>
 
 type Dialog =
   | { kind: "tx"; id: string }
-  | { kind: "inbox"; item: InboxItem; onApproved: () => void }
+  | { kind: "inbox"; item: InboxItem; onApproved: () => void; type: TxType }
   | { kind: "add"; type: TxType }
   | { kind: "ledger"; mode: "account" | "person" }
   | null;
 
 interface DialogApi {
   openTx: (id: string) => void;
-  openReview: (item: InboxItem, onApproved: () => void) => void;
+  openReview: (item: InboxItem, onApproved: () => void, type?: TxType) => void;
   openAdd: (type?: TxType) => void;
   openAddLedger: (mode: "account" | "person") => void;
 }
@@ -58,7 +58,8 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   const api = useMemo<DialogApi>(
     () => ({
       openTx: (id) => open({ kind: "tx", id }),
-      openReview: (item, onApproved) => open({ kind: "inbox", item, onApproved }),
+      openReview: (item, onApproved, type = item.direction === "debit" ? "expense" : "income") =>
+        open({ kind: "inbox", item, onApproved, type }),
       openAdd: (type = "expense") => open({ kind: "add", type }),
       openAddLedger: (mode) => open({ kind: "ledger", mode }),
     }),
@@ -106,7 +107,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
             <AddTransactionDialog
               key={dialog.item.id}
               review={{ item: dialog.item, onApproved: dialog.onApproved }}
-              initialType={dialog.item.direction === "debit" ? "expense" : "income"}
+              initialType={dialog.type}
               onClose={closeDialog}
               toast={toast}
             />

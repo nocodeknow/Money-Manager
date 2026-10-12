@@ -1,5 +1,6 @@
+import type { LedgerDatabase } from "../db/sqlite";
 import { normalizeSnapshot } from "../../shared/snapshot";
-import { env } from "cloudflare:workers";
+import { env } from "./runtime";
 import { beforeEach, expect, it, vi } from "vitest";
 import app from "../index";
 import { bootstrapLocalDatabase } from "../db/bootstrap";
@@ -203,11 +204,9 @@ it("checks the revision inside the atomic write when another edit lands after th
   const input = await restoreInput();
   const batch = env.DB.batch.bind(env.DB);
   let changed = false;
-  const binding: D1Database = {
+  const binding: LedgerDatabase = {
     prepare: env.DB.prepare.bind(env.DB),
     exec: env.DB.exec.bind(env.DB),
-    dump: env.DB.dump.bind(env.DB),
-    withSession: env.DB.withSession.bind(env.DB),
     batch: async (statements) => {
       if (!changed && statements.length > 4) {
         changed = true;

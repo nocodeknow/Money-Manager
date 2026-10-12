@@ -23,7 +23,7 @@ export function PreferencesCard() {
         </SettingsGroup>
         <SettingsGroup
           title="Appearance"
-          description="Choose a theme. System default follows your device’s appearance. Your choice is saved in this browser."
+          description="Choose a theme. System default follows your device’s appearance. Liquid Glass is an optional light theme with frosted surfaces. Your choice is saved in this browser."
         >
           <div className="max-w-xs">
             <Select
@@ -35,6 +35,7 @@ export function PreferencesCard() {
               <option value="system">System default</option>
               <option value="light">Light</option>
               <option value="dark">Dark</option>
+              <option value="glass">Liquid Glass</option>
             </Select>
           </div>
         </SettingsGroup>

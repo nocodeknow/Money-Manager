@@ -1,3 +1,4 @@
+import type { LedgerDatabase } from "../db/sqlite";
 import { asc, eq } from "drizzle-orm";
 import { inboxSubmissionSchema } from "../../shared/inbox";
 import { fromPaise, toPaise } from "../../shared/money";
@@ -5,7 +6,7 @@ import { createDatabase, prepareQuery } from "../db/client";
 import { inboxEntries, ledgers } from "../db/schema";
 import { ApiError } from "./errors";
 
-export async function ingestInbox(binding: D1Database, body: unknown, hash?: string) {
+export async function ingestInbox(binding: LedgerDatabase, body: unknown, hash?: string) {
   const parsed = inboxSubmissionSchema.safeParse(body);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -73,10 +74,18 @@ export async function ingestInbox(binding: D1Database, body: unknown, hash?: str
   return { imported: imported ? rows.length : 0, alreadyImported: !imported };
 }
 
-export async function listInbox(binding: D1Database) {
+export async function listInbox(binding: LedgerDatabase) {
   const rows = await createDatabase(binding)
     .select()
     .from(inboxEntries)
     .orderBy(asc(inboxEntries.date), asc(inboxEntries.receivedAt), asc(inboxEntries.id));
   return rows.map(({ amountPaise, ...row }) => ({ ...row, amount: fromPaise(amountPaise) }));
+}
+
+/** Reset pending imports and sheet receipts together so the same sheet can sync again. */
+export async function clearInbox(binding: LedgerDatabase) {
+  await binding.batch([
+    binding.prepare("DELETE FROM inbox_entries"),
+    binding.prepare("DELETE FROM inbox_sheet_receipts"),
+  ]);
 }

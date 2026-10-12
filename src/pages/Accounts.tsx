@@ -152,9 +152,11 @@ export default function Accounts() {
                       <PersonChip name={p.name} balance={bal} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-sand-12">{p.name}</span>
-                        <span className="mt-0.5 block">
-                          <BalanceTag balance={bal} />
-                        </span>
+                        {bal === 0 && (
+                          <span className="mt-0.5 block">
+                            <BalanceTag balance={bal} />
+                          </span>
+                        )}
                       </span>
                       <span
                         className={cn(
@@ -162,6 +164,7 @@ export default function Accounts() {
                           bal > 0 ? "text-jade-11" : bal < 0 ? "text-red-11" : "text-sand-11",
                         )}
                       >
+                        <span className="sr-only">{bal > 0 ? "Owes you " : bal < 0 ? "You owe " : ""}</span>
                         {inr(Math.abs(bal))}
                       </span>
                     </SelectRow>

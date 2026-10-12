@@ -135,7 +135,7 @@ it("Inbox searches pending entries, opens shared review, and discards only after
   fireEvent.change(screen.getByRole("textbox", { name: "Search Inbox" }), { target: { value: "missing" } });
   expect(screen.getByText("No matching entries")).toBeInTheDocument();
   fireEvent.change(screen.getByRole("textbox", { name: "Search Inbox" }), { target: { value: "" } });
-  await user.click(screen.getByRole("button", { name: /Review.*Imported reference/ }));
+  await user.click(screen.getByRole("button", { name: "Expense Imported reference" }));
   expect(await screen.findByRole("dialog", { name: "Review transaction" })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   await user.click(screen.getByRole("button", { name: "Discard Imported reference" }));
@@ -143,4 +143,116 @@ it("Inbox searches pending entries, opens shared review, and discards only after
   await user.click(screen.getByRole("button", { name: "Discard entry" }));
   expect(await screen.findByText("Nothing to review")).toBeInTheDocument();
   expect(discard).toHaveBeenCalledOnce();
+});
+function renderInbox(repository = memoryRepository([item])) {
+  render(
+    <StoreProvider repository={repository}>
+      <NotificationProvider>
+        <DialogProvider>
+          <InboxPage />
+        </DialogProvider>
+      </NotificationProvider>
+    </StoreProvider>,
+  );
+  return { repository, user: userEvent.setup() };
+}
+it("clears all entries after confirmation, including filtered entries, and allows reset when empty", async () => {
+  const { repository, user } = renderInbox();
+  const clear = vi.spyOn(repository, "clearInbox");
+  const before = await repository.loadSnapshot();
+  await screen.findByRole("table");
+  fireEvent.change(screen.getByRole("textbox", { name: "Search Inbox" }), { target: { value: "missing" } });
+  await user.click(screen.getByRole("button", { name: "Clear all" }));
+  expect(clear).not.toHaveBeenCalled();
+  expect(screen.getByRole("dialog")).toHaveTextContent("Approved transactions stay in your ledger");
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(await repository.loadInbox()).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Clear all" }));
+  await user.click(screen.getByRole("button", { name: "Clear Inbox" }));
+  await screen.findByText("Nothing to review");
+  expect(clear).toHaveBeenCalledOnce();
+  expect(await repository.loadSnapshot()).toEqual(before);
+  expect(screen.getByRole("textbox", { name: "Search Inbox" })).toHaveValue("");
+  expect(screen.getByRole("button", { name: "Clear all" })).not.toBeDisabled();
+  expect(screen.getByRole("button", { name: "Sync from Sheets" })).not.toBeDisabled();
+});
+it("keeps entries and confirmation available when clearing fails", async () => {
+  const { repository, user } = renderInbox();
+  vi.spyOn(repository, "clearInbox").mockRejectedValueOnce(new Error("Could not clear Inbox"));
+  await screen.findByRole("table");
+  await user.click(screen.getByRole("button", { name: "Clear all" }));
+  await user.click(screen.getByRole("button", { name: "Clear Inbox" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not clear Inbox");
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  expect(await repository.loadInbox()).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Clear Inbox" }));
+  expect(await screen.findByText("Nothing to review")).toBeInTheDocument();
+});
+
+it.each([
+  ["debit", "Expense"],
+  ["debit", "Transfer"],
+  ["debit", "Split"],
+  ["credit", "Income"],
+  ["credit", "Transfer"],
+  ["credit", "Split"],
+] as const)("opens %s entries directly as %s without posting", async (direction, type) => {
+  const { repository, user } = renderInbox(memoryRepository([{ ...item, direction }]));
+  const approve = vi.spyOn(repository, "approveInbox");
+  const table = await screen.findByRole("table");
+  expect(screen.queryByRole("columnheader", { name: "Direction" })).toBeNull();
+  expect(table).toHaveTextContent(direction === "credit" ? "Inflow +₹1,250.50" : "Outflow −₹1,250.50");
+  expect(
+    screen.queryByRole("button", {
+      name: `${direction === "credit" ? "Expense" : "Income"} Imported reference`,
+    }),
+  ).toBeNull();
+  await user.click(screen.getByRole("button", { name: `${type} Imported reference` }));
+  expect(await screen.findByRole("radio", { name: type })).toBeChecked();
+  if (type === "Transfer") {
+    expect(screen.getByRole("button", { name: direction === "credit" ? "To" : "From" })).toHaveTextContent(
+      "HDFC",
+    );
+    expect(screen.getByRole("button", { name: direction === "credit" ? "From" : "To" })).toHaveTextContent(
+      /Select/,
+    );
+  } else if (type === "Split") {
+    expect(
+      screen.getByRole("textbox", { name: `${direction === "credit" ? "To" : "From"} 1 amount (INR)` }),
+    ).toHaveValue("1250.5");
+  }
+  expect(approve).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(await repository.loadInbox()).toHaveLength(1);
+});
+
+it("focuses the first blank review field, advances after Enter, and approves with Ctrl+Enter", async () => {
+  const { user, approve, close } = setup();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Category" })).toHaveFocus());
+  await user.keyboard("Others{Enter}");
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Merchant / description" })).toHaveFocus());
+  await user.keyboard("{Control>}{Enter}{/Control}");
+  await waitFor(() => expect(close).toHaveBeenCalledOnce());
+  expect(approve).toHaveBeenCalledOnce();
+});
+
+it("focuses the blank source for incoming transfers and the first blank split allocation", async () => {
+  const { user } = setup("credit");
+  await user.click(screen.getByRole("radio", { name: "Transfer" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "From" })).toHaveFocus());
+  await user.keyboard("Kotak{Enter}");
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Description (optional)" })).toHaveFocus());
+  await user.click(screen.getByRole("radio", { name: "Split" }));
+  expect(screen.getByRole("button", { name: "From 1" })).toHaveTextContent("Kotak");
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "From 1 amount (INR)" })).toHaveFocus());
+});
+
+it("Ctrl+Enter from dropdown search validates the form without selecting or posting", async () => {
+  const { user, approve } = setup();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Category" })).toHaveFocus());
+  await user.keyboard("Others");
+  expect(screen.getByRole("combobox")).toHaveFocus();
+  await user.keyboard("{Control>}{Enter}{/Control}");
+  await waitFor(() => expect(screen.getByText("Choose a category.")).toBeInTheDocument());
+  expect(approve).not.toHaveBeenCalled();
 });

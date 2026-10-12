@@ -1,3 +1,4 @@
+import type { LedgerDatabase } from "../db/sqlite";
 import {
   MAX_BACKUP_BYTES,
   backupCounts,
@@ -11,7 +12,7 @@ import { toPaise } from "../../shared/money";
 import { loadSnapshotWithState, loadRestoreState, loadLedgerSummary } from "../db/repository";
 import { ApiError } from "./errors";
 
-export async function exportBackup(binding: D1Database) {
+export async function exportBackup(binding: LedgerDatabase) {
   const { snapshot } = await loadSnapshotWithState(binding);
   // Stored rows have already passed the database's posting and ledger constraints.
   // Re-running the migration and restore validators on every export wastes CPU.
@@ -29,7 +30,7 @@ export async function exportBackup(binding: D1Database) {
     throw new ApiError(400, "This ledger exceeds the 8 MiB backup limit.");
   return backup;
 }
-export async function previewRestore(binding: D1Database, input: unknown) {
+export async function previewRestore(binding: LedgerDatabase, input: unknown) {
   const backup = validatedBackup(input);
   return { ...(await loadLedgerSummary(binding)), incoming: backupCounts(backup.data) };
 }
@@ -46,8 +47,7 @@ function validatedBackup(input: unknown) {
   }
 }
 
-// JSON table-valued inserts keep large restores below D1's 100 bound-parameter limit.
-// Each bound string is at most 512 KiB (D1 allows 2 MB), with fewer than 50 queries per request.
+// Bounded JSON inserts keep large restores efficient and limit intermediate memory.
 const MAX_CHUNK_BYTES = 512 * 1024;
 function jsonChunks(rows: unknown[][]) {
   const chunks: string[] = [];
@@ -125,7 +125,7 @@ function ledgerRows(snapshot: LedgerSnapshot): unknown[][] {
   }
   return rows;
 }
-export async function restoreBackup(binding: D1Database, input: RestoreRequest) {
+export async function restoreBackup(binding: LedgerDatabase, input: RestoreRequest) {
   let backup;
   try {
     backup = validateBackup(input.backup);
@@ -223,8 +223,6 @@ export async function restoreBackup(binding: D1Database, input: RestoreRequest) 
       )
       .bind(input.requestId, hash),
   );
-  if (statements.length > 40)
-    throw new ApiError(400, "This backup is too large to restore in one operation on the free plan.");
   try {
     await binding.batch(statements);
   } catch (error) {

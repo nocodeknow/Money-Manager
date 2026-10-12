@@ -27,7 +27,7 @@ it("opens an empty selection from the Ledger menu instead of mixing all accounts
     within(table)
       .getAllByRole("columnheader")
       .map((cell) => cell.textContent),
-  ).toEqual(["Date", "Description", "Category / account", "Type", "Amount", "Running balance"]);
+  ).toEqual(["Date", "Category / account", "Description", "Type", "Amount", "Running balance"]);
   expect(
     within(table)
       .getAllByRole("button")
@@ -40,9 +40,9 @@ it("opens an empty selection from the Ledger menu instead of mixing all accounts
   expect(within(earnings).getAllByRole("cell")[5]).toHaveTextContent("₹20,000");
   expect(within(lunch).getAllByRole("cell")[5]).toHaveTextContent("₹19,989.99");
   expect(screen.queryByRole("radio", { name: "Expense" })).not.toBeInTheDocument();
-  expect(within(earnings).getAllByRole("cell")[2]).toHaveTextContent("Earnings");
-  expect(within(earnings).getAllByRole("cell")[2]).not.toHaveTextContent("HDFC");
-  expect(within(lunch).getAllByRole("cell")[2]).not.toHaveTextContent("HDFC");
+  expect(within(earnings).getAllByRole("cell")[1]).toHaveTextContent("Earnings");
+  expect(within(earnings).getAllByRole("cell")[1]).not.toHaveTextContent("HDFC");
+  expect(within(lunch).getAllByRole("cell")[1]).not.toHaveTextContent("HDFC");
   await user.type(screen.getByRole("searchbox", { name: "Search transactions" }), "Lunch");
   const filtered = await screen.findByRole("table", { name: "Ledger" });
   expect(within(filtered).getAllByRole("row")).toHaveLength(2);
@@ -54,9 +54,9 @@ it("calculates the running balance from the selected person's split share and op
   const table = await screen.findByRole("table", { name: "Ledger" });
   const row = within(table).getByRole("button", { name: "Shared dinner" }).closest("tr")!;
   expect(within(row).getAllByRole("cell")[5]).toHaveTextContent("₹770");
-  expect(within(row).getAllByRole("cell")[2]).toHaveTextContent("Kotak");
-  expect(within(row).getAllByRole("cell")[2]).toHaveTextContent("Others");
-  expect(within(row).getAllByRole("cell")[2]).not.toHaveTextContent("Friends");
+  expect(within(row).getAllByRole("cell")[1]).toHaveTextContent("Kotak");
+  expect(within(row).getAllByRole("cell")[1]).toHaveTextContent("Others");
+  expect(within(row).getAllByRole("cell")[1]).not.toHaveTextContent("Friends");
   const user = userEvent.setup();
   await user.click(within(row).getByRole("button", { name: "Shared dinner" }));
   expect(await screen.findByRole("dialog")).toBeInTheDocument();
@@ -96,7 +96,7 @@ it("does not apply old account/category/date links to the daybook", async () => 
   expect(screen.getByRole("radio", { name: "Expense" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Choose date range" })).not.toBeInTheDocument();
   const earnings = within(table).getByRole("button", { name: "Earnings" }).closest("tr")!;
-  expect(within(earnings).getAllByRole("cell")[2]).toHaveTextContent("HDFC");
+  expect(within(earnings).getAllByRole("cell")[1]).toHaveTextContent("HDFC");
   expect(within(table).getByText("Shared settlement")).toBeInTheDocument();
   expect(within(table).getAllByRole("columnheader")[0]).toHaveAttribute("aria-sort", "descending");
 });
@@ -107,7 +107,7 @@ it("keeps archived ledger history accessible through a saved link", async () => 
   const table = await screen.findByRole("table", { name: "Ledger" });
   expect(screen.getByRole("button", { name: "Ledger account or person" })).toHaveTextContent("Kotak");
   expect(within(table).getByText("Shared dinner")).toBeInTheDocument();
-  expect(within(table).getByText("₹0")).toBeInTheDocument();
+  expect(within(table).getByText("₹0.00")).toBeInTheDocument();
 });
 
 it("does not silently choose another ledger when the requested id is invalid", async () => {

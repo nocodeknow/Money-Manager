@@ -1,3 +1,8 @@
+import type { LedgerDatabase } from "./db/sqlite";
+export interface AppBindings {
+  DB: LedgerDatabase;
+  INBOX_SHEET_URL?: string;
+}
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod/v4";
@@ -15,11 +20,11 @@ import { loadSnapshot } from "./db/repository";
 import { ApiError } from "./api/errors";
 import { deleteLedger, saveCategory, setLedgerArchived, updateBalanceLedger } from "./api/settings";
 import { addLedger, saveTransaction } from "./api/ledger";
-import { listInbox } from "./api/inbox";
+import { clearInbox, listInbox } from "./api/inbox";
 
 import { syncSheet } from "./api/sheet";
 
-const app = new Hono<{ Bindings: CloudflareBindings }>();
+const app = new Hono<{ Bindings: AppBindings }>();
 app.use("/api/*", async (c, next) => {
   c.header("Cache-Control", "no-store");
   c.header("X-Content-Type-Options", "nosniff");
@@ -58,6 +63,10 @@ app.post("/api/inbox/sync", async (c) => {
   return c.json(await syncSheet(c.env.DB, c.env.INBOX_SHEET_URL));
 });
 app.get("/api/inbox", async (c) => c.json(await listInbox(c.env.DB)));
+app.delete("/api/inbox", async (c) => {
+  await clearInbox(c.env.DB);
+  return c.body(null, 204);
+});
 app.post("/api/inbox/:id/approve", async (c) => {
   const id = z.string().uuid().parse(c.req.param("id"));
   const input = transactionWriteSchema.parse(await jsonBody(c.req.raw));

@@ -10,3 +10,5 @@ coverage/
 
 # Personal migration input; never bundle or commit it.
 private/
+
+data/

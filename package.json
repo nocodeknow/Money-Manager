@@ -14,23 +14,27 @@
     "format:check": "prettier --check .",
     "test": "npm run test:frontend && npm run test:db",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build && npm run check:worker",
-    "check:worker": "wrangler deploy --dry-run --minify --outdir .wrangler/worker-check",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build",
     "typecheck:frontend": "tsc --noEmit",
     "typecheck:server": "tsc --noEmit -p tsconfig.server.json",
     "test:frontend": "vitest run",
     "test:db": "vitest run --config vitest.server.config.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "db:seed:local": "tsx scripts/seed-local.ts",
+    "db:migrate:local": "node --env-file-if-exists=.env --import tsx scripts/migrate-local.ts",
+    "db:seed:local": "node --env-file-if-exists=.env --import tsx scripts/seed-local.ts",
     "db:setup:local": "npm run db:migrate:local && npm run db:seed:local",
-    "worker:types": "wrangler types worker-configuration.d.ts --env-interface CloudflareBindings",
-    "dev:api": "wrangler dev --local --ip 127.0.0.1 --port 8787",
-    "preview:local": "npm run build && wrangler dev --local --ip 127.0.0.1 --port 8787",
-    "db:verify:local": "tsx scripts/verify-local.ts"
+    "dev:api": "node --watch --env-file-if-exists=.env --import tsx server/start.ts",
+    "preview:local": "npm run build && npm start",
+    "db:verify:local": "node --env-file-if-exists=.env --import tsx scripts/verify-local.ts",
+    "start": "node --env-file-if-exists=.env --import tsx server/start.ts",
+    "start:lan": "HOST=0.0.0.0 npm start",
+    "db:backup": "node --env-file-if-exists=.env --import tsx scripts/backup-local.ts",
+    "db:import": "node --env-file-if-exists=.env --import tsx scripts/import-sqlite.ts",
+    "dev:local": "bash scripts/local-app.sh develop"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.0",
+    "@hono/node-server": "^2.1.3",
     "@hookform/resolvers": "^5.9.1",
     "@radix-ui/react-dialog": "^1.1.23",
     "@radix-ui/react-popover": "^1.1.23",
@@ -46,7 +50,6 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.3.6",
     "@eslint/js": "^9.39.5",
     "@tailwindcss/vite": "4.1.17",
     "@testing-library/jest-dom": "^7.0.1",
@@ -61,8 +64,6 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
     "jsdom": "^27.0.1",
-    "jsonc-parser": "^3.3.1",
-    "miniflare": "^5.20261001.0-alpha",
     "prettier": "^3.9.9",
     "tailwindcss": "4.1.17",
     "tsx": "^4.23.15",
@@ -70,8 +71,7 @@
     "typescript-eslint": "^8.71.0",
     "vite": "^7.3.6",
     "vite-plugin-singlefile": "2.3.0",
-    "vitest": "^4.1.11",
-    "wrangler": "^4.147.0"
+    "vitest": "^4.1.11"
   },
   "engines": {
     "node": "^22.13.0 || >=24.0.0"

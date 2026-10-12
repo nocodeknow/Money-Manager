@@ -1,3 +1,4 @@
+import type { LedgerDatabase, QueryResult } from "./sqlite";
 import { asc } from "drizzle-orm";
 import type { Account, Category, Person, Transaction } from "../../src/types";
 import { createDatabase } from "./client";
@@ -8,10 +9,9 @@ import type { LedgerRow, TransactionRow, JournalLineRow } from "./schema";
 import type { LedgerSnapshot } from "./snapshot";
 
 // Pack bounded groups in SQLite to avoid thousands of per-cell ORM conversions
-// in the Worker. At 32 records, even maximum-length escaped notes stay below D1's
-// 2 MB string limit. Identifiers and expressions below are fixed code literals.
+// during snapshot reads. Identifiers and expressions below are fixed code literals.
 function packedQuery(
-  binding: D1Database,
+  binding: LedgerDatabase,
   columns: Record<string, string>,
   from: string,
   order: string,
@@ -30,7 +30,7 @@ function packedQuery(
     ORDER BY CAST((snapshot_position - 1) / 32 AS INTEGER)`);
   return transactionId === undefined ? statement : statement.bind(transactionId);
 }
-function snapshotQueries(binding: D1Database, transactionId?: string) {
+function snapshotQueries(binding: LedgerDatabase, transactionId?: string) {
   const filter = transactionId === undefined ? "" : " AND t.id = ?";
   return [
     packedQuery(
@@ -82,10 +82,10 @@ function snapshotQueries(binding: D1Database, transactionId?: string) {
     ),
   ];
 }
-function unpack<T>(result: D1Result<{ data: string }>): T[] {
+function unpack<T>(result: QueryResult<{ data: string }>): T[] {
   return result.results.flatMap((row) => JSON.parse(row.data) as T[]);
 }
-function unpackSnapshot(results: D1Result<{ data: string }>[]) {
+function unpackSnapshot(results: QueryResult<{ data: string }>[]) {
   return snapshotFromRows(
     unpack<LedgerRow>(results[0]),
     unpack<TransactionRow>(results[1]),
@@ -94,11 +94,11 @@ function unpackSnapshot(results: D1Result<{ data: string }>[]) {
 }
 
 /** A consistent database snapshot; batches prevent reads spanning concurrent edits. */
-export async function loadSnapshot(binding: D1Database, transactionId?: string): Promise<LedgerSnapshot> {
+export async function loadSnapshot(binding: LedgerDatabase, transactionId?: string): Promise<LedgerSnapshot> {
   return unpackSnapshot(await binding.batch<{ data: string }>(snapshotQueries(binding, transactionId)));
 }
 
-export async function loadSnapshotWithState(binding: D1Database) {
+export async function loadSnapshotWithState(binding: LedgerDatabase) {
   const results = await binding.batch<{ data: string }>([
     ...snapshotQueries(binding),
     binding.prepare(`SELECT json_object('id',id,'revision',revision,'lastRestoreId',last_restore_id,
@@ -111,7 +111,7 @@ export async function loadSnapshotWithState(binding: D1Database) {
 }
 
 type RestoreState = typeof ledgerState.$inferSelect;
-export async function loadRestoreState(binding: D1Database): Promise<RestoreState> {
+export async function loadRestoreState(binding: LedgerDatabase): Promise<RestoreState> {
   const state = await binding
     .prepare(
       `SELECT id, revision, last_restore_id AS lastRestoreId,
@@ -124,7 +124,7 @@ export async function loadRestoreState(binding: D1Database): Promise<RestoreStat
 }
 
 /** Counts and revision in one consistent statement; review needs no financial text. */
-export async function loadLedgerSummary(binding: D1Database) {
+export async function loadLedgerSummary(binding: LedgerDatabase) {
   const summary = await binding
     .prepare(
       `SELECT revision,
@@ -226,7 +226,7 @@ export function catalogFromRows(ledgerRows: LedgerRow[]): LedgerCatalog {
   }
   return { accounts, people, categories };
 }
-export async function loadCatalog(binding: D1Database): Promise<LedgerCatalog> {
+export async function loadCatalog(binding: LedgerDatabase): Promise<LedgerCatalog> {
   return catalogFromRows(
     await createDatabase(binding).select().from(ledgers).orderBy(asc(ledgers.sortOrder)),
   );

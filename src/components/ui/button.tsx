@@ -24,7 +24,7 @@ export function Button({
       type="button"
       disabled={disabled || loading}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-55",
+        "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium motion-interactive motion-button disabled:cursor-not-allowed disabled:opacity-55",
         size === "icon"
           ? "size-8 p-0 text-sm"
           : size === "sm"

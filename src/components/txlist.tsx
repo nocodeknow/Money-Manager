@@ -4,7 +4,7 @@ import { categoryPath, effectOn, ledgerName, transactionAmounts } from "../lib/l
 import { useLedgerStore } from "../store";
 import type { Transaction } from "../types";
 import { cn } from "../utils/cn";
-import { AccountChip, PersonChip, CategoryChip, Badge, Money, TransactionTypeIcon } from "./ui";
+import { AccountChip, PersonChip, CategoryChip, Badge, Money, TypeBadge, Th } from "./ui";
 
 /** "HDFC Savings" for income/expense, "HDFC Savings → SBI Savings" for transfers. */
 export function useAccountLabel() {
@@ -82,65 +82,98 @@ export function CompactTxList({
   onOpen,
   perspective,
   showDate = true,
+  showSplitBreakdown = true,
   rowClassName,
 }: {
   txs: Transaction[];
   onOpen: (id: string) => void;
   perspective?: string;
   showDate?: boolean;
+  showSplitBreakdown?: boolean;
   rowClassName?: string;
 }) {
   const { state } = useLedgerStore();
+  const label = useAccountLabel();
   return (
-    <ul className="divide-y divide-sand-4">
-      {txs.map((t) => {
-        const eff = perspective ? effectOn(t, perspective) : null;
-        return (
-          <li key={t.id}>
-            <button
-              type="button"
-              onClick={() => onOpen(t.id)}
-              className={cn(
-                "flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-sand-2 focus-visible:-outline-offset-2",
-                rowClassName,
-              )}
-            >
-              <TransactionTypeIcon type={t.type} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-sand-12">{t.description}</span>
-                <span className="block truncate text-xs text-sand-11">
-                  {showDate && <>{fmtDate(t.date)} · </>}
-                  {t.type !== "transfer" && t.type !== "split" && (
-                    <>
-                      {state.categories.find((category) => category.id === t.categoryId) && (
-                        <CategoryChip
-                          category={state.categories.find((category) => category.id === t.categoryId)!}
-                          className="mr-1 inline-flex size-4 align-middle"
-                        />
+    <div className="scroll-thin overflow-x-auto">
+      <table className="w-full min-w-[600px] table-fixed text-sm">
+        <caption className="sr-only">Recent transactions</caption>
+        <thead>
+          <tr>
+            {showDate && <Th className="w-28">Date</Th>}
+            <Th className="px-3">Category / account</Th>
+            <Th className="w-28 px-3">Type</Th>
+            <Th align="right" className="w-36">
+              Amount
+            </Th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-sand-4">
+          {txs.map((t) => {
+            const eff = perspective ? effectOn(t, perspective) : null;
+            return (
+              <tr
+                key={t.id}
+                onClick={() => onOpen(t.id)}
+                className={cn("cursor-pointer transition-colors hover:bg-sand-2", rowClassName)}
+              >
+                {showDate && (
+                  <td className="px-4 py-1.5 align-middle whitespace-nowrap text-xs text-sand-11 tabular-nums">
+                    {fmtDate(t.date)}
+                  </td>
+                )}
+                <td className="px-3 py-1.5 align-middle">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onOpen(t.id);
+                    }}
+                    title={`${t.type !== "transfer" && t.type !== "split" ? `${categoryPath(t.categoryId, state.categories)} · ` : ""}${label(t)}${t.description.trim() ? ` ${t.description}` : ""}`}
+                    className="block w-full text-left text-[13px] leading-4 font-medium text-sand-12 hover:text-teal-11"
+                  >
+                    <span className="min-w-0 line-clamp-2">
+                      {t.type !== "transfer" && t.type !== "split" && (
+                        <>
+                          {state.categories.find((category) => category.id === t.categoryId) && (
+                            <CategoryChip
+                              category={state.categories.find((category) => category.id === t.categoryId)!}
+                              className="mr-1 inline-flex size-4 align-middle"
+                            />
+                          )}
+                          {`${categoryPath(t.categoryId, state.categories)} · `}
+                        </>
                       )}
-                      {`${categoryPath(t.categoryId, state.categories)} · `}
-                    </>
+                      <AccountLabel tx={t} />
+                      {t.description.trim() && (
+                        <span className="ml-2 text-xs font-normal text-sand-11"> {t.description}</span>
+                      )}
+                    </span>
+                  </button>
+                </td>
+                <td className="px-3 py-1.5 align-middle">
+                  <TypeBadge type={t.type} />
+                </td>
+                <td className="px-4 py-1.5 text-right align-middle whitespace-nowrap tabular-nums">
+                  {eff !== null ? (
+                    <span
+                      className={cn(
+                        "text-sm font-medium tabular-nums",
+                        eff > 0 ? "text-jade-11" : eff < 0 ? "text-sand-12" : "text-sand-11",
+                      )}
+                    >
+                      {inr(eff, { sign: true })}
+                    </span>
+                  ) : (
+                    <TransactionMoney tx={t} compact={!showSplitBreakdown} />
                   )}
-                  <AccountLabel tx={t} />
-                </span>
-              </span>
-              {eff !== null ? (
-                <span
-                  className={cn(
-                    "text-sm font-medium tabular-nums",
-                    eff > 0 ? "text-jade-11" : eff < 0 ? "text-sand-12" : "text-sand-11",
-                  )}
-                >
-                  {inr(eff, { sign: true })}
-                </span>
-              ) : (
-                <TransactionMoney tx={t} />
-              )}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
-import { env } from "cloudflare:workers";
-import { SELF } from "cloudflare:test";
+import { env } from "./runtime";
+import { SELF } from "./runtime";
 import { beforeEach, expect, it } from "vitest";
 import app from "../index";
 import { bootstrapLocalDatabase } from "../db/bootstrap";
@@ -171,7 +171,7 @@ it("keeps archived ledgers in history but excludes them from new allocations", a
   expect((await loadSnapshot(env.DB)).accounts[0].archived).toBe(true);
 });
 
-it("routes API requests through the Worker entry point instead of the SPA fallback", async () => {
+it("routes API requests through the server entry point instead of the SPA fallback", async () => {
   const response = await SELF.fetch("http://ledger.local/api/snapshot");
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual(await loadSnapshot(env.DB));

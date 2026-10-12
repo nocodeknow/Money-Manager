@@ -1,3 +1,4 @@
+import type { LedgerDatabase } from "../db/sqlite";
 import { ApiError } from "./errors";
 import { ingestInbox } from "./inbox";
 
@@ -79,7 +80,7 @@ export function parseSheetCsv(text: string) {
     });
 }
 
-export async function syncSheet(binding: D1Database, url: string) {
+export async function syncSheet(binding: LedgerDatabase, url: string) {
   let response: Response;
   try {
     response = await fetch(url, { signal: AbortSignal.timeout(10_000), cache: "no-store" });

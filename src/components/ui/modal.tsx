@@ -15,6 +15,7 @@ export function Modal({
   busy = false,
   scrollBody = false,
   className,
+  onOpenAutoFocus,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -26,6 +27,7 @@ export function Modal({
   busy?: boolean;
   scrollBody?: boolean;
   className?: string;
+  onOpenAutoFocus?: (event: Event) => void;
 }) {
   const origin = useContext(ModalFocusContext);
   const ref = useRef<HTMLDivElement>(null);
@@ -43,6 +45,8 @@ export function Modal({
             ref={ref}
             aria-busy={busy || undefined}
             onOpenAutoFocus={(event) => {
+              onOpenAutoFocus?.(event);
+              if (event.defaultPrevented) return;
               const candidates = Array.from(
                 ref.current?.querySelectorAll<HTMLElement>(
                   "[data-autofocus],input:not([type=hidden]),select,textarea",
@@ -72,7 +76,7 @@ export function Modal({
             }}
             {...(!description ? { "aria-describedby": undefined } : {})}
             className={cn(
-              "anim-pop relative mx-auto my-auto flex w-full flex-col rounded-2xl border border-sand-5 bg-surface shadow-pop outline-none",
+              "glass-panel anim-pop relative mx-auto my-auto flex w-full flex-col rounded-2xl border border-sand-5 bg-surface shadow-pop outline-none",
               width,
               scrollBody && "max-h-[calc(100dvh-2rem)] overflow-hidden sm:max-h-[calc(100dvh-4rem)]",
               className,
@@ -92,7 +96,7 @@ export function Modal({
               <Dialog.Close
                 disabled={busy}
                 aria-label="Close dialog"
-                className="-mr-2 inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-sand-11 hover:bg-sand-4 hover:text-sand-12 disabled:opacity-55"
+                className="motion-interactive -mr-2 inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-sand-11 hover:bg-sand-4 hover:text-sand-12 disabled:opacity-55"
               >
                 <X className="size-4" aria-hidden />
               </Dialog.Close>

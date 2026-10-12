@@ -130,6 +130,7 @@ it("opens Split alongside the simple modes, fills a remainder, and saves one bal
   await user.type(screen.getByLabelText("Description"), "Shared test");
   await user.click(screen.getByRole("button", { name: "To 1" }));
   await user.click(screen.getByRole("option", { name: "Daily expenses › Others" }));
+  await user.click(screen.getByRole("button", { name: "Add allocation" }));
   await user.click(screen.getByRole("button", { name: "To 2" }));
   await user.click(screen.getByRole("option", { name: "Friends" }));
   await user.type(screen.getByLabelText("From 1 amount (INR)"), "1000");
@@ -137,7 +138,7 @@ it("opens Split alongside the simple modes, fills a remainder, and saves one bal
   await user.click(screen.getByRole("button", { name: "Add split" }));
   expect(await screen.findByText("Enter a positive amount with at most two decimals.")).toBeInTheDocument();
   expect(close).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Use remaining ₹770" }));
+  await user.click(screen.getByRole("button", { name: "Use remaining ₹770.00" }));
   expect(screen.getByLabelText("To 2 amount (INR)")).toHaveValue("770.00");
   await user.click(screen.getByRole("button", { name: "Add split" }));
   await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
@@ -158,13 +159,13 @@ it("keeps the same dialog and type controls mounted and preserves drafts when sw
   const splitRadio = screen.getByRole("radio", { name: "Split" });
   const transferRadio = screen.getByRole("radio", { name: "Transfer" });
   const amount = screen.getByRole("textbox", { name: "Amount (INR)" });
-  expect(amount).toHaveFocus();
+  expect(screen.getByRole("button", { name: "To" })).toHaveFocus();
   await user.type(amount, "123.45");
   await user.type(screen.getByRole("textbox", { name: "Description (optional)" }), "Transfer draft");
   await user.click(splitRadio);
   expect(screen.getByRole("dialog")).toBe(dialog);
   expect(screen.getByRole("radio", { name: "Split" })).toBe(splitRadio);
-  expect(splitRadio).toHaveFocus();
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "From 1 amount (INR)" })).toHaveFocus());
   await user.type(screen.getByRole("textbox", { name: "Description" }), "Split draft");
   await user.type(screen.getByRole("textbox", { name: "From 1 amount (INR)" }), "500");
   await user.click(screen.getByRole("button", { name: "Add allocation" }));
@@ -172,11 +173,11 @@ it("keeps the same dialog and type controls mounted and preserves drafts when sw
   expect(screen.getByRole("dialog")).toBe(dialog);
   expect(screen.getByRole("textbox", { name: "Amount (INR)" })).toHaveValue("123.45");
   expect(screen.getByRole("textbox", { name: "Description (optional)" })).toHaveValue("Transfer draft");
-  expect(transferRadio).toHaveFocus();
+  await waitFor(() => expect(screen.getByRole("button", { name: "To" })).toHaveFocus());
   await user.click(splitRadio);
   expect(screen.getByRole("textbox", { name: "Description" })).toHaveValue("Split draft");
   expect(screen.getByRole("textbox", { name: "From 1 amount (INR)" })).toHaveValue("500");
-  expect(screen.getByRole("textbox", { name: "To 3 amount (INR)" })).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "To 2 amount (INR)" })).toBeInTheDocument();
   expect(screen.getByRole("dialog")).toBe(dialog);
 });
 
@@ -186,5 +187,5 @@ it("focuses the visible Split form when opened directly", () => {
       <AddTransactionDialog initialType="split" onClose={vi.fn()} toast={vi.fn()} />
     </StoreProvider>,
   );
-  expect(screen.getByRole("textbox", { name: "Description" })).toHaveFocus();
+  expect(screen.getByRole("textbox", { name: "From 1 amount (INR)" })).toHaveFocus();
 });

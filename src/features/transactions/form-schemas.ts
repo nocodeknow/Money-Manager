@@ -2,7 +2,7 @@ import { z } from "zod";
 import { rupees } from "../../../shared/contracts";
 import { TODAY, fmtDate } from "../../lib/format";
 export const parseAmount = (value: string) => Number(value.replace(/[,₹\s]/g, ""));
-export const createTransactionSchema = (allowPersonToPerson = false) =>
+export const createTransactionSchema = () =>
   z
     .object({
       type: z.enum(["expense", "income", "transfer"]),
@@ -29,8 +29,6 @@ export const createTransactionSchema = (allowPersonToPerson = false) =>
       if (v.type === "transfer") {
         if (!v.to) error("to", "Choose the destination account.");
         else if (v.to === v.account) error("to", "Source and destination must be different accounts.");
-        else if (!allowPersonToPerson && v.account.startsWith("per_") && v.to.startsWith("per_"))
-          error("to", "At least one side must be one of your own accounts.");
       }
     });
 export const transactionSchema = createTransactionSchema();

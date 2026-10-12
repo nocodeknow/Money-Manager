@@ -9,15 +9,15 @@ import { openLocalDatabase, projectRoot } from "./local-database";
 const source = normalizeSnapshot(
   JSON.parse(await readFile(resolve(projectRoot, "private/initial-ledger.json"), "utf8")),
 );
-const { mf, db } = await openLocalDatabase();
+const { db } = await openLocalDatabase();
 try {
   const snapshot = await loadSnapshot(db);
   if ((await snapshotFingerprint(source)) !== (await snapshotFingerprint(snapshot)))
-    throw new Error("Local D1 differs from the initial migration source.");
+    throw new Error("Local SQLite differs from the initial migration source.");
   console.log(
     JSON.stringify(
       {
-        target: "local D1",
+        target: "local SQLite",
         matchesMigrationSource: true,
         accounts: snapshot.accounts.length,
         people: snapshot.people.length,
@@ -31,5 +31,5 @@ try {
     ),
   );
 } finally {
-  await mf.dispose();
+  db.close();
 }

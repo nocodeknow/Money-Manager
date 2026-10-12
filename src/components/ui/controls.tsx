@@ -4,7 +4,7 @@ import { cn } from "../../utils/cn";
 import { FieldContext, useField } from "./field-context";
 
 export const inputCls =
-  "h-9 w-full rounded-lg border border-sand-7 bg-surface px-3 text-sm text-sand-12 placeholder:text-sand-10 hover:border-sand-8 focus:border-teal-9 focus:outline-2 focus:outline-teal-9/40 disabled:bg-sand-3 disabled:text-sand-10 disabled:cursor-not-allowed aria-[invalid=true]:border-red-9";
+  "motion-field h-9 w-full rounded-lg border border-sand-7 bg-surface px-3 text-sm text-sand-12 placeholder:text-sand-10 hover:border-sand-8 focus:border-teal-9 focus:outline-2 focus:outline-teal-9/40 disabled:bg-sand-3 disabled:text-sand-10 disabled:cursor-not-allowed aria-[invalid=true]:border-red-9";
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   const field = useField();
@@ -112,11 +112,17 @@ export function Segmented<T extends string>({
               value={o.value}
               checked={value === o.value}
               onChange={() => onChange(o.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  onChange(o.value);
+                }
+              }}
               className="peer sr-only"
             />
             <span
               className={cn(
-                "flex items-center gap-1.5 rounded-md font-medium text-sand-11 transition-colors hover:text-sand-12 peer-checked:bg-surface peer-checked:text-sand-12 peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-9",
+                "flex items-center gap-1.5 rounded-md font-medium text-sand-11 motion-interactive hover:text-sand-12 peer-checked:bg-surface peer-checked:text-sand-12 peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-9",
                 size === "sm" ? "h-7 px-2.5 text-[13px]" : "h-8 px-3 text-sm",
               )}
             >
@@ -149,14 +155,14 @@ export function Switch({
         aria-checked={checked}
         onClick={() => onCheckedChange(!checked)}
         className={cn(
-          "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-9",
+          "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full motion-interactive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-9",
           checked ? "bg-teal-9" : "bg-sand-7",
         )}
       >
         <span
           aria-hidden
           className={cn(
-            "size-4 rounded-full bg-white shadow-sm transition-transform",
+            "size-4 rounded-full bg-white shadow-sm motion-switch-thumb",
             checked ? "translate-x-4" : "translate-x-0.5",
           )}
         />

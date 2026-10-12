@@ -45,7 +45,7 @@ export function Tabs<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(t.value)}
             className={cn(
-              "relative -mb-px h-10 rounded-t-md px-4 text-sm font-medium transition-colors",
+              "relative -mb-px h-10 rounded-t-md px-4 text-sm font-medium motion-interactive",
               active
                 ? "border-b-2 border-teal-11 text-teal-12"
                 : "border-b-2 border-transparent text-sand-11 hover:text-sand-12",

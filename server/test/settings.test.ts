@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env } from "./runtime";
 import { beforeEach, expect, it } from "vitest";
 import app from "../index";
 import { bootstrapLocalDatabase } from "../db/bootstrap";

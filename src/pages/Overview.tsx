@@ -86,7 +86,6 @@ export default function Overview() {
     .map((p) => ({ p, bal: balances.get(p.id) ?? 0 }))
     .filter((x) => x.bal < -0.005)
     .sort((a, b) => a.bal - b.bal);
-  const lastActivity = (id: string) => transactions.find((t) => t.lines.some((l) => l.ledgerId === id))?.date;
 
   const [cashflowCardRef, cashflowCardHeight] = useCardHeight();
   const [peopleCardRef, peopleCardHeight] = useCardHeight();
@@ -268,13 +267,14 @@ export default function Overview() {
               </div>
               <div className="min-h-0 flex-1 overflow-hidden pb-2">
                 <CompactTxList
+                  showSplitBreakdown={false}
                   txs={transactions.slice(
                     0,
                     peopleCardHeight
-                      ? Math.max(0, Math.floor((peopleCardHeight - recentHeaderHeight - 10) / 65))
-                      : 7,
+                      ? Math.max(0, Math.floor((peopleCardHeight - recentHeaderHeight - 46) / 49))
+                      : 9,
                   )}
-                  rowClassName="h-16"
+                  rowClassName="h-12"
                   onOpen={openTx}
                 />
               </div>
@@ -288,7 +288,6 @@ export default function Overview() {
                   tone="jade"
                   total={owedToYou.reduce((s, x) => s + x.bal, 0)}
                   rows={owedToYou}
-                  lastActivity={lastActivity}
                   onSelect={(id) => navigate("accounts", { selected: id })}
                   empty="Nobody owes you anything."
                 />
@@ -297,7 +296,6 @@ export default function Overview() {
                   tone="red"
                   total={-youOwe.reduce((s, x) => s + x.bal, 0)}
                   rows={youOwe}
-                  lastActivity={lastActivity}
                   onSelect={(id) => navigate("accounts", { selected: id })}
                   empty="You don’t owe anyone."
                 />
@@ -354,7 +352,6 @@ function PeopleBlock({
   tone,
   total,
   rows,
-  lastActivity,
   onSelect,
   empty,
 }: {
@@ -362,7 +359,6 @@ function PeopleBlock({
   tone: "jade" | "red";
   total: number;
   rows: { p: { id: string; name: string }; bal: number }[];
-  lastActivity: (id: string) => string | undefined;
   onSelect: (id: string) => void;
   empty: string;
 }) {
@@ -377,7 +373,6 @@ function PeopleBlock({
       ) : (
         <ul className="-mx-2 space-y-0.5">
           {rows.map(({ p, bal }) => {
-            const la = lastActivity(p.id);
             return (
               <li key={p.id}>
                 <button
@@ -388,9 +383,6 @@ function PeopleBlock({
                   <PersonChip name={p.name} balance={bal} className="size-8" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-sand-12">{p.name}</span>
-                    <span className="block text-xs text-sand-11">
-                      {la ? `Last activity ${fmtDate(la)}` : "Opening balance"}
-                    </span>
                   </span>
                   <span className="text-right">
                     <span
@@ -401,7 +393,6 @@ function PeopleBlock({
                     >
                       {inr(Math.abs(bal))}
                     </span>
-                    <span className="block text-xs text-sand-11">{bal > 0 ? "owes you" : "you owe"}</span>
                   </span>
                 </button>
               </li>

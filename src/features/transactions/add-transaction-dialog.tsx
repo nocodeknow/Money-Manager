@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useId, useRef, useState, useEffect, type FormEvent } from "react";
+import { useId, useRef, useState, useEffect, useImperativeHandle, type Ref, type FormEvent } from "react";
+import { ArrowLeftRight } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { AccountSelect, CategorySelect } from "../../components/shared";
 import { Button, Field, Input, typeMeta } from "../../components/ui";
@@ -14,6 +15,7 @@ import { SplitTransactionForm } from "./split-transaction-dialog";
 import { TransactionDialogShell } from "./transaction-dialog-shell";
 import { TransactionTypeMenu } from "./transaction-type-menu";
 import type { InboxReview, ToastFn } from "./dialog-types";
+import type { TransactionAccountDraft, TransactionAccountDraftHandle } from "./transaction-account-draft";
 
 export function EditTransactionDialog({
   id,
@@ -45,10 +47,14 @@ export function AddTransactionDialog({
   toast: ToastFn;
 }) {
   const [mode, setMode] = useState<TxType>(initialType);
+  const [focusRequest, setFocusRequest] = useState(0);
   const [simpleType, setSimpleType] = useState<SimpleTxType>(
     initialType === "split" ? "expense" : initialType,
   );
   const [saving, setSaving] = useState(false);
+  const simpleDraft = useRef<TransactionAccountDraftHandle>(null);
+  const splitDraft = useRef<TransactionAccountDraftHandle>(null);
+  const rememberedTransfer = useRef<TransactionAccountDraft>({ from: "", to: "" });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const deleting = useRef(false);
@@ -74,14 +80,34 @@ export function AddTransactionDialog({
   const splitFormId = `${uid}-split-form`;
   const changeMode = (type: TxType) => {
     if (saving) return;
+    if (type !== mode) {
+      const draft = (mode === "split" ? splitDraft : simpleDraft).current?.read();
+      if (draft) {
+        if (mode === "transfer") rememberedTransfer.current = draft;
+        if (type === "split") splitDraft.current?.write(draft, simpleType);
+        else {
+          simpleDraft.current?.write(
+            type === "transfer"
+              ? {
+                  from: draft.from || rememberedTransfer.current.from,
+                  to: draft.to || rememberedTransfer.current.to,
+                }
+              : draft,
+            type,
+          );
+        }
+      }
+    }
     if (type !== "split") setSimpleType(type);
     setMode(type);
+    setFocusRequest((request) => request + 1);
   };
   return (
     <TransactionDialogShell
       title={review ? "Review transaction" : transaction ? "Edit transaction" : "Add transaction"}
       onClose={onClose}
       busy={saving}
+      focusKey={`${mode}-${focusRequest}`}
       footer={
         <>
           {transaction && !confirmDelete && (
@@ -149,6 +175,7 @@ export function AddTransactionDialog({
         />
         <div hidden={mode === "split"}>
           <SimpleTransactionForm
+            draftRef={simpleDraft}
             initialType={simpleType}
             formId={simpleFormId}
             onClose={onClose}
@@ -160,6 +187,7 @@ export function AddTransactionDialog({
         </div>
         <div hidden={mode !== "split"}>
           <SplitTransactionForm
+            draftRef={splitDraft}
             formId={splitFormId}
             onClose={onClose}
             toast={toast}
@@ -174,6 +202,7 @@ export function AddTransactionDialog({
 }
 
 function SimpleTransactionForm({
+  draftRef,
   review,
   transaction,
   initialType,
@@ -182,6 +211,7 @@ function SimpleTransactionForm({
   toast,
   onSavingChange,
 }: {
+  draftRef: Ref<TransactionAccountDraftHandle>;
   transaction?: Transaction;
   review?: InboxReview;
   initialType: SimpleTxType;
@@ -196,27 +226,32 @@ function SimpleTransactionForm({
   const uid = useId();
   const f = (n: string) => `${uid}-${n}`;
 
-  const { control, setValue, clearErrors, handleSubmit, formState } = useForm<TransactionFormValues>({
-    resolver: zodResolver(createTransactionSchema(!!transaction)),
-    defaultValues: {
-      type: initialType,
-      date: transaction?.date ?? review?.item.date ?? TODAY,
-      amount:
-        transaction && transaction.type !== "split"
-          ? String(transaction.amount)
-          : review
-            ? String(review.item.amount)
-            : "",
-      description: transaction?.description ?? "",
-      category: transaction?.type !== "split" ? (transaction?.categoryId ?? "") : "",
-      account:
-        transaction && transaction.type !== "split"
-          ? transaction.accountId
-          : (review?.item.accountId ?? accounts.find((account) => !account.archived)?.id ?? ""),
-      to: transaction?.toAccountId ?? "",
-      note: transaction?.note ?? "",
-    },
-  });
+  const { control, setValue, getValues, clearErrors, handleSubmit, formState } =
+    useForm<TransactionFormValues>({
+      resolver: zodResolver(createTransactionSchema()),
+      defaultValues: {
+        type: initialType,
+        date: transaction?.date ?? review?.item.date ?? TODAY,
+        amount:
+          transaction && transaction.type !== "split"
+            ? String(transaction.amount)
+            : review
+              ? String(review.item.amount)
+              : "",
+        description: transaction?.description ?? "",
+        category: transaction?.type !== "split" ? (transaction?.categoryId ?? "") : "",
+        account:
+          transaction && transaction.type !== "split"
+            ? transaction.accountId
+            : review?.item.direction === "credit" && initialType === "transfer"
+              ? ""
+              : (review?.item.accountId ?? accounts.find((account) => !account.archived)?.id ?? ""),
+        to:
+          transaction?.toAccountId ??
+          (review?.item.direction === "credit" && initialType === "transfer" ? review.item.accountId : ""),
+        note: transaction?.note ?? "",
+      },
+    });
   const {
     type,
     date,
@@ -233,6 +268,30 @@ function SimpleTransactionForm({
     setValue("category", value, { shouldValidate: formState.isSubmitted });
   const setAccountId = (value: string) => setValue("account", value);
   const setToAccountId = (value: string) => setValue("to", value);
+  useImperativeHandle(draftRef, () => ({
+    read: () => {
+      const draft = getValues();
+      return {
+        from: draft.type === "income" ? "" : draft.account,
+        to: draft.type === "income" ? draft.account : draft.type === "transfer" ? draft.to : "",
+      };
+    },
+    write: (draft, nextType) => {
+      setValue(
+        "account",
+        nextType === "income"
+          ? draft.to || draft.from
+          : draft.from || (nextType === "expense" ? draft.to : ""),
+      );
+      if (nextType === "transfer") setValue("to", draft.to);
+    },
+  }));
+  const swapAccounts = () => {
+    const from = getValues("account");
+    setValue("account", getValues("to"), { shouldDirty: true });
+    setValue("to", from, { shouldDirty: true });
+    clearErrors(["account", "to"]);
+  };
   const errors = Object.fromEntries(
     Object.entries(formState.errors).map(([key, error]) => [key, error.message ?? ""]),
   );
@@ -287,21 +346,10 @@ function SimpleTransactionForm({
 
   useEffect(() => {
     if (initialType === type) return;
-    if (review?.item.direction === "credit") {
-      if (initialType === "transfer") {
-        setValue("to", accountId);
-        setValue("account", "");
-      } else if (type === "transfer") {
-        setValue("account", toAccountId || review.item.accountId);
-        setValue("to", "");
-      }
-    }
     setValue("type", initialType);
     clearErrors();
     setValue("category", "");
-    if (initialType !== "transfer" && accountId.startsWith("per_"))
-      setValue("account", accounts.find((account) => !account.archived)?.id ?? "");
-  }, [initialType, type, accountId, toAccountId, accounts, setValue, clearErrors, review]);
+  }, [initialType, type, setValue, clearErrors]);
 
   const err = (k: string) => errors[k];
   const dby = (k: string) => (errors[k] ? `${f(k)}-err` : undefined);
@@ -355,6 +403,19 @@ function SimpleTransactionForm({
               describedBy={dby("date")}
             />
           </Field>
+          {type === "transfer" && (
+            <div className="flex items-end justify-end">
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={ArrowLeftRight}
+                onClick={swapAccounts}
+                disabled={posting || (!accountId && !toAccountId)}
+              >
+                Swap From / To
+              </Button>
+            </div>
+          )}
         </div>
 
         {type !== "transfer" ? (
@@ -383,7 +444,7 @@ function SimpleTransactionForm({
                   accounts={accounts}
                   preservedIds={preservedIds}
                   people={people}
-                  includePeople={type === "expense" || !!transaction}
+                  includePeople
                   value={accountId}
                   onChange={setAccountId}
                   invalid={!!err("account")}

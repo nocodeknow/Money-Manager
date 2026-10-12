@@ -1,3 +1,4 @@
+import type { LedgerDatabase } from "../db/sqlite";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { AccountWrite, CategoryWrite, PersonWrite } from "../../shared/contracts";
 import { categoryIsArchived, categoryIsWithin } from "../../shared/categories";
@@ -8,7 +9,7 @@ import { journalLines, ledgers, transactions } from "../db/schema";
 import { ApiError } from "./errors";
 
 export async function updateBalanceLedger(
-  binding: D1Database,
+  binding: LedgerDatabase,
   input: AccountWrite | PersonWrite,
   kind: "asset" | "person",
 ) {
@@ -51,7 +52,7 @@ export async function updateBalanceLedger(
   return catalogFromRows(rows);
 }
 
-export async function saveCategory(binding: D1Database, input: CategoryWrite, mode: "create" | "update") {
+export async function saveCategory(binding: LedgerDatabase, input: CategoryWrite, mode: "create" | "update") {
   const catalog = await loadCatalog(binding);
   const existing = catalog.categories.find((record) => record.id === input.id);
   if (mode === "update" && !existing)
@@ -113,7 +114,7 @@ export async function saveCategory(binding: D1Database, input: CategoryWrite, mo
   return catalogFromRows(rows);
 }
 
-export async function setLedgerArchived(binding: D1Database, id: string, archived: boolean) {
+export async function setLedgerArchived(binding: LedgerDatabase, id: string, archived: boolean) {
   const catalog = await loadCatalog(binding);
   const existing = [...catalog.accounts, ...catalog.people, ...catalog.categories].find(
     (record) => record.id === id,
@@ -156,7 +157,7 @@ export async function setLedgerArchived(binding: D1Database, id: string, archive
   return catalogFromRows(rows);
 }
 
-export async function deleteLedger(binding: D1Database, id: string) {
+export async function deleteLedger(binding: LedgerDatabase, id: string) {
   const catalog = await loadCatalog(binding);
   if (![...catalog.accounts, ...catalog.people, ...catalog.categories].some((record) => record.id === id))
     throw new ApiError(404, "This ledger no longer exists. Reload your ledger.");

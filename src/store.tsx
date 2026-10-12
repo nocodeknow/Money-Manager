@@ -30,6 +30,7 @@ interface StoreApi {
   syncInbox: () => Promise<InboxSyncResult>;
   approveInbox: (id: string, input: NewTransactionInput) => Promise<Transaction>;
   discardInbox: (id: string) => Promise<void>;
+  clearInbox: () => Promise<void>;
   exportBackup: () => Promise<LedgerBackup>;
   previewRestore: (backup: LedgerBackup) => Promise<RestorePreview>;
   restoreBackup: (request: RestoreRequest) => Promise<void>;
@@ -96,6 +97,7 @@ export function StoreProvider({
     },
     [repository],
   );
+  const clearInbox = useCallback(() => repository.clearInbox(), [repository]);
   const syncInbox = useCallback(() => repository.syncInbox(), [repository]);
   const loadInbox = useCallback(() => repository.loadInbox(), [repository]);
   const discardInbox = useCallback((id: string) => repository.discardInbox(id), [repository]);
@@ -202,6 +204,7 @@ export function StoreProvider({
       syncInbox,
       approveInbox,
       discardInbox,
+      clearInbox,
       addTransaction,
       updateTransaction,
       deleteTransaction,
@@ -221,6 +224,7 @@ export function StoreProvider({
       syncInbox,
       approveInbox,
       discardInbox,
+      clearInbox,
       addTransaction,
       updateTransaction,
       deleteTransaction,

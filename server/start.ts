@@ -1,0 +1,51 @@
+import { serve } from "@hono/node-server";
+import { existsSync } from "node:fs";
+import { dirname } from "node:path";
+import { backupDatabase, pruneBackups } from "../scripts/backup-local";
+import { networkInterfaces } from "node:os";
+import { createHost } from "./host";
+import { openLocalDatabase, databasePath } from "../scripts/local-database";
+// Fail closed on first install: initialize/import explicitly before serving a ledger.
+if (!existsSync(databasePath))
+  throw new Error(
+    "No ledger database. Run db:migrate:local for a new installation, or import your existing database first.",
+  );
+const port = Number(process.env.PORT ?? 8787);
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT.");
+const hostname = process.env.HOST ?? "127.0.0.1";
+const { db } = await openLocalDatabase();
+function scheduledBackup() {
+  try {
+    const path = backupDatabase();
+    pruneBackups(dirname(path));
+  } catch {
+    console.error("Automatic ledger backup failed. Check your backup directory and disk space.");
+  }
+}
+// Back up at every start and every 24 hours while the host runs; keep 30 snapshots.
+scheduledBackup();
+const backupTimer = setInterval(scheduledBackup, 24 * 60 * 60 * 1000);
+backupTimer.unref();
+const app = createHost({ DB: db, INBOX_SHEET_URL: process.env.INBOX_SHEET_URL });
+const server = serve({ fetch: app.fetch, port, hostname }, () => {
+  console.log(`Money Manager: http://127.0.0.1:${port}`);
+  if (hostname === "0.0.0.0")
+    for (const interfaces of Object.values(networkInterfaces()))
+      for (const address of interfaces ?? [])
+        if (address.family === "IPv4" && !address.internal)
+          console.log(`Network address: http://${address.address}:${port}`);
+});
+server.on("error", (error) => {
+  db.close();
+  console.error(error.message);
+  process.exit(1);
+});
+function shutdown() {
+  clearInterval(backupTimer);
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+}
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);

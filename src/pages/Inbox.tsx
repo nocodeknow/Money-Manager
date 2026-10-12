@@ -1,7 +1,8 @@
 import { Combobox } from "../components/ui/combobox";
-import { ArrowDownLeft, ArrowUpRight, Inbox, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Inbox, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { InboxItem } from "../../shared/inbox";
+import type { TxType } from "../types";
 import {
   AccountChip,
   Badge,
@@ -20,7 +21,7 @@ import { useNotifications } from "../providers/notifications";
 import { useLedgerStore } from "../store";
 
 export default function InboxPage() {
-  const { state, loadInbox, syncInbox, discardInbox } = useLedgerStore();
+  const { state, loadInbox, syncInbox, discardInbox, clearInbox } = useLedgerStore();
   const { openReview } = useDialogs();
   const toast = useNotifications();
   const [syncing, setSyncing] = useState(false);
@@ -32,6 +33,7 @@ export default function InboxPage() {
   const [query, setQuery] = useState("");
   const [accountId, setAccountId] = useState("");
   const [discarding, setDiscarding] = useState<InboxItem | null>(null);
+  const [clearingAll, setClearingAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [discardError, setDiscardError] = useState("");
   const submitting = useRef(false);
@@ -60,7 +62,7 @@ export default function InboxPage() {
     setAttempt((value) => value + 1);
   };
   const sync = async () => {
-    if (syncRef.current) return;
+    if (syncRef.current || submitting.current) return;
     syncRef.current = true;
     setSyncing(true);
     try {
@@ -98,6 +100,26 @@ export default function InboxPage() {
       setBusy(false);
     }
   };
+  const removeAll = async () => {
+    if (submitting.current || syncRef.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setDiscardError("");
+    try {
+      await clearInbox();
+      setItems([]);
+      setQuery("");
+      setAccountId("");
+      setClearingAll(false);
+      toast("Inbox cleared. You can sync the sheet again.", "success");
+      refresh();
+    } catch (failure) {
+      setDiscardError(failure instanceof Error ? failure.message : "Could not clear Inbox.");
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  };
   const visible = items.filter((item) => {
     const account = state.accounts.find((a) => a.id === item.accountId);
     return (
@@ -113,11 +135,32 @@ export default function InboxPage() {
         title="Review inbox"
         subtitle="Review imported entries before they become transactions."
         actions={
-          <div className="flex gap-2">
-            <Button variant="secondary" loading={loading} disabled={syncing} onClick={refresh}>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              loading={loading}
+              disabled={syncing || busy || clearingAll}
+              onClick={refresh}
+            >
               Refresh
             </Button>
-            <Button icon={RefreshCw} loading={syncing} onClick={() => void sync()}>
+            <Button
+              variant="secondary"
+              icon={Trash2}
+              disabled={loading || syncing || busy}
+              onClick={() => {
+                setDiscardError("");
+                setClearingAll(true);
+              }}
+            >
+              Clear all
+            </Button>
+            <Button
+              icon={RefreshCw}
+              loading={syncing}
+              disabled={busy || clearingAll}
+              onClick={() => void sync()}
+            >
               Sync from Sheets
             </Button>
           </div>
@@ -192,7 +235,6 @@ export default function InboxPage() {
                   <Th>Date</Th>
                   <Th>Account</Th>
                   <Th>Reference</Th>
-                  <Th>Direction</Th>
                   <Th align="right">Amount</Th>
                   <Th align="right">Actions</Th>
                 </tr>
@@ -216,30 +258,38 @@ export default function InboxPage() {
                           {item.narrationHint || "No reference"}
                         </p>
                       </td>
-                      <td className="px-4 py-3">
-                        <Badge
-                          tone={item.direction === "debit" ? "sand" : "jade"}
-                          icon={item.direction === "debit" ? ArrowUpRight : ArrowDownLeft}
-                        >
-                          {item.direction === "debit" ? "Debit" : "Credit"}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-right font-medium whitespace-nowrap tabular-nums text-sand-12">
+                      <td
+                        className={`px-4 py-3 text-right font-medium whitespace-nowrap tabular-nums ${item.direction === "credit" ? "text-jade-11" : "text-violet-11"}`}
+                      >
+                        <span className="sr-only">{item.direction === "credit" ? "Inflow" : "Outflow"} </span>
+                        {item.direction === "credit" ? "+" : "−"}
                         {inr(item.amount)}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() =>
-                              openReview(item, () =>
-                                setItems((rows) => rows.filter((row) => row.id !== item.id)),
-                              )
-                            }
-                          >
-                            Review<span className="sr-only"> {item.narrationHint || fmtDate(item.date)}</span>
-                          </Button>
+                          {(
+                            [
+                              item.direction === "credit" ? "income" : "expense",
+                              "transfer",
+                              "split",
+                            ] as TxType[]
+                          ).map((type) => (
+                            <Button
+                              key={type}
+                              size="sm"
+                              variant="secondary"
+                              aria-label={`${type.charAt(0).toUpperCase() + type.slice(1)} ${item.narrationHint || fmtDate(item.date)}`}
+                              onClick={() =>
+                                openReview(
+                                  item,
+                                  () => setItems((rows) => rows.filter((row) => row.id !== item.id)),
+                                  type,
+                                )
+                              }
+                            >
+                              {type.charAt(0).toUpperCase() + type.slice(1)}
+                            </Button>
+                          ))}
                           <Button
                             size="sm"
                             variant="ghost"
@@ -263,6 +313,34 @@ export default function InboxPage() {
           </div>
         )}
       </Card>
+      {clearingAll && (
+        <Modal
+          title="Clear all Inbox entries?"
+          onClose={() => setClearingAll(false)}
+          busy={busy}
+          footer={
+            <>
+              <Button variant="ghost" disabled={busy} onClick={() => setClearingAll(false)}>
+                Cancel
+              </Button>
+              <Button variant="danger" loading={busy} onClick={() => void removeAll()}>
+                Clear Inbox
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-sand-11">
+            Remove all pending entries and reset sheet import history? You can then sync the same sheet again.
+            Approved transactions stay in your ledger. Syncing again may import entries you already approved.
+            This cannot be undone.
+          </p>
+          {discardError && (
+            <p role="alert" className="mt-3 text-sm text-red-11">
+              {discardError}
+            </p>
+          )}
+        </Modal>
+      )}
       {discarding && (
         <Modal
           title="Discard Inbox entry?"

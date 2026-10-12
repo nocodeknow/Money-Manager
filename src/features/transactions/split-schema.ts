@@ -10,7 +10,7 @@ export function parsePaise(value: string): number | null {
   return Number.isSafeInteger(result) && result > 0 ? result : null;
 }
 const row = z.object({ ledgerId: z.string(), amount: z.string() });
-export const splitSchema = (fromIds: Set<string>, toIds: Set<string>) =>
+export const splitSchema = (fromIds: Set<string>, toIds: Set<string>, allowTransfer = false) =>
   z
     .object({
       date: z.string(),
@@ -49,7 +49,7 @@ export const splitSchema = (fromIds: Set<string>, toIds: Set<string>) =>
           } else totals[side] += amount;
         });
       }
-      if (values.from.length + values.to.length < 3)
+      if (!allowTransfer && values.from.length + values.to.length < 3)
         error(["root"], "Add at least one more allocation, or use Transfer.");
       if (!Number.isSafeInteger(totals.from) || !Number.isSafeInteger(totals.to))
         error(["root"], "Total amount is too large.");

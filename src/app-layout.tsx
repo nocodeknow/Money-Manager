@@ -81,7 +81,7 @@ function Shell() {
       <aside
         aria-label="Sidebar"
         className={cn(
-          "sticky top-0 flex h-screen w-16 shrink-0 flex-col border-r border-sand-5 bg-sand-1 px-2 py-5 transition-[width,padding] duration-200 motion-reduce:transition-none",
+          "glass-sidebar motion-sidebar sticky top-0 flex h-screen w-16 shrink-0 flex-col border-r border-sand-5 bg-sand-1 px-2 py-5 transition-[width,padding] duration-200 motion-reduce:transition-none",
           !collapsed && "lg:w-60 lg:px-4",
         )}
       >
@@ -154,7 +154,7 @@ function Shell() {
                 aria-current={active ? "page" : undefined}
                 title={n.label}
                 className={cn(
-                  "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors max-lg:justify-center max-lg:px-0",
+                  "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium motion-interactive max-lg:justify-center max-lg:px-0",
                   n.page === "settings" && "mt-auto",
                   collapsed && "justify-center px-0",
                   active ? "bg-teal-3 text-teal-12" : "text-sand-11 hover:bg-sand-3 hover:text-sand-12",
@@ -176,7 +176,7 @@ function Shell() {
       </aside>
 
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
-        <div className="anim-fade mx-auto w-full max-w-[1280px] px-6 py-8 lg:px-10">
+        <div key={route.page} className="anim-page mx-auto w-full max-w-[1280px] px-6 py-8 lg:px-10">
           <Outlet />
         </div>
       </main>

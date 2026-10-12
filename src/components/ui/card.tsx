@@ -7,7 +7,10 @@ export function Card({
   ...rest
 }: { className?: string; children: ReactNode } & HTMLAttributes<HTMLElement>) {
   return (
-    <section className={cn("rounded-xl border border-sand-5 bg-surface shadow-card", className)} {...rest}>
+    <section
+      className={cn("glass-panel rounded-xl border border-sand-5 bg-surface shadow-card", className)}
+      {...rest}
+    >
       {children}
     </section>
   );

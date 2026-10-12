@@ -1,3 +1,4 @@
+import type { LedgerDatabase, PreparedStatement } from "../db/sqlite";
 import { eq, sql } from "drizzle-orm";
 import type { AccountWrite, PersonWrite, TransactionWrite } from "../../shared/contracts";
 import { categoryIsArchived } from "../../shared/categories";
@@ -9,7 +10,7 @@ import { normalizeSnapshot } from "../db/snapshot";
 import { ApiError } from "./errors";
 
 export async function saveTransaction(
-  binding: D1Database,
+  binding: LedgerDatabase,
   input: TransactionWrite,
   mode: "create" | "update",
   inboxId?: string,
@@ -67,7 +68,7 @@ export async function saveTransaction(
     !(await db.select({ id: inboxEntries.id }).from(inboxEntries).where(eq(inboxEntries.id, inboxId)).get())
   )
     throw new ApiError(404, "This Inbox entry was already approved or discarded. Refresh the Inbox.");
-  const statements: D1PreparedStatement[] = [];
+  const statements: PreparedStatement[] = [];
   const add = (query: Parameters<typeof prepareQuery>[1]) => statements.push(prepareQuery(binding, query));
   const header = {
     date: tx.date,
@@ -124,7 +125,7 @@ export async function saveTransaction(
 }
 
 export async function addLedger(
-  binding: D1Database,
+  binding: LedgerDatabase,
   input: AccountWrite | PersonWrite,
   kind: "asset" | "person",
 ) {

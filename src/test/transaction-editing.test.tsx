@@ -1,12 +1,64 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { EditTransactionDialog } from "../features/transactions/add-transaction-dialog";
+import { AddTransactionDialog, EditTransactionDialog } from "../features/transactions/add-transaction-dialog";
 import { seedTransactions } from "./fixtures/ledger";
 import { StoreProvider, useLedgerStore } from "../store";
 import { balancesAsOf } from "../lib/ledger";
 import type { AppState } from "../state/store-model";
 import type { Transaction, TxType } from "../types";
+import { TODAY } from "../lib/format";
+
+it.each([
+  ["Friends", "per_friends", "Alex", "per_alex"],
+  ["Alex", "per_alex", "Friends", "per_friends"],
+])(
+  "creates a transfer from %s to another person and updates only their balances",
+  async (from, fromId, to, toId) => {
+    let state: AppState;
+    function Observer() {
+      state = useLedgerStore().state;
+      return null;
+    }
+    const close = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <StoreProvider>
+        <Observer />
+        <AddTransactionDialog initialType="transfer" onClose={close} toast={vi.fn()} />
+      </StoreProvider>,
+    );
+    const before = balancesAsOf(state!.accounts, state!.people, state!.transactions, TODAY);
+    const choose = async (field: string, name: string) => {
+      await user.click(screen.getByRole("button", { name: field }));
+      await user.type(screen.getByRole("combobox"), name);
+      await user.keyboard("{Enter}");
+    };
+    await choose("From", from);
+    await choose("To", from);
+    await user.type(screen.getByRole("textbox", { name: "Amount (INR)" }), "50");
+    await user.click(screen.getByRole("button", { name: "Add transfer" }));
+    expect(await screen.findByText("Source and destination must be different accounts.")).toBeInTheDocument();
+    expect(close).not.toHaveBeenCalled();
+    await choose("To", to);
+    await user.click(screen.getByRole("button", { name: "Add transfer" }));
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+    const saved = state!.transactions.find(
+      (tx) => !seedTransactions.some((original) => original.id === tx.id),
+    );
+    expect(saved).toMatchObject({ type: "transfer", accountId: fromId, toAccountId: toId, amount: 50 });
+    expect(saved!.lines).toEqual(
+      expect.arrayContaining([
+        { ledgerId: fromId, credit: 50, debit: 0 },
+        { ledgerId: toId, credit: 0, debit: 50 },
+      ]),
+    );
+    const after = balancesAsOf(state!.accounts, state!.people, state!.transactions, TODAY);
+    expect(after.get(fromId)).toBeCloseTo(before.get(fromId)! - 50, 2);
+    expect(after.get(toId)).toBeCloseTo(before.get(toId)! + 50, 2);
+    for (const account of state!.accounts) expect(after.get(account.id)).toBe(before.get(account.id));
+  },
+);
 
 it.each(["expense", "income", "transfer", "split"] as TxType[])(
   "opens a prefilled %s entry and saves it without duplicating the transaction",

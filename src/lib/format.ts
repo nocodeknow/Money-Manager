@@ -10,12 +10,6 @@ const MINUS = "\u2212";
 
 export const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-const fmtWhole = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
 const fmtPaise = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
@@ -23,12 +17,11 @@ const fmtPaise = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 });
 
-/** ₹1,23,456 (no paise when whole) or ₹1,284.50. Optional explicit sign. */
+/** Currency amounts always show two decimal places. Optional explicit sign. */
 export function inr(n: number, opts: { sign?: boolean; paise?: boolean } = {}): string {
   const v = r2(n);
   const abs = Math.abs(v);
-  const whole = Number.isInteger(abs);
-  const body = (opts.paise || !whole ? fmtPaise : fmtWhole).format(abs);
+  const body = fmtPaise.format(abs);
   if (v < 0) return `${MINUS}${body}`;
   if (opts.sign && v > 0) return `+${body}`;
   return body;

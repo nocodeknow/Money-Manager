@@ -18,6 +18,10 @@ export function AllocationSide({
   options,
   total,
   otherTotal,
+  onAmountChange,
+  readOnlyAmount,
+  rowLabels,
+  filterOptions,
 }: {
   side: "from" | "to";
   uid: string;
@@ -31,6 +35,10 @@ export function AllocationSide({
   options: ComboboxOption[];
   total: number;
   otherTotal: number;
+  onAmountChange?: (index: number, amount: string) => void;
+  readOnlyAmount?: (index: number) => boolean;
+  rowLabels?: string[];
+  filterOptions?: (index: number, option: ComboboxOption) => boolean;
 }) {
   const title = side === "from" ? "From" : "To";
   return (
@@ -44,6 +52,7 @@ export function AllocationSide({
           const remainder = otherTotal - (total - (parsePaise(allocation.amount) ?? 0));
           return (
             <div key={field.id} className="space-y-2">
+              {rowLabels?.[index] && <p className="text-xs text-sand-11">{rowLabels[index]}</p>}
               <div className="grid grid-cols-[minmax(0,1fr)_6rem_2rem] items-start gap-2">
                 <Field
                   hideLabel
@@ -55,7 +64,9 @@ export function AllocationSide({
                   <Combobox
                     id={`${uid}-${side}-${index}`}
                     label={`${title} ${index + 1}`}
-                    options={options}
+                    options={
+                      filterOptions ? options.filter((option) => filterOptions(index, option)) : options
+                    }
                     value={allocation.ledgerId}
                     onChange={(value) =>
                       setValue(`${side}.${index}.ledgerId`, value, { shouldValidate: !!errors[side] })
@@ -77,6 +88,11 @@ export function AllocationSide({
                     placeholder="0.00"
                     className="tabular-nums"
                     {...control.register(`${side}.${index}.amount`)}
+                    readOnly={readOnlyAmount?.(index)}
+                    onChange={(event) => {
+                      setValue(`${side}.${index}.amount`, event.target.value, { shouldDirty: true });
+                      onAmountChange?.(index, event.target.value);
+                    }}
                   />
                 </Field>
                 <Button
@@ -89,14 +105,15 @@ export function AllocationSide({
                   onClick={() => remove(index)}
                 />
               </div>
-              {remainder > 0 && remainder !== parsePaise(allocation.amount) && (
+              {!readOnlyAmount?.(index) && remainder > 0 && remainder !== parsePaise(allocation.amount) && (
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
                     setValue(`${side}.${index}.amount`, (remainder / 100).toFixed(2), {
                       shouldValidate: true,
-                    })
-                  }
+                    });
+                    onAmountChange?.(index, (remainder / 100).toFixed(2));
+                  }}
                   className="text-xs font-medium text-teal-11 hover:underline"
                 >
                   Use remaining {inr(remainder / 100)}

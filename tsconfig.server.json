@@ -2,14 +2,8 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022"],
-    "types": ["node", "@cloudflare/vitest-plugin/types"]
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"]
   },
-  "include": [
-    "server",
-    "scripts",
-    "worker-configuration.d.ts",
-    "drizzle.config.ts",
-    "vitest.server.config.ts"
-  ]
+  "include": ["server", "scripts", "drizzle.config.ts", "vitest.server.config.ts"]
 }

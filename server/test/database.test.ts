@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env } from "./runtime";
 import { describe, expect, it } from "vitest";
 import { fixture as dataset } from "../../src/test/fixtures/ledger";
 import { seedAccounts, seedCategories, seedPeople, seedTransactions } from "../../src/test/fixtures/ledger";
@@ -56,7 +56,7 @@ function post(id: string) {
   return env.DB.prepare("UPDATE transactions SET posted = 1 WHERE id = ?").bind(id);
 }
 
-describe("local D1 ledger foundation", () => {
+describe("local SQLite ledger foundation", () => {
   it("migrates every record and preserves the existing frontend balances and reports", async () => {
     expect(await bootstrapLocalDatabase(env.DB, dataset)).toBe("seeded");
     const snapshot = await loadSnapshot(env.DB);
@@ -101,7 +101,7 @@ describe("local D1 ledger foundation", () => {
     expect(await bootstrapLocalDatabase(env.DB, dataset)).toBe("unchanged");
   });
 
-  it("rejects an unbalanced entry and rolls back every statement in its D1 batch", async () => {
+  it("rejects an unbalanced entry and rolls back every statement in its SQLite batch", async () => {
     await bootstrapLocalDatabase(env.DB, fixture);
     await expect(
       env.DB.batch([

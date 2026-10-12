@@ -39,7 +39,7 @@ export function DateRangePicker({
           align="start"
           sideOffset={5}
           aria-label="Choose date range"
-          className="z-[55] rounded-md bg-surface p-3 shadow-pop"
+          className="glass-panel motion-popover z-[55] rounded-md bg-surface p-3 shadow-pop"
         >
           <div className="grid gap-3">
             <Field label="From" htmlFor="range-from">

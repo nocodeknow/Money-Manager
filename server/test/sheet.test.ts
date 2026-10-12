@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env } from "./runtime";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { parseSheetCsv, syncSheet } from "../api/sheet";
 import { bootstrapLocalDatabase } from "../db/bootstrap";

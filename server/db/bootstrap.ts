@@ -1,3 +1,4 @@
+import type { LedgerDatabase, PreparedStatement } from "./sqlite";
 import { eq } from "drizzle-orm";
 import { createDatabase, prepareQuery } from "./client";
 import { toPaise } from "./money";
@@ -9,11 +10,10 @@ import { snapshotFingerprint } from "../../shared/snapshot";
 export { snapshotFingerprint } from "../../shared/snapshot";
 
 /**
- * Offline, first-install bootstrap. Not an HTTP import or Worker handler: the
- * entire seed is one local D1 transaction, exceeding per-request query limits.
+ * Offline, first-install bootstrap. The entire seed commits in one SQLite transaction.
  */
 export async function bootstrapLocalDatabase(
-  binding: D1Database,
+  binding: LedgerDatabase,
   input: unknown,
 ): Promise<"seeded" | "unchanged"> {
   const snapshot = normalizeSnapshot(input);
@@ -35,7 +35,7 @@ export async function bootstrapLocalDatabase(
   if (existingLedgers.length || existingTransactions.length) {
     throw new Error("Bootstrap requires an empty ledger database. Existing data will not be overwritten.");
   }
-  const statements: D1PreparedStatement[] = [];
+  const statements: PreparedStatement[] = [];
   const add = (query: Parameters<typeof prepareQuery>[1]) => statements.push(prepareQuery(binding, query));
   let sortOrder = 0;
   for (const account of snapshot.accounts) {
@@ -98,7 +98,7 @@ export async function bootstrapLocalDatabase(
         toAccountId: tx.toAccountId,
       }),
     );
-    // Each row binds five parameters. Keep individual statements below D1's 100 parameter limit.
+    // Each row binds five parameters. Keep insert statements bounded.
     for (let offset = 0; offset < tx.lines.length; offset += 20) {
       add(
         db.insert(journalLines).values(

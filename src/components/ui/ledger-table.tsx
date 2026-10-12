@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { Plus } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
 import { fmtDate, inr } from "../../lib/format";
 import { cn } from "../../utils/cn";
 import { Th } from "./layout";
@@ -7,7 +8,7 @@ export interface LedgerTableRow {
   id: string;
   date: string;
   description: string;
-  detail: string;
+  detail: string[];
   amount: ReactNode;
   balance: number;
 }
@@ -29,7 +30,7 @@ export function LedgerTable({
         <thead>
           <tr>
             <Th className="w-24">Date</Th>
-            <Th>Description</Th>
+            <Th>Category / account</Th>
             <Th align="right" className="w-24">
               Amount
             </Th>
@@ -43,26 +44,29 @@ export function LedgerTable({
             <tr key={row.id} className="hover:bg-sand-2">
               <td className="px-4 py-3 whitespace-nowrap text-sand-11">{fmtDate(row.date)}</td>
               <td className="px-4 py-3">
-                <div className="flex min-w-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onOpen(row.id)}
-                    title={row.description}
-                    className="min-w-0 truncate text-left font-medium text-sand-12 hover:text-teal-11 hover:underline"
-                  >
-                    {row.description}
-                  </button>
-                  {row.detail && (
-                    <>
-                      <span className="shrink-0 text-sand-8" aria-hidden>
-                        ·
-                      </span>
-                      <span className="min-w-0 truncate text-xs text-sand-11" title={row.detail}>
-                        {row.detail}
-                      </span>
-                    </>
+                <button
+                  type="button"
+                  onClick={() => onOpen(row.id)}
+                  title={`${row.detail.join(" + ")}${row.description.trim() ? ` ${row.description}` : ""}`}
+                  className="block max-w-full truncate text-left font-medium text-sand-12 hover:text-teal-11 hover:underline"
+                >
+                  {row.detail.length
+                    ? row.detail.map((name, index) => (
+                        <Fragment key={name}>
+                          {index > 0 && (
+                            <>
+                              <Plus className="mx-1.5 inline size-3 align-middle text-sand-11" aria-hidden />
+                              <span className="sr-only"> + </span>
+                            </>
+                          )}
+                          {name}
+                        </Fragment>
+                      ))
+                    : "—"}
+                  {row.description.trim() && (
+                    <span className="ml-1.5 text-xs font-normal text-sand-11"> {row.description}</span>
                   )}
-                </div>
+                </button>
               </td>
               <td className="px-4 py-3 text-right whitespace-nowrap">{row.amount}</td>
               <td

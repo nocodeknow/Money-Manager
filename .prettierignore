@@ -4,6 +4,7 @@ dist-demo
 coverage
 package-lock.json
 .wrangler
-worker-configuration.d.ts
 
 private/
+
+data/

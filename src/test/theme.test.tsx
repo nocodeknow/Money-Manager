@@ -108,3 +108,22 @@ it("syncs preference changes and removal from another browser tab", () => {
   );
   expect(document.documentElement).toHaveAttribute("data-theme", "dark");
 });
+
+it("keeps Liquid Glass light, persists it, and removes it when returning to an existing theme", async () => {
+  const first = mount();
+  expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+  await choose("Liquid Glass");
+  expect(document.documentElement).toHaveAttribute("data-theme", "glass");
+  expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("glass");
+  systemChange(false);
+  systemChange(true);
+  expect(document.documentElement).toHaveAttribute("data-theme", "glass");
+  first.unmount();
+  mount();
+  expect(screen.getByRole("button", { name: "Appearance" })).toHaveTextContent("Liquid Glass");
+  expect(document.documentElement).toHaveAttribute("data-theme", "glass");
+  await choose("System default");
+  expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+  await choose("Light");
+  expect(document.documentElement).toHaveAttribute("data-theme", "light");
+});
