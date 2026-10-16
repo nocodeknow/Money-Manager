@@ -205,7 +205,7 @@ export function BackupCard() {
                 Cancel
               </Button>
               <Button
-                variant="primary"
+                variant="danger"
                 loading={busy === "restore"}
                 disabled={!!busy || confirmation !== "REPLACE" || !hasCopy}
                 onClick={() => void restore()}

@@ -110,11 +110,11 @@ it("requires deletion confirmation, preserves a cancelled draft, and waits for s
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.getByLabelText("Merchant / description")).toHaveValue("Unsaved draft");
   await user.click(screen.getByRole("button", { name: "Delete transaction" }));
-  await user.click(screen.getByRole("button", { name: "Delete permanently" }));
+  await user.click(screen.getByRole("button", { name: "Confirm delete" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Delete unavailable");
   expect(screen.getByText("Saved entries: 4")).toBeInTheDocument();
   expect(close).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Delete permanently" }));
+  await user.click(screen.getByRole("button", { name: "Confirm delete" }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(screen.getByText("Saved entries: 3")).toBeInTheDocument();
 });

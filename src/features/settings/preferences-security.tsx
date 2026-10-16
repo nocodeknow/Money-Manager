@@ -1,10 +1,13 @@
+import { Check } from "lucide-react";
+import { backgrounds } from "../../lib/background";
+import { cn } from "../../utils/cn";
 import { Badge, Select } from "../../components/ui";
 import { useTheme } from "../../theme-context";
 import { parseTheme } from "../../lib/theme";
 import { SettingRow, SettingsGroup, SettingsSection } from "./settings-section";
 
 export function PreferencesCard() {
-  const { preference, setPreference } = useTheme();
+  const { preference, setPreference, background, setBackground } = useTheme();
   return (
     <SettingsSection title="General">
       <div className="divide-y divide-sand-5">
@@ -23,20 +26,54 @@ export function PreferencesCard() {
         </SettingsGroup>
         <SettingsGroup
           title="Appearance"
-          description="Choose a theme. System default follows your device’s appearance. Liquid Glass is an optional light theme with frosted surfaces. Your choice is saved in this browser."
+          description="Choose a theme and background. System default follows your device’s appearance. Liquid Glass is an optional light theme with frosted surfaces. Your choice is saved in this browser."
         >
-          <div className="max-w-xs">
-            <Select
-              id="pref-theme"
-              aria-label="Appearance"
-              value={preference}
-              onValueChange={(value) => setPreference(parseTheme(value))}
-            >
-              <option value="system">System default</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="glass">Liquid Glass</option>
-            </Select>
+          <div className="grid gap-6 md:grid-cols-2">
+            <div>
+              <label htmlFor="pref-theme" className="mb-2 block text-sm font-medium text-sand-12">
+                Theme
+              </label>
+              <Select
+                id="pref-theme"
+                aria-label="Appearance"
+                value={preference}
+                onValueChange={(value) => setPreference(parseTheme(value))}
+              >
+                <option value="system">System default</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+                <option value="glass">Liquid Glass</option>
+              </Select>
+            </div>
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium text-sand-12">Background</legend>
+              <div className="grid grid-cols-2 gap-3">
+                {backgrounds.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={background === option.value}
+                    onClick={() => setBackground(option.value)}
+                    className={cn(
+                      "overflow-hidden rounded-lg border bg-surface text-left motion-interactive hover:border-teal-8",
+                      background === option.value ? "border-teal-9 ring-1 ring-teal-9" : "border-sand-6",
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className="background-preview block h-20 border-b border-sand-5"
+                      data-background={option.value}
+                    />
+                    <span className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-sand-12">
+                      {option.label}
+                      {background === option.value && (
+                        <Check className="size-4 shrink-0 text-teal-11" aria-hidden />
+                      )}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
           </div>
         </SettingsGroup>
       </div>

@@ -98,9 +98,9 @@ export async function loadSnapshot(binding: LedgerDatabase, transactionId?: stri
   return unpackSnapshot(await binding.batch<{ data: string }>(snapshotQueries(binding, transactionId)));
 }
 
-export async function loadSnapshotWithState(binding: LedgerDatabase) {
+export async function loadSnapshotWithState(binding: LedgerDatabase, transactionId?: string) {
   const results = await binding.batch<{ data: string }>([
-    ...snapshotQueries(binding),
+    ...snapshotQueries(binding, transactionId),
     binding.prepare(`SELECT json_object('id',id,'revision',revision,'lastRestoreId',last_restore_id,
       'lastRestoreHash',last_restore_hash,'lastRestoreRevision',last_restore_revision) AS data
       FROM ledger_state WHERE id = 1`),

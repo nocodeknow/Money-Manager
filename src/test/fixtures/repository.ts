@@ -16,6 +16,12 @@ export function memoryRepository(pending: InboxItem[] = []): FrontendRepository 
   return {
     initialSnapshot: structuredClone(fixture),
     loadSnapshot: async () => structuredClone(snapshot),
+    loadTransactionHistory: async () => ({
+      entries: [],
+      nextCursor: null,
+      startedAt: "2026-10-17T00:00:00.000Z",
+    }),
+    undoTransactionChange: async () => structuredClone(snapshot),
     exportBackup: async () => createBackup(structuredClone(snapshot)),
     previewRestore: async (backup) => ({
       revision: 0,

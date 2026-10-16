@@ -4,7 +4,9 @@ import type { AccountWrite, PersonWrite, TransactionWrite } from "../../shared/c
 import { categoryIsArchived } from "../../shared/categories";
 import { createDatabase, prepareQuery } from "../db/client";
 import { fromPaise, toPaise } from "../db/money";
-import { loadSnapshot } from "../db/repository";
+import { loadSnapshot, loadSnapshotWithState } from "../db/repository";
+import { assertUndoState, commitHistoryMutation, historyInsert, type UndoContext } from "./history-storage";
+import { transactionVersion } from "../../shared/history";
 import { inboxEntries, journalLines, ledgers, transactions } from "../db/schema";
 import { normalizeSnapshot } from "../db/snapshot";
 import { ApiError } from "./errors";
@@ -14,18 +16,21 @@ export async function saveTransaction(
   input: TransactionWrite,
   mode: "create" | "update",
   inboxId?: string,
+  undo?: UndoContext,
 ) {
   if (
     inboxId &&
     input.date > new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())
   )
     throw new ApiError(400, "Transaction date cannot be in the future.");
-  const snapshot = await loadSnapshot(binding, input.id);
+  const { snapshot, state } = await loadSnapshotWithState(binding, input.id);
   const original = snapshot.transactions[0];
+  if (undo) await assertUndoState(binding, undo, original);
+  const historical = undo?.before ?? original;
   if (mode === "update" && !original)
     throw new ApiError(404, "Transaction no longer exists. Reload your ledger.");
   const allLedgers = [...snapshot.accounts, ...snapshot.people, ...snapshot.categories];
-  const previousIds = new Set(original?.lines.map((line) => line.ledgerId));
+  const previousIds = new Set(historical?.lines.map((line) => line.ledgerId));
   for (const line of input.lines) {
     const ledger = allLedgers.find((record) => record.id === line.ledgerId);
     if (!ledger) throw new ApiError(400, "An allocation references a ledger that does not exist.");
@@ -33,12 +38,12 @@ export async function saveTransaction(
     if ("openedOn" in ledger && input.date < ledger.openedOn)
       throw new ApiError(400, "Transaction date cannot be before a ledger's opening date.");
     const archived = category ? categoryIsArchived(category.id, snapshot.categories) : ledger.archived;
-    if (archived && (!original || !previousIds.has(ledger.id)))
+    if (archived && (!historical || !previousIds.has(ledger.id)))
       throw new ApiError(400, "Archived ledgers cannot be used in new allocations.");
     if (
       category &&
       snapshot.categories.some((child) => child.parentId === category.id) &&
-      (!original || !previousIds.has(ledger.id))
+      (!historical || !previousIds.has(ledger.id))
     )
       throw new ApiError(400, "Choose a category without subcategories for new allocations.");
   }
@@ -50,7 +55,7 @@ export async function saveTransaction(
         {
           ...input,
           amount: fromPaise(input.lines.reduce((total, line) => total + toPaise(line.credit), 0)),
-          source: original?.source ?? (inboxId ? "import" : "manual"),
+          source: undo?.before?.source ?? original?.source ?? (inboxId ? "import" : "manual"),
         },
       ],
     }).transactions[0];
@@ -62,6 +67,8 @@ export async function saveTransaction(
     if (JSON.stringify(tx) === JSON.stringify(original)) return { transaction: original, created: false };
     throw new ApiError(409, "A different transaction already uses this ID.");
   }
+  if (mode === "update" && !undo && transactionVersion(tx) === transactionVersion(original))
+    return { transaction: original!, created: false };
   const db = createDatabase(binding);
   if (
     inboxId &&
@@ -78,6 +85,7 @@ export async function saveTransaction(
     source: tx.source,
     accountId: tx.accountId,
     toAccountId: tx.toAccountId ?? null,
+    modifiedAt: new Date().toISOString(),
   };
   if (mode === "update") {
     add(db.update(transactions).set({ posted: false }).where(eq(transactions.id, tx.id)));
@@ -91,8 +99,8 @@ export async function saveTransaction(
       binding
         .prepare(
           `INSERT INTO transactions
-      (id, date, type, description, note, source, account_id, to_account_id)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
+      (id, date, type, description, note, source, account_id, to_account_id, modified_at)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
         )
         .bind(
           tx.id,
@@ -103,6 +111,7 @@ export async function saveTransaction(
           header.source,
           header.accountId,
           header.toAccountId,
+          header.modifiedAt,
         ),
     );
   } else add(db.insert(transactions).values({ id: tx.id, ...header }));
@@ -120,8 +129,26 @@ export async function saveTransaction(
     );
   }
   add(db.update(transactions).set({ posted: true }).where(eq(transactions.id, tx.id)));
-  await binding.batch(statements);
+  statements.push(historyInsert(binding, mode, original ?? null, tx, snapshot, undo, header.modifiedAt));
+  await commitHistoryMutation(binding, state.revision, statements, undo);
   return { transaction: tx, created: mode === "create" };
+}
+
+export async function deleteTransaction(binding: LedgerDatabase, id: string, undo?: UndoContext) {
+  const { snapshot, state } = await loadSnapshotWithState(binding, id);
+  const original = snapshot.transactions[0];
+  if (undo) await assertUndoState(binding, undo, original);
+  // DELETE retries are idempotent and do not create duplicate history.
+  if (!original) return;
+  await commitHistoryMutation(
+    binding,
+    state.revision,
+    [
+      binding.prepare("DELETE FROM transactions WHERE id = ?").bind(id),
+      historyInsert(binding, "delete", original, null, snapshot, undo),
+    ],
+    undo,
+  );
 }
 
 export async function addLedger(

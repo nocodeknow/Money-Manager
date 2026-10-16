@@ -14,7 +14,7 @@ function mount(path: string) {
 }
 
 it("opens an empty selection from the Ledger menu instead of mixing all accounts", async () => {
-  mount("/ledger");
+  mount("/ledger?period=all");
   await screen.findByRole("heading", { name: "Ledger", level: 1 });
   expect(screen.getByText("Choose an account or person")).toBeInTheDocument();
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
@@ -30,12 +30,12 @@ it("opens an empty selection from the Ledger menu instead of mixing all accounts
   ).toEqual(["Date", "Category / account", "Description", "Type", "Amount", "Running balance"]);
   expect(
     within(table)
-      .getAllByRole("button")
-      .filter((button) => ["Lunch", "Earnings"].includes(button.textContent ?? ""))
-      .map((button) => button.textContent),
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell")[2].textContent),
   ).toEqual(["Earnings", "Lunch"]);
   expect(within(table).getAllByRole("columnheader")[0]).toHaveAttribute("aria-sort", "ascending");
-  const earnings = within(table).getByRole("button", { name: "Earnings" }).closest("tr")!;
+  const earnings = within(table).getAllByRole("button", { name: "Earnings" })[0].closest("tr")!;
   const lunch = within(table).getByRole("button", { name: "Lunch" }).closest("tr")!;
   expect(within(earnings).getAllByRole("cell")[5]).toHaveTextContent("₹20,000");
   expect(within(lunch).getAllByRole("cell")[5]).toHaveTextContent("₹19,989.99");
@@ -50,7 +50,7 @@ it("opens an empty selection from the Ledger menu instead of mixing all accounts
 });
 
 it("calculates the running balance from the selected person's split share and opens entry details", async () => {
-  mount("/ledger?ledgerId=per_friends");
+  mount("/ledger?ledgerId=per_friends&period=all");
   const table = await screen.findByRole("table", { name: "Ledger" });
   const row = within(table).getByRole("button", { name: "Shared dinner" }).closest("tr")!;
   expect(within(row).getAllByRole("cell")[5]).toHaveTextContent("₹770");
@@ -76,10 +76,12 @@ it("wires Accounts & people to Ledger and keeps Transactions as a separate daybo
   await user.click(screen.getByRole("button", { name: /Open Ledger/ }));
   await screen.findByRole("heading", { name: "Ledger", level: 1 });
   expect(router.state.location.search.ledgerId).toBe("per_alex");
-  expect(screen.getByRole("table", { name: "Ledger" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "15 Days" })).toHaveAttribute("aria-pressed", "true");
+  await user.click(screen.getByRole("button", { name: "All time" }));
   await user.click(screen.getByRole("link", { name: "Transactions" }));
+  await screen.findByRole("heading", { name: "Transactions", level: 1 });
   const table = await screen.findByRole("table", { name: "Transactions" });
-  expect(within(table).getByRole("button", { name: "Earnings" })).toBeInTheDocument();
+  expect(within(table).getAllByRole("button", { name: "Earnings" })[0]).toBeInTheDocument();
   expect(within(table).getByText("Shared dinner")).toBeInTheDocument();
   await user.click(screen.getByRole("link", { name: "Ledger" }));
   expect(await screen.findByRole("table", { name: "Ledger" })).toBeInTheDocument();
@@ -95,7 +97,7 @@ it("does not apply old account/category/date links to the daybook", async () => 
   expect(within(table).getAllByRole("row")).toHaveLength(5);
   expect(screen.getByRole("radio", { name: "Expense" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Choose date range" })).not.toBeInTheDocument();
-  const earnings = within(table).getByRole("button", { name: "Earnings" }).closest("tr")!;
+  const earnings = within(table).getAllByRole("button", { name: "Earnings" })[0].closest("tr")!;
   expect(within(earnings).getAllByRole("cell")[1]).toHaveTextContent("HDFC");
   expect(within(table).getByText("Shared settlement")).toBeInTheDocument();
   expect(within(table).getAllByRole("columnheader")[0]).toHaveAttribute("aria-sort", "descending");
@@ -103,7 +105,7 @@ it("does not apply old account/category/date links to the daybook", async () => 
 
 it("keeps archived ledger history accessible through a saved link", async () => {
   apiRepository.initialSnapshot!.accounts[1].archived = true;
-  mount("/ledger?ledgerId=acc_kotak");
+  mount("/ledger?ledgerId=acc_kotak&period=all");
   const table = await screen.findByRole("table", { name: "Ledger" });
   expect(screen.getByRole("button", { name: "Ledger account or person" })).toHaveTextContent("Kotak");
   expect(within(table).getByText("Shared dinner")).toBeInTheDocument();
@@ -127,15 +129,15 @@ it("removes generated opening narration from account displays while retaining us
 });
 
 it("ignores a saved Ledger type filter after removing its picker", async () => {
-  mount("/ledger?ledgerId=acc_hdfc&type=income");
+  mount("/ledger?ledgerId=acc_hdfc&type=income&period=all");
   const table = await screen.findByRole("table", { name: "Ledger" });
   expect(within(table).getByRole("button", { name: "Lunch" })).toBeInTheDocument();
-  expect(within(table).getByRole("button", { name: "Earnings" })).toBeInTheDocument();
+  expect(within(table).getAllByRole("button", { name: "Earnings" })[0]).toBeInTheDocument();
   expect(screen.queryByRole("radio")).not.toBeInTheDocument();
 });
 
 it("applies a custom Ledger date range without resetting the running balance", async () => {
-  const { router } = mount("/ledger?ledgerId=acc_hdfc");
+  const { router } = mount("/ledger?ledgerId=acc_hdfc&period=all");
   await screen.findByRole("table", { name: "Ledger" });
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Custom" }));
@@ -162,7 +164,7 @@ it("applies a custom Ledger date range without resetting the running balance", a
 
 it("offers the requested Ledger presets and displays only the opening date beside them", async () => {
   const { router } = mount("/ledger?ledgerId=acc_hdfc");
-  await screen.findByRole("table", { name: "Ledger" });
+  await screen.findByRole("heading", { name: "Ledger", level: 1 });
   const user = userEvent.setup();
   expect(screen.getByRole("button", { name: "15 Days" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.queryByRole("button", { name: "Choose date range" })).not.toBeInTheDocument();

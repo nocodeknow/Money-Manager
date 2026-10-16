@@ -1,3 +1,4 @@
+import type { HistoryPage } from "../shared/history";
 import type { InboxItem, InboxSyncResult } from "../shared/inbox";
 import type { LedgerBackup, RestorePreview, RestoreRequest } from "../shared/backup";
 import {
@@ -26,6 +27,8 @@ export type { AppState, NewTransactionInput } from "./state/store-model";
 
 interface StoreApi {
   state: AppState;
+  loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
+  undoTransactionChange: (id: number) => Promise<void>;
   loadInbox: () => Promise<InboxItem[]>;
   syncInbox: () => Promise<InboxSyncResult>;
   approveInbox: (id: string, input: NewTransactionInput) => Promise<Transaction>;
@@ -94,6 +97,17 @@ export function StoreProvider({
       const tx = await repository.createTransaction(makeTx(input, id));
       dispatch({ type: "add_tx", tx });
       return tx;
+    },
+    [repository],
+  );
+  const loadTransactionHistory = useCallback(
+    (cursor?: number) => repository.loadTransactionHistory(cursor),
+    [repository],
+  );
+  const undoTransactionChange = useCallback(
+    async (id: number) => {
+      const snapshot = await repository.undoTransactionChange(id);
+      dispatch({ type: "replace", state: snapshot });
     },
     [repository],
   );
@@ -200,6 +214,8 @@ export function StoreProvider({
   );
   const actions = useMemo(
     () => ({
+      loadTransactionHistory,
+      undoTransactionChange,
       loadInbox,
       syncInbox,
       approveInbox,
@@ -220,6 +236,8 @@ export function StoreProvider({
       restoreBackup,
     }),
     [
+      loadTransactionHistory,
+      undoTransactionChange,
       loadInbox,
       syncInbox,
       approveInbox,

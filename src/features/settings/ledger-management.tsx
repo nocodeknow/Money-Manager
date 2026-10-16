@@ -369,8 +369,8 @@ function LedgerEditor({
         <>
           {record && (
             <Button
-              variant="ghost"
-              className="mr-auto text-red-11 hover:text-red-11"
+              variant="danger"
+              className="mr-auto"
               disabled={busy || !!deleteReason}
               title={deleteReason}
               onClick={() => (confirmDelete ? void remove() : setConfirmDelete(true))}

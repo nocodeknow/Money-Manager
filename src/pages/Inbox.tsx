@@ -145,7 +145,7 @@ export default function InboxPage() {
               Refresh
             </Button>
             <Button
-              variant="secondary"
+              variant="danger"
               icon={Trash2}
               disabled={loading || syncing || busy}
               onClick={() => {
@@ -153,7 +153,7 @@ export default function InboxPage() {
                 setClearingAll(true);
               }}
             >
-              Clear all
+              <span className="text-danger-action-foreground">Clear all</span>
             </Button>
             <Button
               icon={RefreshCw}
@@ -292,7 +292,7 @@ export default function InboxPage() {
                           ))}
                           <Button
                             size="sm"
-                            variant="ghost"
+                            variant="danger"
                             icon={Trash2}
                             aria-label={`Discard ${item.narrationHint || fmtDate(item.date)}`}
                             onClick={() => {
@@ -351,7 +351,7 @@ export default function InboxPage() {
               <Button variant="ghost" disabled={busy} onClick={() => setDiscarding(null)}>
                 Cancel
               </Button>
-              <Button loading={busy} onClick={() => void remove()}>
+              <Button variant="danger" loading={busy} onClick={() => void remove()}>
                 Discard entry
               </Button>
             </>

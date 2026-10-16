@@ -18,9 +18,10 @@
   --color-primary: #008573;
   --color-primary-hover: #006e5f;
   --color-primary-active: #0d3d38;
-  --color-danger-action: #ce2c31;
-  --color-danger-action-hover: #b32126;
-  --color-danger-action-active: #971c21;
+  --color-danger-action: #fde8e7;
+  --color-danger-action-foreground: #b53b40;
+  --color-danger-action-hover: #fbd6d5;
+  --color-danger-action-active: #f8c6c5;
   --color-warning-action: #ab6400;
   --color-warning-action-hover: #8f5300;
   --color-primary-foreground: white;
@@ -321,6 +322,68 @@ body {
   :root[data-theme="glass"] .motion-field {
     background: white;
   }
+}
+
+/* Background choice is independent of the selected theme. */
+:root,
+.background-preview {
+  --background-teal-geometry:
+    conic-gradient(
+        from 0deg at 68.4% 85.35%,
+        #fff0 0 60deg,
+        #38bba7 0 120deg,
+        #159380 0 202.5deg,
+        #fff0 0 360deg
+      )
+      50% / var(--background-tile, 20vmin 25vmin),
+    conic-gradient(
+        from 0deg at 31.6% 85.35%,
+        #fff0 0 157.5deg,
+        #17a18c 0 240deg,
+        #38bba7 0 300deg,
+        #fff0 0 360deg
+      )
+      50% / var(--background-tile, 20vmin 25vmin),
+    conic-gradient(from 0deg at 81.35% 35.5%, #fff0 0 22.75deg, #128070 0 157.25deg, #fff0 0 360deg) 50% /
+      var(--background-tile, 20vmin 25vmin),
+    conic-gradient(from 0deg at 18.65% 35.5%, #fff0 0 202.75deg, #01685b 0 337.25deg, #fff0 0 360deg) 50% /
+      var(--background-tile, 20vmin 25vmin),
+    conic-gradient(
+        from 0deg at 50% 50%,
+        #fff0 0 60deg,
+        #17a18c 0 157.5deg,
+        #01685b 0 180.1deg,
+        #128070 0 202.5deg,
+        #159380 0 300deg,
+        #fff0 0 360deg
+      )
+      50% / var(--background-tile, 20vmin 25vmin),
+    conic-gradient(
+        from 0deg at 50% 21.15%,
+        #fff0 0 22.5deg,
+        #159380 0 120deg,
+        #38bba7 0 240deg,
+        #17a18c 0 337.5deg,
+        #fff0 0 360deg
+      )
+      50% / var(--background-tile, 20vmin 25vmin),
+    linear-gradient(90deg, #128070 0 50%, #01685b 0 100%) 50% / var(--background-tile, 20vmin 25vmin);
+}
+.background-preview {
+  background: var(--color-sand-3);
+}
+:root[data-background="geometric"] body,
+.background-preview[data-background="geometric"] {
+  background: var(--background-teal-geometry);
+}
+:root[data-background="geometric"] body {
+  background-attachment: fixed;
+}
+:root[data-background="geometric"] #main {
+  background-color: color-mix(in srgb, var(--color-sand-3) 82%, transparent);
+}
+.background-preview[data-background="geometric"] {
+  --background-tile: 40px 50px;
 }
 
 :focus-visible {

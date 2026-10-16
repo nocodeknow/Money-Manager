@@ -3,9 +3,9 @@ set -euo pipefail
 
 project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 service=money-manager-local.service
-port=8787
+port=46381
 if [[ "${2:-}" == --dev ]]; then export MONEY_MANAGER_DEV=1; fi
-if [[ "${MONEY_MANAGER_DEV:-0}" == 1 || "${1:-}" == develop ]]; then port=5173; fi
+if [[ "${MONEY_MANAGER_DEV:-0}" == 1 || "${1:-}" == develop ]]; then port=46382; fi
 url="http://127.0.0.1:$port"
 
 notify() {
@@ -77,7 +77,7 @@ case "${1:-manage}" in
     cd -- "$project_dir"
     npm run dev:api &
     api_pid=$!
-    npm run dev -- --host 0.0.0.0 --port 5173 --strictPort &
+    npm run dev -- --host 0.0.0.0 --port 46382 --strictPort &
     web_pid=$!
     cleanup() {
       kill "$api_pid" "$web_pid" 2>/dev/null || true

@@ -8,6 +8,7 @@ import type { Account, Person } from "../types";
 import { cn } from "../utils/cn";
 import { EmptyState, typeMeta } from "./ui";
 import { LedgerTable } from "./ui/ledger-table";
+import { CounterLedgerLabel } from "./counter-ledger-label";
 
 /** Account/person statement with a dated opening balance and a preview sized to available space. */
 export function LedgerStatement({
@@ -74,6 +75,7 @@ export function LedgerStatement({
       date: transaction.date,
       description: transaction.description,
       detail: names,
+      detailContent: <CounterLedgerLabel transaction={transaction} selectedId={ledger.id} separator=" + " />,
       balance,
       amount: (
         <span

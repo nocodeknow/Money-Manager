@@ -9,7 +9,7 @@ Use Node 24 LTS for a new host. Node 22.13+ is also supported; CI uses Node 22. 
 ```bash
 npm ci
 npm run build
-npm start                 # frontend + API on port 8787
+npm start                 # frontend + API on port 46381
 npm run dev:api           # API for hot-reload development
 npm run dev               # Vite frontend, in another terminal
 npm run check             # types, lint, formatting, frontend + SQLite/API tests, build
@@ -42,7 +42,7 @@ Snapshot reads use an atomic three-statement batch. SQLite returns ordered JSON 
 
 ## HTTP and persistence
 
-The Node host serves built Vite files and SPA routes, with `/api` routed first. Unknown API routes return JSON 404 and never fall back to the UI. Vite proxies `/api` to port 8787 during development. API responses have `Cache-Control: no-store`; application errors omit financial text from logs.
+The Node host serves built Vite files and SPA routes, with `/api` routed first. Unknown API routes return JSON 404 and never fall back to the UI. Vite proxies `/api` to port 46381 during development. API responses have `Cache-Control: no-store`; application errors omit financial text from logs.
 
 API routes cover snapshots, transaction creation/update/deletion, account/person/category settings, archival/deletion, full ledger JSON backup/review/restore and manual Sheets Inbox sync/review. Creates use stable IDs for safe retries. All writes validate shared Zod contracts. Ordinary request bodies are limited to 64 KiB; backup review/restore allow 8 MiB plus envelope overhead. Cross-origin browser writes are rejected. These checks are not authentication; the current host is for a trusted home network.
 

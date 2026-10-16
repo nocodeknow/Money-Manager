@@ -85,6 +85,8 @@ export const transactions = sqliteTable(
       .notNull()
       .references(() => ledgers.id, { onDelete: "restrict" }),
     toAccountId: text("to_account_id").references(() => ledgers.id, { onDelete: "restrict" }),
+    // Internal metadata only; absent from transaction forms and public ledger snapshots.
+    modifiedAt: text("modified_at").notNull().default(""),
     // Set only by the final statement of an atomic batch, after line validation.
     posted: integer("posted", { mode: "boolean" }).notNull().default(false),
   },
@@ -202,3 +204,37 @@ export const inboxSheetReceipts = sqliteTable("inbox_sheet_receipts", {
   hash: text("hash").primaryKey(),
   owner: text("owner").notNull(),
 });
+
+// History survives transaction/ledger deletion and full-ledger restores.
+export const transactionHistory = sqliteTable(
+  "transaction_history",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    transactionId: text("transaction_id").notNull(),
+    action: text("action", { enum: ["create", "update", "delete", "undo"] }).notNull(),
+    occurredAt: text("occurred_at").notNull(),
+    beforeJson: text("before_json"),
+    afterJson: text("after_json"),
+    ledgerNamesJson: text("ledger_names_json").notNull(),
+    // The referenced entry may expire before this undo entry. Keep its ID for display/retry checks.
+    undoOf: integer("undo_of"),
+    epoch: integer("epoch").notNull(),
+  },
+  (t) => [
+    index("history_transaction_idx").on(t.transactionId, t.id),
+    index("history_time_idx").on(t.occurredAt, t.id),
+    uniqueIndex("history_undo_idx").on(t.undoOf),
+    check("history_action", sql`${t.action} IN ('create', 'update', 'delete', 'undo')`),
+    check("history_has_snapshot", sql`${t.beforeJson} IS NOT NULL OR ${t.afterJson} IS NOT NULL`),
+    check("history_epoch", sql`${t.epoch} >= 0`),
+  ],
+);
+export const transactionHistoryState = sqliteTable(
+  "transaction_history_state",
+  {
+    id: integer("id").primaryKey(),
+    epoch: integer("epoch").notNull().default(0),
+    startedAt: text("started_at").notNull(),
+  },
+  (t) => [check("history_state_singleton", sql`${t.id} = 1`)],
+);

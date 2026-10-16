@@ -19,10 +19,11 @@ import { exportBackup, previewRestore, restoreBackup } from "./api/backup";
 import { loadSnapshot } from "./db/repository";
 import { ApiError } from "./api/errors";
 import { deleteLedger, saveCategory, setLedgerArchived, updateBalanceLedger } from "./api/settings";
-import { addLedger, saveTransaction } from "./api/ledger";
+import { addLedger, saveTransaction, deleteTransaction } from "./api/ledger";
 import { clearInbox, listInbox } from "./api/inbox";
 
 import { syncSheet } from "./api/sheet";
+import { listTransactionHistory, undoTransactionHistory } from "./api/history";
 
 const app = new Hono<{ Bindings: AppBindings }>();
 app.use("/api/*", async (c, next) => {
@@ -78,6 +79,16 @@ app.delete("/api/inbox/:id", async (c) => {
   await c.env.DB.prepare("DELETE FROM inbox_entries WHERE id = ?").bind(id).run();
   return c.body(null, 204);
 });
+app.get("/api/transaction-history", async (c) => {
+  const cursor = z.coerce.number().int().positive().safeParse(c.req.query("cursor"));
+  if (c.req.query("cursor") !== undefined && !cursor.success)
+    throw new ApiError(400, "Invalid history cursor.");
+  return c.json(await listTransactionHistory(c.env.DB, cursor.success ? cursor.data : undefined));
+});
+app.post("/api/transaction-history/:id/undo", async (c) => {
+  const id = z.coerce.number().int().positive().parse(c.req.param("id"));
+  return c.json(await undoTransactionHistory(c.env.DB, id));
+});
 app.post("/api/transactions", async (c) => {
   const input = transactionWriteSchema.parse(await jsonBody(c.req.raw));
   const result = await saveTransaction(c.env.DB, input, "create");
@@ -90,7 +101,7 @@ app.put("/api/transactions/:id", async (c) => {
 });
 app.delete("/api/transactions/:id", async (c) => {
   const id = z.string().min(1).max(120).parse(c.req.param("id"));
-  await c.env.DB.prepare("DELETE FROM transactions WHERE id = ?").bind(id).run();
+  await deleteTransaction(c.env.DB, id);
   return c.body(null, 204);
 });
 app.post("/api/accounts", async (c) =>

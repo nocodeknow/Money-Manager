@@ -9,6 +9,7 @@ export interface LedgerTableRow {
   date: string;
   description: string;
   detail: string[];
+  detailContent?: ReactNode;
   amount: ReactNode;
   balance: number;
 }
@@ -41,28 +42,35 @@ export function LedgerTable({
         </thead>
         <tbody className="divide-y divide-sand-4">
           {rows.map((row) => (
-            <tr key={row.id} className="hover:bg-sand-2">
+            <tr key={row.id} onClick={() => onOpen(row.id)} className="cursor-pointer hover:bg-sand-2">
               <td className="px-4 py-3 whitespace-nowrap text-sand-11">{fmtDate(row.date)}</td>
               <td className="px-4 py-3">
                 <button
                   type="button"
-                  onClick={() => onOpen(row.id)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onOpen(row.id);
+                  }}
                   title={`${row.detail.join(" + ")}${row.description.trim() ? ` ${row.description}` : ""}`}
-                  className="block max-w-full truncate text-left font-medium text-sand-12 hover:text-teal-11 hover:underline"
+                  className="block max-w-full truncate text-left font-medium text-sand-12 hover:text-teal-11"
                 >
-                  {row.detail.length
-                    ? row.detail.map((name, index) => (
-                        <Fragment key={name}>
-                          {index > 0 && (
-                            <>
-                              <Plus className="mx-1.5 inline size-3 align-middle text-sand-11" aria-hidden />
-                              <span className="sr-only"> + </span>
-                            </>
-                          )}
-                          {name}
-                        </Fragment>
-                      ))
-                    : "—"}
+                  {row.detailContent ??
+                    (row.detail.length
+                      ? row.detail.map((name, index) => (
+                          <Fragment key={name}>
+                            {index > 0 && (
+                              <>
+                                <Plus
+                                  className="mx-1.5 inline size-3 align-middle text-sand-11"
+                                  aria-hidden
+                                />
+                                <span className="sr-only"> + </span>
+                              </>
+                            )}
+                            {name}
+                          </Fragment>
+                        ))
+                      : "—")}
                   {row.description.trim() && (
                     <span className="ml-1.5 text-xs font-normal text-sand-11"> {row.description}</span>
                   )}

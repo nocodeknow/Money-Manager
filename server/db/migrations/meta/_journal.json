@@ -64,6 +64,34 @@
       "when": 1791190282348,
       "tag": "0008_remove_generic_category_roots",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1792182456755,
+      "tag": "0009_chunky_power_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1792183364574,
+      "tag": "0010_freezing_captain_britain",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1792183875238,
+      "tag": "0011_spotty_steve_rogers",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1792184090997,
+      "tag": "0012_history_retention_guards",
+      "breakpoints": true
     }
   ]
 }

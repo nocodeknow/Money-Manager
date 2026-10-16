@@ -11,6 +11,7 @@ import { snapshotFingerprint, type LedgerSnapshot } from "../../shared/snapshot"
 import { toPaise } from "../../shared/money";
 import { loadSnapshotWithState, loadRestoreState, loadLedgerSummary } from "../db/repository";
 import { ApiError } from "./errors";
+import { transactionDateTimestamp } from "../db/transaction-time";
 
 export async function exportBackup(binding: LedgerDatabase) {
   const { snapshot } = await loadSnapshotWithState(binding);
@@ -155,6 +156,8 @@ export async function restoreBackup(binding: LedgerDatabase, input: RestoreReque
         "UPDATE ledger_state SET revision = CASE WHEN revision = ? THEN revision ELSE -1 END WHERE id = 1",
       )
       .bind(input.expectedRevision),
+    // Retain readable history but prevent old events from rewriting a restored ledger.
+    binding.prepare("UPDATE transaction_history_state SET epoch = epoch + 1 WHERE id = 1"),
     binding.prepare("DELETE FROM transactions"),
     binding.prepare("DELETE FROM inbox_entries"),
     // The parent foreign key is RESTRICT; detach all categories before removing ledgers.
@@ -183,8 +186,8 @@ export async function restoreBackup(binding: LedgerDatabase, input: RestoreReque
   );
   insertJson(
     "transactions",
-    "id,date,type,description,note,source,account_id,to_account_id",
-    8,
+    "id,date,type,description,note,source,account_id,to_account_id,modified_at",
+    9,
     backup.data.transactions.map((tx) => [
       tx.id,
       tx.date,
@@ -194,6 +197,7 @@ export async function restoreBackup(binding: LedgerDatabase, input: RestoreReque
       tx.source,
       tx.accountId,
       tx.toAccountId ?? null,
+      transactionDateTimestamp(tx.date),
     ]),
   );
   insertJson(

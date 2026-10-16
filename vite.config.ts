@@ -11,8 +11,8 @@ const __dirname = path.dirname(__filename);
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), ...(mode === "demo" ? [viteSingleFile()] : [])],
-  server: { proxy: { "/api": { target: "http://127.0.0.1:8787" } } },
-  preview: { proxy: { "/api": { target: "http://127.0.0.1:8787" } } },
+  server: { port: 46382, strictPort: true, proxy: { "/api": { target: "http://127.0.0.1:46381" } } },
+  preview: { port: 46383, strictPort: true, proxy: { "/api": { target: "http://127.0.0.1:46381" } } },
   build: {
     outDir: mode === "demo" ? "dist-demo" : "dist",
   },

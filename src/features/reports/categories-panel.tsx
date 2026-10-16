@@ -20,7 +20,8 @@ export function CategoriesTab({ months }: { months: string[] }) {
     .flatMap((x) => x.kids.map((k) => ({ path: categoryPath(k.c.id, categories), v: k.v })))
     .sort((a, b) => b.v - a.v)
     .slice(0, 6);
-  const allOpen = E.parents.every((x) => open[x.p.id]);
+  const expandable = E.parents.filter(({ p, kids }) => kids.some(({ c }) => c.id !== p.id));
+  const allOpen = expandable.every((x) => open[x.p.id]);
 
   return (
     <div className="grid gap-5 xl:grid-cols-12">
@@ -28,27 +29,37 @@ export function CategoriesTab({ months }: { months: string[] }) {
         <CardHeader
           title="Where your money went"
           action={
-            <button
-              type="button"
-              className="rounded-md px-2 py-1 text-[13px] font-medium text-teal-11 hover:bg-teal-3"
-              onClick={() => setOpen(Object.fromEntries(E.parents.map((x) => [x.p.id, !allOpen])))}
-            >
-              {allOpen ? "Collapse all" : "Expand all"}
-            </button>
+            expandable.length > 0 ? (
+              <button
+                type="button"
+                className="rounded-md px-2 py-1 text-[13px] font-medium text-teal-11 hover:bg-teal-3"
+                onClick={() => setOpen(Object.fromEntries(expandable.map((x) => [x.p.id, !allOpen])))}
+              >
+                {allOpen ? "Collapse all" : "Expand all"}
+              </button>
+            ) : undefined
           }
         />
         <ul className="px-5 pb-4">
           {E.parents.map(({ p, v, kids }) => {
-            const isOpen = !!open[p.id];
+            const hasChildren = kids.some(({ c }) => c.id !== p.id);
+            const isOpen = hasChildren && !!open[p.id];
+            const Row = hasChildren ? "button" : "div";
             return (
               <li key={p.id} className="border-t border-sand-4 first:border-t-0">
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpen((o) => ({ ...o, [p.id]: !o[p.id] }))}
+                <Row
+                  {...(hasChildren
+                    ? {
+                        type: "button" as const,
+                        "aria-expanded": isOpen,
+                        onClick: () => setOpen((o) => ({ ...o, [p.id]: !o[p.id] })),
+                      }
+                    : {})}
                   className="grid w-full grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 py-3 text-left"
                 >
-                  {isOpen ? (
+                  {!hasChildren ? (
+                    <span />
+                  ) : isOpen ? (
                     <ChevronDown className="size-4 text-sand-10" aria-hidden />
                   ) : (
                     <ChevronRight className="size-4 text-sand-10" aria-hidden />
@@ -70,7 +81,7 @@ export function CategoriesTab({ months }: { months: string[] }) {
                       style={{ width: `${(v / E.parents[0].v) * 100}%` }}
                     />
                   </span>
-                </button>
+                </Row>
                 {isOpen && (
                   <ul className="anim-slide mb-3 ml-7 space-y-2 border-l-2 border-violet-4 pl-4">
                     {kids.map(({ c, v: kv }) => (
@@ -146,9 +157,11 @@ export function CategoriesTab({ months }: { months: string[] }) {
                     style={{ width: `${(v / I.parents[0].v) * 100}%` }}
                   />
                 </div>
-                <p className="mt-1 text-xs text-sand-11">
-                  {kids.map((k) => `${categoryPath(k.c.id, categories)} ${inr(k.v)}`).join(" · ")}
-                </p>
+                {kids.some(({ c }) => c.id !== p.id) && (
+                  <p className="mt-1 text-xs text-sand-11">
+                    {kids.map((k) => `${categoryPath(k.c.id, categories)} ${inr(k.v)}`).join(" · ")}
+                  </p>
+                )}
               </li>
             ))}
             {I.parents.length === 0 && <li className="text-sm text-sand-11">No income in this period.</li>}

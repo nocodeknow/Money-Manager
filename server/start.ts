@@ -1,3 +1,4 @@
+import { pruneTransactionHistory } from "./api/history-retention";
 import { serve } from "@hono/node-server";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
@@ -10,10 +11,20 @@ if (!existsSync(databasePath))
   throw new Error(
     "No ledger database. Run db:migrate:local for a new installation, or import your existing database first.",
   );
-const port = Number(process.env.PORT ?? 8787);
+const port = Number(process.env.PORT ?? 46381);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT.");
 const hostname = process.env.HOST ?? "127.0.0.1";
 const { db } = await openLocalDatabase();
+await pruneTransactionHistory(db);
+const historyTimer = setInterval(
+  () => {
+    void pruneTransactionHistory(db).catch(() => {
+      console.error("Edit log cleanup failed. It will be retried on the next change or cleanup.");
+    });
+  },
+  60 * 60 * 1000,
+);
+historyTimer.unref();
 function scheduledBackup() {
   try {
     const path = backupDatabase();
@@ -42,6 +53,7 @@ server.on("error", (error) => {
 });
 function shutdown() {
   clearInterval(backupTimer);
+  clearInterval(historyTimer);
   server.close(() => {
     db.close();
     process.exit(0);

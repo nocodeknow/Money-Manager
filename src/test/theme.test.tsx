@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PreferencesCard } from "../features/settings/preferences-security";
+import { BACKGROUND_STORAGE_KEY } from "../lib/background";
 import { THEME_STORAGE_KEY } from "../lib/theme";
 import { ThemeProvider } from "../providers/theme";
 
@@ -9,6 +10,7 @@ let media: MediaQueryList;
 let listeners: Set<() => void>;
 beforeEach(() => {
   localStorage.removeItem(THEME_STORAGE_KEY);
+  localStorage.removeItem(BACKGROUND_STORAGE_KEY);
   listeners = new Set();
   media = {
     matches: true,
@@ -22,7 +24,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   localStorage.removeItem(THEME_STORAGE_KEY);
+  localStorage.removeItem(BACKGROUND_STORAGE_KEY);
   delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.background;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -126,4 +130,46 @@ it("keeps Liquid Glass light, persists it, and removes it when returning to an e
   expect(document.documentElement).toHaveAttribute("data-theme", "dark");
   await choose("Light");
   expect(document.documentElement).toHaveAttribute("data-theme", "light");
+});
+
+it("saves and restores a background independently of theme, then returns to Plain", async () => {
+  const user = userEvent.setup();
+  const first = mount();
+  expect(screen.getByRole("button", { name: "Plain" })).toHaveAttribute("aria-pressed", "true");
+  await user.click(screen.getByRole("button", { name: "Teal geometry" }));
+  expect(document.documentElement).toHaveAttribute("data-background", "geometric");
+  expect(localStorage.getItem(BACKGROUND_STORAGE_KEY)).toBe("geometric");
+  await choose("Dark");
+  expect(document.documentElement).toHaveAttribute("data-background", "geometric");
+  await choose("Liquid Glass");
+  expect(document.documentElement).toHaveAttribute("data-background", "geometric");
+  first.unmount();
+  mount();
+  expect(screen.getByRole("button", { name: "Teal geometry" })).toHaveAttribute("aria-pressed", "true");
+  expect(document.documentElement).toHaveAttribute("data-theme", "glass");
+  await user.click(screen.getByRole("button", { name: "Plain" }));
+  expect(document.documentElement).toHaveAttribute("data-background", "plain");
+  expect(document.documentElement).toHaveAttribute("data-theme", "glass");
+});
+
+it("syncs background changes across tabs and resets an invalid or cleared preference", () => {
+  localStorage.setItem(BACKGROUND_STORAGE_KEY, "unknown");
+  mount();
+  expect(document.documentElement).toHaveAttribute("data-background", "plain");
+  for (const [value, expected] of [
+    ["geometric", "geometric"],
+    [null, "plain"],
+  ]) {
+    act(() =>
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: BACKGROUND_STORAGE_KEY,
+          newValue: value,
+          storageArea: localStorage,
+        }),
+      ),
+    );
+    expect(document.documentElement).toHaveAttribute("data-background", expected);
+    expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+  }
 });

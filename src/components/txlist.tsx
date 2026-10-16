@@ -27,7 +27,13 @@ export function useAccountLabel() {
 }
 
 /** Shared account/person identity marks for transaction references. */
-export function AccountLabel({ tx }: { tx: Transaction }) {
+export function AccountLabel({
+  tx,
+  transactionIcons = false,
+}: {
+  tx: Transaction;
+  transactionIcons?: boolean;
+}) {
   const { state } = useLedgerStore();
   const side = (ids: string[]) =>
     ids.map((id, index) => {
@@ -41,12 +47,18 @@ export function AccountLabel({ tx }: { tx: Transaction }) {
             <AccountChip
               kind={account.kind}
               account={account}
-              className="mx-1 inline-flex size-4 align-middle"
+              className={cn(
+                "mx-1 inline-flex align-middle",
+                transactionIcons ? "size-[18px] [&>img]:size-full [&>svg]:size-[18px]" : "size-4",
+              )}
             />
           ) : person ? (
             <PersonChip name={person.name} className="mx-1 inline-flex size-4 align-middle text-[9px]" />
           ) : category ? (
-            <CategoryChip category={category} className="mx-1 inline-flex size-4 align-middle" />
+            <CategoryChip
+              category={category}
+              className={cn("mx-1 inline-flex align-middle", transactionIcons ? "size-6" : "size-5")}
+            />
           ) : null}
           {ledgerName(id, state.accounts, state.people, state.categories)}
         </Fragment>

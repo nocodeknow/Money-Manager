@@ -70,8 +70,10 @@ describe("routing", () => {
       history.back();
     });
     expect(await screen.findByRole("searchbox", { name: "Search transactions" })).toHaveValue("Earnings");
-    await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    await waitFor(() => expect(router.state.location.search.q).toBeUndefined());
+    expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+    await user.clear(screen.getByRole("searchbox", { name: "Search transactions" }));
+    await user.click(screen.getByRole("radio", { name: /^All$/ }));
+    await waitFor(() => expect(router.state.location.search.q).toBe(""));
     expect(screen.getByRole("searchbox", { name: "Search transactions" })).toHaveValue("");
     await user.click(screen.getByRole("link", { name: "Reports" }));
     await waitFor(() =>
@@ -102,7 +104,7 @@ it("keeps collapsed navigation usable and restores the preference on remount", a
     await user.click(await screen.findByRole("button", { name: "Collapse sidebar" }));
     expect(screen.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute("aria-expanded", "false");
     await user.click(screen.getByRole("link", { name: "Transactions" }));
-    expect(await screen.findByRole("table", { name: "Transactions" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Transactions", level: 1 })).toBeInTheDocument();
     first.unmount();
     mount();
     const expand = await screen.findByRole("button", { name: "Expand sidebar" });
@@ -119,16 +121,23 @@ it.each(["expense", "income", "transfer", "split"])(
   async (type) => {
     render(
       <RouterProvider
-        router={createAppRouter(createMemoryHistory({ initialEntries: [`/transactions?type=${type}`] }))}
+        router={createAppRouter(
+          createMemoryHistory({ initialEntries: [`/transactions?type=${type}&period=all`] }),
+        )}
       />,
     );
     const table = await screen.findByRole("table", { name: "Transactions" });
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.length).toBeGreaterThan(0);
+    const expected = apiRepository.initialSnapshot!.transactions.filter((tx) => tx.type === type);
+    expect(rows).toHaveLength(expected.length);
+    expect(within(table).queryByRole("columnheader", { name: "Type" })).not.toBeInTheDocument();
     for (const row of rows) {
       const cells = within(row).getAllByRole("cell");
-      expect(cells[3].textContent?.toLowerCase()).toBe(type);
+      expect(cells).toHaveLength(4);
+      expect(expected.map((tx) => tx.description)).toContain(cells[2].textContent);
     }
+    await userEvent.setup().click(screen.getByRole("radio", { name: /^All$/ }));
+    expect(await within(table).findByRole("columnheader", { name: "Type" })).toBeInTheDocument();
   },
 );
 

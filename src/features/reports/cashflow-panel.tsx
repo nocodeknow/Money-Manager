@@ -4,11 +4,21 @@ import { TODAY, inr, monthLabel, pct, r2 } from "../../lib/format";
 import { monthlyFlows } from "../../lib/ledger";
 import { cn } from "../../utils/cn";
 
-export function CashflowTab({ flows }: { flows: ReturnType<typeof monthlyFlows> }) {
+export function CashflowTab({
+  flows,
+  trendFlows,
+}: {
+  flows: ReturnType<typeof monthlyFlows>;
+  trendFlows: ReturnType<typeof monthlyFlows>;
+}) {
   const income = r2(flows.reduce((s, f) => s + f.income, 0));
   const expense = r2(flows.reduce((s, f) => s + f.expense, 0));
   const net = r2(income - expense);
   const rate = income > 0 ? net / income : NaN;
+  const allIncome = r2(trendFlows.reduce((sum, flow) => sum + flow.income, 0));
+  const allExpense = r2(trendFlows.reduce((sum, flow) => sum + flow.expense, 0));
+  const allNet = r2(allIncome - allExpense);
+  const allRate = allIncome > 0 ? allNet / allIncome : NaN;
   return (
     <div className="space-y-5">
       <div className="grid gap-4 md:grid-cols-4">
@@ -39,14 +49,14 @@ export function CashflowTab({ flows }: { flows: ReturnType<typeof monthlyFlows> 
       </div>
 
       <Card>
-        <CardHeader title="Monthly income, expenses & net savings" />
+        <CardHeader title="Monthly income, expenses & net savings" subtitle="All time" />
         <div className="px-5 pb-5">
-          <CashflowChart data={flows} height={320} />
+          <CashflowChart data={trendFlows} height={320} />
         </div>
       </Card>
 
       <Card>
-        <CardHeader title="Month by month" />
+        <CardHeader title="Month by month" subtitle="All time" />
         <div className="overflow-x-auto scroll-thin">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
@@ -59,7 +69,7 @@ export function CashflowTab({ flows }: { flows: ReturnType<typeof monthlyFlows> 
               </tr>
             </thead>
             <tbody className="divide-y divide-sand-4">
-              {[...flows].reverse().map((f) => {
+              {[...trendFlows].reverse().map((f) => {
                 const r = f.income > 0 ? f.net / f.income : NaN;
                 return (
                   <tr key={f.month} className="hover:bg-sand-2">
@@ -91,12 +101,14 @@ export function CashflowTab({ flows }: { flows: ReturnType<typeof monthlyFlows> 
             </tbody>
             <tfoot>
               <tr className="border-t border-sand-6 bg-sand-2 font-semibold">
-                <td className="px-4 py-3 text-sand-12">Total · {flows.length} months</td>
-                <td className="px-4 py-3 text-right text-jade-11 tabular-nums">{inr(income)}</td>
-                <td className="px-4 py-3 text-right text-violet-11 tabular-nums">{inr(expense)}</td>
-                <td className="px-4 py-3 text-right text-sand-12 tabular-nums">{inr(net, { sign: true })}</td>
+                <td className="px-4 py-3 text-sand-12">Total · {trendFlows.length} months</td>
+                <td className="px-4 py-3 text-right text-jade-11 tabular-nums">{inr(allIncome)}</td>
+                <td className="px-4 py-3 text-right text-violet-11 tabular-nums">{inr(allExpense)}</td>
                 <td className="px-4 py-3 text-right text-sand-12 tabular-nums">
-                  {isFinite(rate) ? pct(rate, 1) : "—"}
+                  {inr(allNet, { sign: true })}
+                </td>
+                <td className="px-4 py-3 text-right text-sand-12 tabular-nums">
+                  {isFinite(allRate) ? pct(allRate, 1) : "—"}
                 </td>
               </tr>
             </tfoot>

@@ -1,7 +1,8 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Plus, ReceiptText, Search, SearchX } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Plus, ReceiptText, Search, SearchX, History } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AccountLabel, TransactionMoney, useAccountLabel } from "../../components/txlist";
 import { AccountSelect } from "../../components/shared";
+import { CounterLedgerLabel } from "../../components/counter-ledger-label";
 import {
   Button,
   Card,
@@ -23,12 +24,14 @@ import { useLedgerStore } from "../../store";
 import type { TxType } from "../../types";
 import { useUI } from "../../ui-context";
 import { cn } from "../../utils/cn";
+import { TransactionHistoryDialog } from "./transaction-history-dialog";
 
 type SortKey = "date" | "amount";
 const PAGE = 25;
 
 export function TransactionList({ ledger = false }: { ledger?: boolean }) {
   const { params, patch } = usePageSearch();
+  const [showHistory, setShowHistory] = useState(false);
   const { state } = useLedgerStore();
   const { openTx, openAdd } = useUI();
   const { transactions, categories, accounts, people } = state;
@@ -50,6 +53,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
 
   const q = params.q ?? "";
   const type = ledger ? "all" : (params.type ?? "all");
+  const showType = type === "all";
   const period =
     ledger && ledgerDatePresets.some((preset) => preset.value === params.period)
       ? params.period!
@@ -124,12 +128,20 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
       <PageHeader
         title={ledger ? "Ledger" : "Transactions"}
         actions={
-          <Button variant="primary" icon={Plus} onClick={() => openAdd()}>
-            Add transaction
-          </Button>
+          <div className="flex items-center gap-2">
+            {!ledger && (
+              <Button icon={History} onClick={() => setShowHistory(true)}>
+                Edit log
+              </Button>
+            )}
+            <Button variant="primary" icon={Plus} onClick={() => openAdd()}>
+              Add transaction
+            </Button>
+          </div>
         }
       />
 
+      {showHistory && <TransactionHistoryDialog onClose={() => setShowHistory(false)} />}
       <Card>
         <div className="space-y-3 border-b border-sand-5 px-5 py-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -184,7 +196,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                 ]}
               />
             )}
-            {active && (
+            {ledger && active && (
               <Button variant="ghost" size="sm" onClick={reset}>
                 Clear filters
               </Button>
@@ -254,18 +266,28 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
           <EmptyState
             icon={SearchX}
             title="No transactions match these filters"
-            body="Try clearing the filters or changing the search."
+            body="Try changing the search or selected filters."
             action={
-              <Button size="sm" onClick={reset}>
-                Clear filters
-              </Button>
+              ledger ? (
+                <Button size="sm" onClick={reset}>
+                  Clear filters
+                </Button>
+              ) : undefined
             }
           />
         ) : (
           <>
             <div className="overflow-x-auto scroll-thin">
-              <table className="w-full min-w-[760px] text-sm">
+              <table className={cn("w-full table-fixed text-sm", ledger ? "min-w-[960px]" : "min-w-[760px]")}>
                 <caption className="sr-only">{ledger ? "Ledger" : "Transactions"}</caption>
+                <colgroup>
+                  <col className="w-28" />
+                  <col className={ledger ? "w-[28%]" : "w-[40%]"} />
+                  <col />
+                  {showType && <col className="w-26" />}
+                  <col className={ledger ? "w-32" : "w-36"} />
+                  {ledger && <col className="w-40" />}
+                </colgroup>
                 <thead>
                   <tr>
                     <Th
@@ -280,7 +302,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                     </Th>
                     <Th>Category / account</Th>
                     <Th>Description</Th>
-                    <Th>Type</Th>
+                    {showType && <Th>Type</Th>}
                     <Th
                       align="right"
                       sort={
@@ -310,14 +332,14 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                             event.stopPropagation();
                             openTx(t.id);
                           }}
-                          className="block max-w-full text-left font-medium text-sand-12 hover:underline"
+                          className="block max-w-full overflow-hidden text-left font-medium text-sand-12"
                         >
                           {ledger && selectedId ? (
                             <span
                               className="block truncate"
                               title={counterLedgerLabel(t, selectedId, accounts, people, categories)}
                             >
-                              {counterLedgerLabel(t, selectedId, accounts, people, categories)}
+                              <CounterLedgerLabel transaction={t} selectedId={selectedId} />
                             </span>
                           ) : (
                             <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
@@ -331,7 +353,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                                   {categories.find((category) => category.id === t.categoryId) && (
                                     <CategoryChip
                                       category={categories.find((category) => category.id === t.categoryId)!}
-                                      className="size-4"
+                                      className="size-6"
                                     />
                                   )}
                                   {t.categoryIds && t.categoryIds.length > 1
@@ -346,7 +368,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                                 </span>
                               )}
                               <span className="min-w-0 truncate text-sand-12" title={label(t)}>
-                                <AccountLabel tx={t} />
+                                <AccountLabel tx={t} transactionIcons />
                               </span>
                             </span>
                           )}
@@ -368,9 +390,11 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                           <span className="text-sand-10">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3">
-                        <TypeBadge type={t.type} />
-                      </td>
+                      {showType && (
+                        <td className="px-4 py-3">
+                          <TypeBadge type={t.type} />
+                        </td>
+                      )}
                       <td className="px-4 py-3 text-right">
                         <TransactionMoney tx={t} compact />
                       </td>

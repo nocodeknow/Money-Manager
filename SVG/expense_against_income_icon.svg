@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%" fill="none">
+  <!-- Briefcase Body -->
+  <rect x="18" y="32" width="64" height="48" rx="10" fill="#E11D48"/>
+  <!-- Top Flap -->
+  <path d="M18 42 L50 58 L82 42 L82 38 C82 34.7 79.3 32 76 32 L24 32 C20.7 32 18 34.7 18 38 Z" fill="#BE123C"/>
+  <!-- Handle -->
+  <path d="M38 32 L38 23 C38 20.8 39.8 19 42 19 L58 19 C60.2 19 62 20.8 62 23 L62 32" stroke="#881337" stroke-width="4" stroke-linecap="round"/>
+  <!-- Lock / Center Clasp -->
+  <rect x="45" y="53" width="10" height="11" rx="2.5" fill="#FDE047"/>
+  <!-- Outgoing / Offset Arrow Badge -->
+  <circle cx="74" cy="68" r="16" fill="#FFFFFF" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.15))"/>
+  <circle cx="74" cy="68" r="14" fill="#F43F5E"/>
+  <path d="M69 68 L79 68 M75 64 L79 68 L75 72" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

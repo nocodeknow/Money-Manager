@@ -112,8 +112,8 @@ export function AddTransactionDialog({
         <>
           {transaction && !confirmDelete && (
             <Button
-              variant="ghost"
-              className="mr-auto text-red-11"
+              variant="danger"
+              className="mr-auto"
               disabled={saving}
               onClick={() => setConfirmDelete(true)}
             >
@@ -128,8 +128,8 @@ export function AddTransactionDialog({
             Cancel
           </Button>
           {confirmDelete ? (
-            <Button variant="primary" loading={saving} onClick={() => void remove()}>
-              {saving ? "Deleting…" : "Delete permanently"}
+            <Button variant="danger" loading={saving} onClick={() => void remove()}>
+              {saving ? "Deleting…" : "Confirm delete"}
             </Button>
           ) : (
             <Button
@@ -153,8 +153,8 @@ export function AddTransactionDialog({
       {confirmDelete && (
         <div className="space-y-3">
           <p className="text-sm text-sand-11">
-            Delete “{transaction?.description}”? This permanently removes the entry and updates your balances
-            and reports. It cannot be undone.
+            Delete “{transaction?.description}”? This removes the entry and updates your balances and reports.
+            You can restore it from Transactions → Edit log while its accounts and categories still exist.
           </p>
           {deleteError && (
             <p role="alert" className="text-sm text-red-11">

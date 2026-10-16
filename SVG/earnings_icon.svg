@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%" fill="none">
+  <!-- Stash / Wallet Base -->
+  <rect x="18" y="32" width="64" height="48" rx="10" fill="#059669"/>
+  <rect x="18" y="32" width="64" height="22" rx="6" fill="#10B981"/>
+  <!-- Banknote detail inside flap -->
+  <rect x="28" y="22" width="44" height="20" rx="4" fill="#34D399" opacity="0.9"/>
+  <circle cx="50" cy="32" r="4" fill="#059669"/>
+  <!-- Center Clasp / Badge -->
+  <circle cx="50" cy="54" r="7" fill="#FDE047"/>
+  <!-- Upward Trend Arrow Badge -->
+  <circle cx="72" cy="30" r="16" fill="#FFFFFF" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.15))"/>
+  <circle cx="72" cy="30" r="13" fill="#10B981"/>
+  <path d="M66 34 L78 22 M71 22 L78 22 L78 29" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

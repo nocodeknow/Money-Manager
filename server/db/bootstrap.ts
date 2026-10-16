@@ -5,6 +5,7 @@ import { toPaise } from "./money";
 import { loadSnapshot } from "./repository";
 import { bootstrap, journalLines, ledgers, transactions } from "./schema";
 import { normalizeSnapshot } from "./snapshot";
+import { transactionDateTimestamp } from "./transaction-time";
 
 import { snapshotFingerprint } from "../../shared/snapshot";
 export { snapshotFingerprint } from "../../shared/snapshot";
@@ -90,6 +91,7 @@ export async function bootstrapLocalDatabase(
       db.insert(transactions).values({
         id: tx.id,
         date: tx.date,
+        modifiedAt: transactionDateTimestamp(tx.date),
         type: tx.type,
         description: tx.description,
         note: tx.note,

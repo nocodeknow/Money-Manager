@@ -31,9 +31,9 @@ npm run check             # types, lint, formatting, tests and build
 npm run db:backup         # verified full SQLite backup
 ```
 
-Configuration is in `.env`; see `.env.example`. The current laptop has `HOST=0.0.0.0`, port 8787 and the existing Sheets URL. Open `http://127.0.0.1:8787` on the host, or `http://<host-home-network-IP>:8787` on another device. Allow this port only on the trusted home network; do not forward it through the router. There is no login, so reachable devices can access the ledger.
+Configuration is in `.env`; see `.env.example`. The current laptop has `HOST=0.0.0.0`, port 46381 and the existing Sheets URL. Open `http://127.0.0.1:46381` on the host, or `http://<host-home-network-IP>:46381` on another device. Allow this port only on the trusted home network; do not forward it through the router. There is no login, so reachable devices can access the ledger.
 
-For frontend hot reload, run `npm run dev:api` and `npm run dev` in separate terminals. Vite forwards API calls to port 8787. Use a separate `MONEY_MANAGER_DB` for development. A new installation needs explicit database initialization (`npm run db:migrate:local`) or verified import (`npm run db:import -- /path/backup.sqlite`); startup refuses a missing database. Do not seed the active ledger.
+For frontend hot reload, run `npm run dev:api` and `npm run dev` in separate terminals. Vite serves hot reload at `http://127.0.0.1:46382` and forwards API calls to port 46381. `npm run preview` uses `http://127.0.0.1:46383` with the same API proxy. Both frontend servers require their configured port to be free. Use a separate `MONEY_MANAGER_DB` for development. A new installation needs explicit database initialization (`npm run db:migrate:local`) or verified import (`npm run db:import -- /path/backup.sqlite`); startup refuses a missing database. Do not seed the active ledger.
 
 Stack: React 19, Vite, Tailwind CSS v4, TanStack Router, React Hook Form, Zod 4, Hono, Node.js, SQLite, Drizzle, Radix Dialog/Popover and lucide-react. Charts use SVG. Shared date pickers use native date inputs. Routes use browser history; the Node server serves SPA routes and handles `/api` first.
 
@@ -53,13 +53,15 @@ The optional `build:demo` single-file build still requires the API. Open `/compo
 
 Press **N** when not typing to open Add transaction.
 
-Ledger reuses the Transactions layout and controls, adding a required single account/person selector and a Running balance column. Open `/ledger` and choose one account or person, or use **Open Ledger** from Accounts & people. Running balances include the selected account's opening balance and all its earlier journal allocations, including split shares; search, sorting and pagination do not change those calculations. Ledger defaults to ascending dates and the last 15 days. Horizontal All time, 7 Days, 15 Days, 30 Days and Custom buttons sit below search; selecting Custom reveals the shared native date range picker to its right. The opening balance beside these controls includes all entries before the range's first day. The account selector replaces the type picker in Ledger, and its Category / account column lists only the counterpart ledgers. Transactions remains the daybook across all accounts.
+Ledger reuses the Transactions layout and controls, adding a required single account/person selector and a Running balance column. Open `/ledger` and choose one account or person, or use **Open Ledger** from Accounts & people. Running balances include the selected account's opening balance and all its earlier journal allocations, including split shares; search, sorting and pagination do not change those calculations. Overview and Reports default to the current month. The monthly cash-flow and net-worth charts and the Month by month table in Reports always show all time; summary totals and category breakdowns use the selected period. Explicitly selected months and saved links are preserved. Ledger defaults to ascending dates and the last 15 days. Horizontal All time, 7 Days, 15 Days, 30 Days and Custom buttons sit below search; selecting Custom reveals the shared native date range picker to its right. The opening balance beside these controls includes all entries before the range's first day. The account selector replaces the type picker in Ledger, and its Category / account column lists only the counterpart ledgers. Transactions remains the daybook across all accounts.
 
 ## Review inbox
 
 The Inbox pulls a published Google Sheets CSV when you click Sync from Sheets. Review and approve each entry using the existing transaction form; imported references are temporary hints, and descriptions are optional. See [setup and sync behavior](docs/inbox.md).
 
 ## Finance model
+
+Settings → General → Appearance offers separate Theme and Background choices. Backgrounds include Plain and Teal geometry, with live previews. Both preferences are saved in this browser and sync across tabs. The geometric pattern works with every theme, with a subtle tint behind content for readability.
 
 Every transaction has a balanced journal entry. Balances, net worth, and reports derive from those lines. The database stores money as integer paise and writes an entire entry in one atomic batch.
 
@@ -83,6 +85,18 @@ Open `/settings?section=backup`. **Download backup** fetches the latest saved le
 **Choose backup** validates the complete file and shows current/backup record counts without writing anything. Earlier `money-manager-local-ledger` JSON exports are also supported. Download a current backup, acknowledge replacement, and type `REPLACE` to enable **Replace ledger**. Restore replaces everything atomically: an invalid file or failed database statement leaves the previous ledger intact. If another edit lands during review, restore refuses it; **Review again** fetches fresh counts and requires confirmation again. A failed response can be retried with the same operation ID without replaying over newer edits.
 
 Backup files support up to 8 MiB, 2,000 accounts, 2,000 people, 2,000 categories, 20,000 transactions and 100,000 journal allocations. File and record limits are validated before replacement. An empty backup is allowed after explicit confirmation. General CSV/file imports remain v2. Manual Google Sheets CSV sync is supported through the [Inbox](docs/inbox.md). Pending Inbox entries are excluded from backups and cleared on full ledger restore.
+
+## Transaction edit log
+
+Transactions have one internal `modified_at` timestamp. New additions, real edits, Inbox approvals and undo operations set it to the current UTC time; unchanged saves and retries preserve it. Existing entries are initialized from their transaction date at midnight in India time. This metadata is absent from forms and public ledger JSON; it does not change transaction dates or reports. Full SQLite backups preserve it. Historical snapshot imports and manual JSON restores initialize it from the transaction date, since ledger JSON does not contain this metadata.
+
+In Transactions, open **Edit log** to view additions, edits, deletions and undo operations. Expand a change to compare its complete before/after values and journal allocations, with timestamps in India time, sorted newest first by each change's timestamp (with ID as a tie-breaker). Inbox approvals are recorded as additions. History starts when migration 0009 is applied; earlier edits cannot be reconstructed. Unchanged saves and request retries do not create duplicate entries.
+
+**Undo change** asks for confirmation and reverses the latest change to that transaction. Undoing an addition removes it; undoing a deletion restores the same transaction ID, source and allocations. Undo is itself recorded, and its log entry can be undone to reapply the change. Older changes cannot overwrite newer ones. Missing ledgers, incompatible opening dates or category structure can prevent restoration. Undo of an Inbox approval removes the posted transaction but does not recreate the pending Inbox entry or reset sheet sync receipts.
+
+History keeps **the last 30 days, capped at the latest 1,000 changes**. Cleanup runs at startup, hourly while the server is running, on each logged change, and before history is read or undone. Expired history and its undo ability are removed; transactions and balances stay unchanged. Retained log entries cannot be edited or manually deleted. Freed SQLite pages are reused, so the database file may not immediately shrink.
+
+History is stored in SQLite, including the historical ledger names needed to read deleted entries. Financial changes and their log entries commit or roll back together. Full SQLite backups include the history present when they are taken; older snapshots can retain expired history until the normal 30-backup rotation removes them. Manual ledger JSON exports do not include history. A full-ledger JSON restore retains existing history for viewing but disables undo for entries from before the restore.
 
 ## Personal migration input
 
@@ -118,7 +132,7 @@ Colours use Radix-style twelve-step scales in `src/index.css`: sand neutrals, te
 ## Current limitations
 
 - Manual JSON backup/restore accepts complete Money Manager backups up to 8 MiB. Automatic full SQLite backups are implemented.
-- Other source integrations, duplicate detection, edit history and deleted-entry recovery are deferred to v2.
+- Other source integrations and duplicate detection are deferred to v2.
 - Version 1 is single user and runs on the trusted home network without a login. See [Linux hosting](docs/deployment.md).
 - Other open browsers receive changes on reload; live synchronization is not implemented.
 - Desktop is the target; there is no dedicated mobile design.
@@ -129,6 +143,6 @@ The local readiness review is recorded in [docs/readiness.md](docs/readiness.md)
 
 ## Active development launcher
 
-The laptop launcher is installed in development mode with `node scripts/install-local-launchers.mjs --dev`. Start/Open runs Vite on port 5173 with React hot reload and the API on port 8787 with Node watch mode. Open `http://127.0.0.1:5173` locally or `http://<laptop-home-network-IP>:5173` on the home network. Both processes stop together through the existing launcher. Source edits appear without a build; API code edits restart the backend automatically. This mode uses the existing configured ledger database.
+The laptop launcher is installed in development mode with `node scripts/install-local-launchers.mjs --dev`. Start/Open runs Vite on port 46382 with React hot reload and the API on port 46381 with Node watch mode. Open `http://127.0.0.1:46382` locally or `http://<laptop-home-network-IP>:46382` on the home network. Both processes stop together through the existing launcher. Source edits appear without a build; API code edits restart the backend automatically. This mode uses the existing configured ledger database.
 
-`npm run dev:local` starts both development processes in a terminal. The normal installer mode and mini PC `--boot` mode continue to use the built application on port 8787. Development and production modes cannot share that API port simultaneously.
+`npm run dev:local` starts both development processes in a terminal. The normal installer mode and mini PC `--boot` mode continue to use the built application on port 46381. Development and production modes cannot share that API port simultaneously.

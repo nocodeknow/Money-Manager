@@ -27,6 +27,7 @@ import { type ReactNode } from "react";
 import { inr } from "../../lib/format";
 import type { Account, AccountKind, Category, TxType } from "../../types";
 import { accountIconSource } from "../../lib/account-icons";
+import { categoryIconSource } from "../../lib/category-icons";
 import { cn } from "../../utils/cn";
 
 export type Tone = "teal" | "jade" | "violet" | "amber" | "blue" | "red" | "sand";
@@ -234,6 +235,7 @@ export function CategoryChip({
   category: Pick<Category, "name" | "kind">;
   className?: string;
 }) {
+  const artwork = categoryIconSource(category);
   const Icon =
     categoryIcons[category.name.trim().toLowerCase()] ?? (category.kind === "income" ? Coins : ReceiptText);
   return (
@@ -241,11 +243,16 @@ export function CategoryChip({
       aria-hidden
       className={cn(
         "inline-flex size-9 shrink-0 items-center justify-center rounded-lg",
-        category.kind === "income" ? "bg-jade-3 text-jade-11" : "bg-red-3 text-red-11",
+        !artwork && (category.kind === "income" ? "bg-jade-3 text-jade-11" : "bg-red-3 text-red-11"),
+        artwork && "min-h-6 min-w-6",
         className,
       )}
     >
-      <Icon className="size-[55%]" />
+      {artwork ? (
+        <img src={artwork} alt="" aria-hidden draggable={false} className="size-full object-contain" />
+      ) : (
+        <Icon className="size-[55%]" />
+      )}
     </span>
   );
 }

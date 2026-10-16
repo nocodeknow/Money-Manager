@@ -12,11 +12,11 @@ npm run build
 npm start
 ```
 
-The laptop desktop launcher currently runs Vite hot reload on port 5173 and the watched API on port 8787 in a systemd user service. The standard production launcher builds on a fresh start. Its existing Start/Open/Stop controls remain available. It starts on demand and stops at desktop logout. Keep the laptop awake while other devices use the app.
+The laptop desktop launcher currently runs Vite hot reload on port 46382 and the watched API on port 46381 in a systemd user service. The standard production launcher builds on a fresh start. Its existing Start/Open/Stop controls remain available. It starts on demand and stops at desktop logout. Keep the laptop awake while other devices use the app.
 
-Copy `.env.example` to `.env` for a new installation. The migrated laptop already has `.env`, including the existing Sheets URL and `HOST=0.0.0.0`. That host setting listens on all IPv4 interfaces, including the home network. Use `HOST=127.0.0.1` for access only on this laptop. `PORT` defaults to 8787. `npm run start:lan` explicitly enables network listening.
+Copy `.env.example` to `.env` for a new installation. The migrated laptop already has `.env`, including the existing Sheets URL and `HOST=0.0.0.0`. That host setting listens on all IPv4 interfaces, including the home network. Use `HOST=127.0.0.1` for access only on this laptop. `PORT` defaults to 46381. `npm run start:lan` explicitly enables network listening.
 
-Open `http://127.0.0.1:8787` on the host, or `http://<host-home-network-IP>:8787` from another device on the same network. Startup logs print network addresses. Reserve the host's address in your router so the URL stays stable. If the Linux firewall blocks access, allow TCP 8787 only from your trusted home subnet. Do not configure router port forwarding. Listening on all interfaces does not itself limit clients to your home subnet; firewall rules provide that boundary.
+Open `http://127.0.0.1:46381` on the host, or `http://<host-home-network-IP>:46381` from another device on the same network. Startup logs print network addresses. Reserve the host's address in your router so the URL stays stable. If the Linux firewall blocks access, allow TCP 46381 only from your trusted home subnet. Do not configure router port forwarding. Listening on all interfaces does not itself limit clients to your home subnet; firewall rules provide that boundary.
 
 There is no app login. Anyone allowed to reach the app can read and change the ledger. This setup assumes trusted home devices. The same-origin write checks remain enabled. Public access or an untrusted shared network requires authentication before use.
 
@@ -58,6 +58,6 @@ The local ledger was copied to native SQLite with 751 transactions, 1,585 alloca
 
 ## Active development launcher
 
-The laptop launcher is installed in development mode with `node scripts/install-local-launchers.mjs --dev`. Start/Open runs Vite on port 5173 with React hot reload and the API on port 8787 with Node watch mode. Open `http://127.0.0.1:5173` locally or `http://<laptop-home-network-IP>:5173` on the home network. Both processes stop together through the existing launcher. Source edits appear without a build; API code edits restart the backend automatically. This mode uses the existing configured ledger database.
+The laptop launcher is installed in development mode with `node scripts/install-local-launchers.mjs --dev`. Start/Open runs Vite on port 46382 with React hot reload and the API on port 46381 with Node watch mode. Open `http://127.0.0.1:46382` locally or `http://<laptop-home-network-IP>:46382` on the home network. Both processes stop together through the existing launcher. Source edits appear without a build; API code edits restart the backend automatically. This mode uses the existing configured ledger database.
 
-`npm run dev:local` starts both development processes in a terminal. The normal installer mode and mini PC `--boot` mode continue to use the built application on port 8787. Development and production modes cannot share that API port simultaneously.
+`npm run dev:local` starts both development processes in a terminal. The normal installer mode and mini PC `--boot` mode continue to use the built application on port 46381. Development and production modes cannot share that API port simultaneously.

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%" fill="none">
+  <!-- Gift Card Body -->
+  <rect x="16" y="26" width="68" height="48" rx="10" fill="#0284C7"/>
+  <!-- Magnetic stripe / pattern band -->
+  <rect x="16" y="38" width="68" height="12" fill="#0369A1" opacity="0.6"/>
+  <!-- Gift Ribbon Vertical -->
+  <rect x="44" y="26" width="12" height="48" fill="#F43F5E"/>
+  <!-- Gift Ribbon Horizontal -->
+  <rect x="16" y="50" width="68" height="8" fill="#F43F5E"/>
+  <!-- Ribbon Bow at Top -->
+  <path d="M50 26 C42 16 34 24 45 27 C42 28 46 32 50 29 C54 32 58 28 55 27 C66 24 58 16 50 26 Z" fill="#FB7185"/>
+  <circle cx="50" cy="27" r="3.5" fill="#E11D48"/>
+  <!-- Discount Percentage Badge -->
+  <circle cx="72" cy="62" r="14" fill="#FDE047"/>
+  <text x="72" y="67" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#854D0E" text-anchor="middle">%</text>
+</svg>

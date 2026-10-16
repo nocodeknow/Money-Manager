@@ -1,3 +1,4 @@
+import { historyPageSchema, type HistoryPage } from "../../shared/history";
 import {
   inboxResponseSchema,
   inboxSyncResponseSchema,
@@ -33,6 +34,8 @@ export interface FrontendRepository {
   /** Optional preloaded snapshot for tests or an explicitly provided initial render. */
   initialSnapshot?: AppState;
   loadSnapshot: () => Promise<AppState>;
+  loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
+  undoTransactionChange: (id: number) => Promise<AppState>;
   loadInbox: () => Promise<InboxItem[]>;
   syncInbox: () => Promise<InboxSyncResult>;
   approveInbox: (id: string, transaction: Transaction) => Promise<Transaction>;
@@ -104,6 +107,12 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
       lines: tx.lines,
     });
   return {
+    loadTransactionHistory: async (cursor) => historyPageSchema.parse(
+      await request(`/transaction-history${cursor ? `?cursor=${cursor}` : ""}`),
+    ),
+    undoTransactionChange: async (id) => snapshotResponseSchema.parse(
+      await request(`/transaction-history/${id}/undo`, "POST", {}),
+    ),
     exportBackup: async () => parseBackup(await request("/backup", "GET", undefined, 45_000)),
     previewRestore: async (backup) =>
       restorePreviewSchema.parse(await request("/backup/preview", "POST", backup, 45_000)),
