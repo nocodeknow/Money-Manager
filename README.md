@@ -61,7 +61,7 @@ The Inbox pulls a published Google Sheets CSV when you click Sync from Sheets. R
 
 ## Finance model
 
-Settings → General → Appearance offers separate Theme and Background choices. Backgrounds include Plain and Teal geometry, with live previews. Both preferences are saved in this browser and sync across tabs. The geometric pattern works with every theme, with a subtle tint behind content for readability.
+Settings → General → Appearance offers separate Theme and Background choices. Backgrounds include Plain and Teal geometry, with live previews. Theme, background and background opacity are saved in this browser and sync across tabs. The live opacity slider ranges from 0% (hidden) to 100% (full colour), with Reset returning to 18%. The geometric pattern works with every theme, with a subtle tint behind content for readability.
 
 Every transaction has a balanced journal entry. Balances, net worth, and reports derive from those lines. The database stores money as integer paise and writes an entire entry in one atomic batch.
 

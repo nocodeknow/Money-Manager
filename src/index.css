@@ -377,10 +377,14 @@ body {
   background: var(--background-teal-geometry);
 }
 :root[data-background="geometric"] body {
+  --background-veil: color-mix(
+    in srgb,
+    var(--color-sand-3) calc(100% - var(--background-opacity, 18%)),
+    transparent
+  );
+  background:
+    linear-gradient(var(--background-veil), var(--background-veil)), var(--background-teal-geometry);
   background-attachment: fixed;
-}
-:root[data-background="geometric"] #main {
-  background-color: color-mix(in srgb, var(--color-sand-3) 82%, transparent);
 }
 .background-preview[data-background="geometric"] {
   --background-tile: 40px 50px;

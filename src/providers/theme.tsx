@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { applyTheme, parseTheme, readTheme, THEME_STORAGE_KEY, type ThemePreference } from "../lib/theme";
 import {
+  applyBackgroundOpacity,
+  readBackgroundOpacity,
+  parseBackgroundOpacity,
+  BACKGROUND_OPACITY_STORAGE_KEY,
   applyBackground,
   readBackground,
   parseBackground,
@@ -10,6 +14,19 @@ import {
 import { ThemeContext } from "../theme-context";
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [backgroundOpacity, setBackgroundOpacityState] = useState(readBackgroundOpacity);
+  const setBackgroundOpacity = useCallback((input: number) => {
+    const value = parseBackgroundOpacity(String(input));
+    applyBackgroundOpacity(value);
+    setBackgroundOpacityState(value);
+    try {
+      localStorage.setItem(BACKGROUND_OPACITY_STORAGE_KEY, String(value));
+    } catch {
+      // Keep the live preview usable when storage is unavailable.
+    }
+  }, []);
+  useEffect(() => applyBackgroundOpacity(backgroundOpacity), [backgroundOpacity]);
+
   const [background, setBackgroundState] = useState(readBackground);
   const setBackground = useCallback((value: BackgroundPreference) => {
     applyBackground(value);
@@ -44,6 +61,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.storageArea !== localStorage) return;
+      if (event.key === BACKGROUND_OPACITY_STORAGE_KEY || event.key === null) {
+        const value = parseBackgroundOpacity(event.newValue);
+        applyBackgroundOpacity(value);
+        setBackgroundOpacityState(value);
+      }
       if (event.key === BACKGROUND_STORAGE_KEY || event.key === null) {
         const value = parseBackground(event.newValue);
         applyBackground(value);
@@ -60,7 +82,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <ThemeContext.Provider value={{ preference, setPreference, background, setBackground }}>
+    <ThemeContext.Provider
+      value={{
+        preference,
+        setPreference,
+        background,
+        setBackground,
+        backgroundOpacity,
+        setBackgroundOpacity,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );

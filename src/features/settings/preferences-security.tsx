@@ -1,13 +1,14 @@
 import { Check } from "lucide-react";
-import { backgrounds } from "../../lib/background";
+import { backgrounds, DEFAULT_BACKGROUND_OPACITY } from "../../lib/background";
 import { cn } from "../../utils/cn";
-import { Badge, Select } from "../../components/ui";
+import { Badge, Button, Select } from "../../components/ui";
 import { useTheme } from "../../theme-context";
 import { parseTheme } from "../../lib/theme";
 import { SettingRow, SettingsGroup, SettingsSection } from "./settings-section";
 
 export function PreferencesCard() {
-  const { preference, setPreference, background, setBackground } = useTheme();
+  const { preference, setPreference, background, setBackground, backgroundOpacity, setBackgroundOpacity } =
+    useTheme();
   return (
     <SettingsSection title="General">
       <div className="divide-y divide-sand-5">
@@ -72,6 +73,43 @@ export function PreferencesCard() {
                     </span>
                   </button>
                 ))}
+              </div>
+              <div className="mt-4 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="background-opacity" className="text-sm font-medium text-sand-12">
+                    Background opacity
+                  </label>
+                  <output htmlFor="background-opacity" className="text-sm tabular-nums text-sand-12">
+                    {backgroundOpacity}%
+                  </output>
+                </div>
+                <input
+                  id="background-opacity"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value={backgroundOpacity}
+                  disabled={background === "plain"}
+                  onChange={(event) => setBackgroundOpacity(Number(event.target.value))}
+                  aria-describedby="background-opacity-help"
+                  className="h-6 w-full cursor-pointer accent-teal-9 disabled:cursor-not-allowed disabled:opacity-40"
+                />
+                <div className="flex items-start justify-between gap-3">
+                  <p id="background-opacity-help" className="text-xs text-sand-11">
+                    {background === "plain"
+                      ? "Choose a pattern to try the live preview."
+                      : "Adjust live: 0% hides the pattern, 100% shows its full colour."}
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={background === "plain" || backgroundOpacity === DEFAULT_BACKGROUND_OPACITY}
+                    onClick={() => setBackgroundOpacity(DEFAULT_BACKGROUND_OPACITY)}
+                  >
+                    Reset
+                  </Button>
+                </div>
               </div>
             </fieldset>
           </div>

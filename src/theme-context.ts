@@ -3,6 +3,8 @@ import type { BackgroundPreference } from "./lib/background";
 import type { ThemePreference } from "./lib/theme";
 
 export const ThemeContext = createContext<{
+  backgroundOpacity: number;
+  setBackgroundOpacity: (opacity: number) => void;
   background: BackgroundPreference;
   setBackground: (background: BackgroundPreference) => void;
   preference: ThemePreference;

@@ -1,8 +1,12 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PreferencesCard } from "../features/settings/preferences-security";
-import { BACKGROUND_STORAGE_KEY } from "../lib/background";
+import {
+  BACKGROUND_STORAGE_KEY,
+  BACKGROUND_OPACITY_STORAGE_KEY,
+  DEFAULT_BACKGROUND_OPACITY,
+} from "../lib/background";
 import { THEME_STORAGE_KEY } from "../lib/theme";
 import { ThemeProvider } from "../providers/theme";
 
@@ -11,6 +15,7 @@ let listeners: Set<() => void>;
 beforeEach(() => {
   localStorage.removeItem(THEME_STORAGE_KEY);
   localStorage.removeItem(BACKGROUND_STORAGE_KEY);
+  localStorage.removeItem(BACKGROUND_OPACITY_STORAGE_KEY);
   listeners = new Set();
   media = {
     matches: true,
@@ -25,8 +30,10 @@ beforeEach(() => {
 afterEach(() => {
   localStorage.removeItem(THEME_STORAGE_KEY);
   localStorage.removeItem(BACKGROUND_STORAGE_KEY);
+  localStorage.removeItem(BACKGROUND_OPACITY_STORAGE_KEY);
   delete document.documentElement.dataset.theme;
   delete document.documentElement.dataset.background;
+  document.documentElement.style.removeProperty("--background-opacity");
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -171,5 +178,49 @@ it("syncs background changes across tabs and resets an invalid or cleared prefer
     );
     expect(document.documentElement).toHaveAttribute("data-background", expected);
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+  }
+});
+
+it("previews background opacity live, restores it after remount, and resets it", async () => {
+  const user = userEvent.setup();
+  const first = mount();
+  expect(screen.getByRole("slider", { name: "Background opacity" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Teal geometry" }));
+  const slider = screen.getByRole("slider", { name: "Background opacity" });
+  expect(slider).toHaveValue(String(DEFAULT_BACKGROUND_OPACITY));
+  fireEvent.change(slider, { target: { value: "65" } });
+  expect(document.documentElement.style.getPropertyValue("--background-opacity")).toBe("65%");
+  expect(localStorage.getItem(BACKGROUND_OPACITY_STORAGE_KEY)).toBe("65");
+  await choose("Liquid Glass");
+  expect(slider).toHaveValue("65");
+  first.unmount();
+  mount();
+  expect(screen.getByRole("slider", { name: "Background opacity" })).toHaveValue("65");
+  await user.click(screen.getByRole("button", { name: "Reset" }));
+  expect(document.documentElement.style.getPropertyValue("--background-opacity")).toBe(
+    `${DEFAULT_BACKGROUND_OPACITY}%`,
+  );
+  expect(localStorage.getItem(BACKGROUND_OPACITY_STORAGE_KEY)).toBe(String(DEFAULT_BACKGROUND_OPACITY));
+});
+
+it("clamps stored opacity, synchronizes changes from other tabs, and falls back on removal", () => {
+  localStorage.setItem(BACKGROUND_OPACITY_STORAGE_KEY, "999");
+  mount();
+  expect(document.documentElement.style.getPropertyValue("--background-opacity")).toBe("100%");
+  for (const [value, expected] of [
+    ["0", "0%"],
+    ["invalid", `${DEFAULT_BACKGROUND_OPACITY}%`],
+    [null, `${DEFAULT_BACKGROUND_OPACITY}%`],
+  ]) {
+    act(() =>
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: BACKGROUND_OPACITY_STORAGE_KEY,
+          newValue: value,
+          storageArea: localStorage,
+        }),
+      ),
+    );
+    expect(document.documentElement.style.getPropertyValue("--background-opacity")).toBe(expected);
   }
 });

@@ -20,3 +20,25 @@ export function readBackground(): BackgroundPreference {
 export function applyBackground(value: BackgroundPreference) {
   document.documentElement.dataset.background = value;
 }
+
+export const BACKGROUND_OPACITY_STORAGE_KEY = "money-manager.background-opacity";
+export const DEFAULT_BACKGROUND_OPACITY = 18;
+
+export function parseBackgroundOpacity(value: string | null): number {
+  const number = value === null || value.trim() === "" ? NaN : Number(value);
+  return Number.isFinite(number)
+    ? Math.max(0, Math.min(100, Math.round(number)))
+    : DEFAULT_BACKGROUND_OPACITY;
+}
+
+export function readBackgroundOpacity(): number {
+  try {
+    return parseBackgroundOpacity(localStorage.getItem(BACKGROUND_OPACITY_STORAGE_KEY));
+  } catch {
+    return DEFAULT_BACKGROUND_OPACITY;
+  }
+}
+
+export function applyBackgroundOpacity(value: number) {
+  document.documentElement.style.setProperty("--background-opacity", `${value}%`);
+}
