@@ -37,7 +37,11 @@ function scheduledBackup() {
 scheduledBackup();
 const backupTimer = setInterval(scheduledBackup, 24 * 60 * 60 * 1000);
 backupTimer.unref();
-const app = createHost({ DB: db, INBOX_SHEET_URL: process.env.INBOX_SHEET_URL });
+const app = createHost({
+  DB: db,
+  INBOX_SHEET_URL: process.env.INBOX_SHEET_URL,
+  INBOX_LOCAL_PATH: process.env.INBOX_LOCAL_PATH,
+});
 const server = serve({ fetch: app.fetch, port, hostname }, () => {
   console.log(`Money Manager: http://127.0.0.1:${port}`);
   if (hostname === "0.0.0.0")

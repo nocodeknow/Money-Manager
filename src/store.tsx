@@ -1,5 +1,5 @@
 import type { HistoryPage } from "../shared/history";
-import type { InboxItem, InboxSyncResult } from "../shared/inbox";
+import type { ImportSettings, ImportPreferences, InboxItem, InboxSyncResult } from "../shared/inbox";
 import type { LedgerBackup, RestorePreview, RestoreRequest } from "../shared/backup";
 import {
   createContext,
@@ -31,6 +31,8 @@ interface StoreApi {
   undoTransactionChange: (id: number) => Promise<void>;
   loadInbox: () => Promise<InboxItem[]>;
   syncInbox: () => Promise<InboxSyncResult>;
+  loadImportSettings: () => Promise<ImportSettings>;
+  saveImportSettings: (preferences: ImportPreferences) => Promise<ImportSettings>;
   approveInbox: (id: string, input: NewTransactionInput) => Promise<Transaction>;
   discardInbox: (id: string) => Promise<void>;
   clearInbox: () => Promise<void>;
@@ -112,6 +114,11 @@ export function StoreProvider({
     [repository],
   );
   const clearInbox = useCallback(() => repository.clearInbox(), [repository]);
+  const loadImportSettings = useCallback(() => repository.loadImportSettings(), [repository]);
+  const saveImportSettings = useCallback(
+    (preferences: ImportPreferences) => repository.saveImportSettings(preferences),
+    [repository],
+  );
   const syncInbox = useCallback(() => repository.syncInbox(), [repository]);
   const loadInbox = useCallback(() => repository.loadInbox(), [repository]);
   const discardInbox = useCallback((id: string) => repository.discardInbox(id), [repository]);
@@ -218,6 +225,8 @@ export function StoreProvider({
       undoTransactionChange,
       loadInbox,
       syncInbox,
+      loadImportSettings,
+      saveImportSettings,
       approveInbox,
       discardInbox,
       clearInbox,
@@ -240,6 +249,8 @@ export function StoreProvider({
       undoTransactionChange,
       loadInbox,
       syncInbox,
+      loadImportSettings,
+      saveImportSettings,
       approveInbox,
       discardInbox,
       clearInbox,

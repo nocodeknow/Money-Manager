@@ -1,3 +1,4 @@
+import { ImportMethodsCard } from "./import-methods";
 import { useNavigate } from "@tanstack/react-router";
 import { Archive, Wallet, Users, Tags, ShieldCheck, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { useId, useRef, type ComponentType, type KeyboardEvent } from "react";
@@ -21,6 +22,13 @@ const sections: {
   { id: "accounts", label: "Accounts", group: "Ledger", icon: Wallet, panel: AccountSettings },
   { id: "people", label: "People", group: "Ledger", icon: Users, panel: PeopleSettings },
   { id: "categories", label: "Categories", group: "Ledger", icon: Tags, panel: CategorySettings },
+  {
+    id: "imports",
+    label: "Import methods",
+    group: "Data",
+    icon: SlidersHorizontal,
+    panel: ImportMethodsCard,
+  },
   { id: "backup", label: "Backup and restore", group: "Data", icon: Archive, panel: BackupCard },
 ];
 const groups = [...new Set(sections.map((section) => section.group))];

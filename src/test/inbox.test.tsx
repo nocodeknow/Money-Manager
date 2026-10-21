@@ -174,7 +174,7 @@ it("clears all entries after confirmation, including filtered entries, and allow
   expect(await repository.loadSnapshot()).toEqual(before);
   expect(screen.getByRole("textbox", { name: "Search Inbox" })).toHaveValue("");
   expect(screen.getByRole("button", { name: "Clear all" })).not.toBeDisabled();
-  expect(screen.getByRole("button", { name: "Sync from Sheets" })).not.toBeDisabled();
+  expect(screen.getByRole("button", { name: "Import local JSON" })).not.toBeDisabled();
 });
 it("keeps entries and confirmation available when clearing fails", async () => {
   const { repository, user } = renderInbox();

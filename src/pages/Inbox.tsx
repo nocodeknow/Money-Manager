@@ -1,7 +1,7 @@
 import { Combobox } from "../components/ui/combobox";
 import { Inbox, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { InboxItem } from "../../shared/inbox";
+import type { ImportSettings, InboxItem } from "../../shared/inbox";
 import type { TxType } from "../types";
 import {
   AccountChip,
@@ -21,9 +21,11 @@ import { useNotifications } from "../providers/notifications";
 import { useLedgerStore } from "../store";
 
 export default function InboxPage() {
-  const { state, loadInbox, syncInbox, discardInbox, clearInbox } = useLedgerStore();
+  const { state, loadInbox, syncInbox, discardInbox, clearInbox, loadImportSettings } = useLedgerStore();
   const { openReview } = useDialogs();
   const toast = useNotifications();
+  const [importSettings, setImportSettings] = useState<ImportSettings | null>(null);
+  const [settingsError, setSettingsError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const syncRef = useRef(false);
   const [items, setItems] = useState<InboxItem[]>([]);
@@ -39,6 +41,19 @@ export default function InboxPage() {
   const submitting = useRef(false);
   useEffect(() => {
     let active = true;
+    void loadImportSettings()
+      .then((settings) => {
+        if (active) {
+          setImportSettings(settings);
+          setSettingsError("");
+        }
+      })
+      .catch((failure: unknown) => {
+        if (active) {
+          setImportSettings(null);
+          setSettingsError(failure instanceof Error ? failure.message : "Could not load import methods.");
+        }
+      });
     void loadInbox()
       .then((rows) => {
         if (active) {
@@ -56,7 +71,7 @@ export default function InboxPage() {
     return () => {
       active = false;
     };
-  }, [loadInbox, attempt]);
+  }, [loadInbox, loadImportSettings, attempt]);
   const refresh = () => {
     setLoading(true);
     setAttempt((value) => value + 1);
@@ -69,15 +84,15 @@ export default function InboxPage() {
       const result = await syncInbox();
       toast(
         result.alreadyImported
-          ? "This sheet has already been imported"
+          ? "All entries have already been imported"
           : result.imported
             ? `${result.imported} entries imported`
-            : "No entries in the sheet",
+            : "No entries to import",
         "success",
       );
       refresh();
     } catch (failure) {
-      toast(failure instanceof Error ? failure.message : "Could not sync Sheets.", "error");
+      toast(failure instanceof Error ? failure.message : "Could not import entries.", "error");
     } finally {
       syncRef.current = false;
       setSyncing(false);
@@ -111,7 +126,7 @@ export default function InboxPage() {
       setQuery("");
       setAccountId("");
       setClearingAll(false);
-      toast("Inbox cleared. You can sync the sheet again.", "success");
+      toast("Inbox cleared.", "success");
       refresh();
     } catch (failure) {
       setDiscardError(failure instanceof Error ? failure.message : "Could not clear Inbox.");
@@ -158,14 +173,26 @@ export default function InboxPage() {
             <Button
               icon={RefreshCw}
               loading={syncing}
-              disabled={busy || clearingAll}
+              disabled={busy || clearingAll || !importSettings?.enabledMethods.length}
               onClick={() => void sync()}
             >
-              Sync from Sheets
+              {importSettings?.enabledMethods[0] === "google-sheets"
+                ? "Sync from Sheets"
+                : "Import local JSON"}
             </Button>
           </div>
         }
       />
+      {settingsError && (
+        <p role="alert" className="mb-4 text-sm text-red-11">
+          {settingsError}
+        </p>
+      )}
+      {importSettings && !importSettings.enabledMethods.length && (
+        <p className="mb-4 text-sm text-sand-11">
+          Import methods are turned off. Enable one in Settings → Import methods.
+        </p>
+      )}
       <Card>
         <CardHeader
           title={
@@ -330,9 +357,9 @@ export default function InboxPage() {
           }
         >
           <p className="text-sm text-sand-11">
-            Remove all pending entries and reset sheet import history? You can then sync the same sheet again.
-            Approved transactions stay in your ledger. Syncing again may import entries you already approved.
-            This cannot be undone.
+            Remove all pending entries? Approved transactions stay in your ledger. Sheet import history is
+            reset. Local JSON always imports every entry in the file; ask your agent to remove old entries
+            after a successful import. This cannot be undone.
           </p>
           {discardError && (
             <p role="alert" className="mt-3 text-sm text-red-11">

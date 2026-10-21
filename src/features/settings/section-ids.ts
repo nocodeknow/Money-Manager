@@ -5,5 +5,6 @@ export const settingsSectionIds = [
   "people",
   "categories",
   "backup",
+  "imports",
 ] as const;
 export type SettingsSectionId = (typeof settingsSectionIds)[number];

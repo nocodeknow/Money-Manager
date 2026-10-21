@@ -6,7 +6,7 @@ import { createDatabase, prepareQuery } from "../db/client";
 import { inboxEntries, ledgers } from "../db/schema";
 import { ApiError } from "./errors";
 
-export async function ingestInbox(binding: LedgerDatabase, body: unknown, hash?: string) {
+export async function prepareInboxRows(binding: LedgerDatabase, body: unknown) {
   const parsed = inboxSubmissionSchema.safeParse(body);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -41,6 +41,12 @@ export async function ingestInbox(binding: LedgerDatabase, body: unknown, hash?:
       receivedAt,
     };
   });
+  return rows;
+}
+
+export async function ingestInbox(binding: LedgerDatabase, body: unknown, hash?: string) {
+  const rows = await prepareInboxRows(binding, body);
+  const db = createDatabase(binding);
   // Validate everything first, then persist the entire submission atomically.
   if (!hash) {
     await binding.batch(rows.map((row) => prepareQuery(binding, db.insert(inboxEntries).values(row))));

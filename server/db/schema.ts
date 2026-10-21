@@ -238,3 +238,18 @@ export const transactionHistoryState = sqliteTable(
   },
   (t) => [check("history_state_singleton", sql`${t.id} = 1`)],
 );
+
+// Installation preferences and durable local source receipts are separate from ledger backups.
+export const importPreferences = sqliteTable(
+  "import_preferences",
+  {
+    id: integer("id").primaryKey(),
+    enabledMethods: text("enabled_methods").notNull().default('["local-json"]'),
+  },
+  (t) => [check("import_preferences_singleton", sql`${t.id} = 1`)],
+);
+export const inboxLocalReceipts = sqliteTable("inbox_local_receipts", {
+  id: text("id").primaryKey(),
+  hash: text("hash").notNull(),
+  owner: text("owner").notNull(),
+});

@@ -5,6 +5,11 @@ import type { FrontendRepository } from "../../data/repository";
 import { fixture } from "./ledger";
 
 export function memoryRepository(pending: InboxItem[] = []): FrontendRepository {
+  let importSettings: import("../../../shared/inbox").ImportSettings = {
+    enabledMethods: ["local-json"],
+    localPath: "/tmp/money-manager-inbox.json",
+    sheetsConfigured: true,
+  };
   let inbox = structuredClone(pending);
   const snapshot = structuredClone(fixture);
   const catalog = () =>
@@ -32,6 +37,11 @@ export function memoryRepository(pending: InboxItem[] = []): FrontendRepository 
       inbox = [];
       Object.assign(snapshot, structuredClone(input.backup.data));
       return structuredClone(snapshot);
+    },
+    loadImportSettings: async () => structuredClone(importSettings),
+    saveImportSettings: async (preferences) => {
+      importSettings = { ...importSettings, ...preferences };
+      return structuredClone(importSettings);
     },
     syncInbox: async () => ({ imported: 0, alreadyImported: false }),
     loadInbox: async () => structuredClone(inbox),

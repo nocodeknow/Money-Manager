@@ -1,3 +1,4 @@
+import { importSettingsSchema, importPreferencesSchema, type ImportSettings, type ImportPreferences } from "../../shared/inbox";
 import { historyPageSchema, type HistoryPage } from "../../shared/history";
 import {
   inboxResponseSchema,
@@ -38,6 +39,8 @@ export interface FrontendRepository {
   undoTransactionChange: (id: number) => Promise<AppState>;
   loadInbox: () => Promise<InboxItem[]>;
   syncInbox: () => Promise<InboxSyncResult>;
+  loadImportSettings: () => Promise<ImportSettings>;
+  saveImportSettings: (preferences: ImportPreferences) => Promise<ImportSettings>;
   approveInbox: (id: string, transaction: Transaction) => Promise<Transaction>;
   discardInbox: (id: string) => Promise<void>;
   clearInbox: () => Promise<void>;
@@ -126,6 +129,8 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
       if (!parsed.success) throw new Error("The ledger returned an invalid snapshot. Please retry.");
       return parsed.data;
     },
+    loadImportSettings: async () => importSettingsSchema.parse(await request("/import-settings")),
+    saveImportSettings: async (preferences) => importSettingsSchema.parse(await request("/import-settings", "PUT", importPreferencesSchema.parse(preferences))),
     syncInbox: async () => inboxSyncResponseSchema.parse(await request("/inbox/sync", "POST", {})),
     loadInbox: async () => inboxResponseSchema.parse(await request("/inbox")),
     approveInbox: async (id, tx) =>

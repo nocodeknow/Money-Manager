@@ -41,15 +41,15 @@ The optional `build:demo` single-file build still requires the API. Open `/compo
 
 ## Screens
 
-| Screen            | Features                                                                                                  |
-| ----------------- | --------------------------------------------------------------------------------------------------------- |
-| Overview          | Net worth as of a date, monthly flows, account balances, recent entries, owed/owing                       |
-| Transactions      | Daybook across all accounts; search/type filters, sorting, create/edit all four types, confirmed deletion |
-| Ledger            | Transactions layout for one selected account/person, with a running balance column                        |
-| Reports           | Cash flow, nested category totals, month-end account balances and net worth                               |
-| Accounts & people | Balances, ledger preview and Open Ledger, persistent creation of accounts and people                      |
-| Settings          | Persistent ledger management, nested categories, opening corrections, archiving, full JSON backup/restore |
-| Review inbox      | Public Sheets CSV sync, editable review, expense/income/transfer/split approval and discard               |
+| Screen            | Features                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Overview          | Net worth as of a date, monthly flows, account balances, recent entries, owed/owing                              |
+| Transactions      | Daybook across all accounts; search/type filters, sorting, create/edit all four types, confirmed deletion        |
+| Ledger            | Transactions layout for one selected account/person, with a running balance column                               |
+| Reports           | Cash flow, nested category totals, month-end account balances and net worth                                      |
+| Accounts & people | Balances, ledger preview and Open Ledger, persistent creation of accounts and people                             |
+| Settings          | Persistent ledger management, nested categories, opening corrections, archiving, full JSON backup/restore        |
+| Review inbox      | Local JSON import, optional Sheets CSV sync, editable review, expense/income/transfer/split approval and discard |
 
 Press **N** when not typing to open Add transaction.
 
@@ -57,7 +57,7 @@ Ledger reuses the Transactions layout and controls, adding a required single acc
 
 ## Review inbox
 
-The Inbox pulls a published Google Sheets CSV when you click Sync from Sheets. Review and approve each entry using the existing transaction form; imported references are temporary hints, and descriptions are optional. See [setup and sync behavior](docs/inbox.md).
+The Inbox imports a local agent JSON file by default. Settings → Import methods lets you switch to the existing Google Sheets connection or turn imports off. Review and approve each entry using the existing transaction form; imported references are temporary hints, and descriptions are optional. See [setup and sync behavior](docs/inbox.md).
 
 ## Finance model
 
@@ -84,7 +84,7 @@ Open `/settings?section=backup`. **Download backup** fetches the latest saved le
 
 **Choose backup** validates the complete file and shows current/backup record counts without writing anything. Earlier `money-manager-local-ledger` JSON exports are also supported. Download a current backup, acknowledge replacement, and type `REPLACE` to enable **Replace ledger**. Restore replaces everything atomically: an invalid file or failed database statement leaves the previous ledger intact. If another edit lands during review, restore refuses it; **Review again** fetches fresh counts and requires confirmation again. A failed response can be retried with the same operation ID without replaying over newer edits.
 
-Backup files support up to 8 MiB, 2,000 accounts, 2,000 people, 2,000 categories, 20,000 transactions and 100,000 journal allocations. File and record limits are validated before replacement. An empty backup is allowed after explicit confirmation. General CSV/file imports remain v2. Manual Google Sheets CSV sync is supported through the [Inbox](docs/inbox.md). Pending Inbox entries are excluded from backups and cleared on full ledger restore.
+Backup files support up to 8 MiB, 2,000 accounts, 2,000 people, 2,000 categories, 20,000 transactions and 100,000 journal allocations. File and record limits are validated before replacement. An empty backup is allowed after explicit confirmation. Local agent JSON imports and manual Google Sheets CSV sync are supported through the [Inbox](docs/inbox.md). Other general CSV/file imports remain v2. Pending Inbox entries are excluded from backups and cleared on full ledger restore.
 
 ## Transaction edit log
 
