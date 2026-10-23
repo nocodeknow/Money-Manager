@@ -1,3 +1,4 @@
+import { CheckpointProvider, CheckpointStatus } from "./features/checkpoints/checkpoints";
 import { Link, Outlet } from "@tanstack/react-router";
 import {
   ChartNoAxesCombined,
@@ -177,6 +178,7 @@ function Shell() {
 
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
         <div key={route.page} className="anim-page mx-auto w-full max-w-[1280px] px-6 py-8 lg:px-10">
+          <CheckpointStatus />
           <Outlet />
         </div>
       </main>
@@ -189,7 +191,9 @@ export default function AppLayout() {
     <ThemeProvider>
       <StoreProvider>
         <UIProvider>
-          <Shell />
+          <CheckpointProvider>
+            <Shell />
+          </CheckpointProvider>
         </UIProvider>
       </StoreProvider>
     </ThemeProvider>

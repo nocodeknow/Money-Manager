@@ -13,6 +13,8 @@ export interface PreparedStatement {
   run(): Promise<QueryResult>;
 }
 export interface LedgerDatabase {
+  readonly checkpointConfirmation?: string;
+  readonly checkpointRequestKey?: string;
   prepare(sql: string): PreparedStatement;
   batch<T = Record<string, unknown>>(statements: PreparedStatement[]): Promise<QueryResult<T>[]>;
   exec(sql: string): Promise<void>;

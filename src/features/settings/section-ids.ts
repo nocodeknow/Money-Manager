@@ -4,6 +4,7 @@ export const settingsSectionIds = [
   "accounts",
   "people",
   "categories",
+  "checkpoints",
   "backup",
   "imports",
 ] as const;

@@ -1,3 +1,4 @@
+import type { CheckpointPage, CheckpointWrite } from "../shared/checkpoints";
 import type { HistoryPage } from "../shared/history";
 import type { ImportSettings, ImportPreferences, InboxItem, InboxSyncResult } from "../shared/inbox";
 import type { LedgerBackup, RestorePreview, RestoreRequest } from "../shared/backup";
@@ -26,6 +27,8 @@ import type { AccountKind, Transaction } from "./types";
 export type { AppState, NewTransactionInput } from "./state/store-model";
 
 interface StoreApi {
+  loadCheckpoints: () => Promise<CheckpointPage>;
+  createCheckpoint: (input: CheckpointWrite) => Promise<CheckpointPage>;
   state: AppState;
   loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
   undoTransactionChange: (id: number) => Promise<void>;
@@ -94,6 +97,11 @@ export function StoreProvider({
       active = false;
     };
   }, [repository, attempt]);
+  const loadCheckpoints = useCallback(() => repository.loadCheckpoints(), [repository]);
+  const createCheckpoint = useCallback(
+    (input: CheckpointWrite) => repository.createCheckpoint(input),
+    [repository],
+  );
   const addTransaction = useCallback(
     async (input: NewTransactionInput, id = nextId("tx")) => {
       const tx = await repository.createTransaction(makeTx(input, id));
@@ -221,6 +229,8 @@ export function StoreProvider({
   );
   const actions = useMemo(
     () => ({
+      loadCheckpoints,
+      createCheckpoint,
       loadTransactionHistory,
       undoTransactionChange,
       loadInbox,
@@ -245,6 +255,8 @@ export function StoreProvider({
       restoreBackup,
     }),
     [
+      loadCheckpoints,
+      createCheckpoint,
       loadTransactionHistory,
       undoTransactionChange,
       loadInbox,

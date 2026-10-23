@@ -1,3 +1,4 @@
+import { protectCheckpoint } from "./checkpoints";
 import type { LedgerDatabase, PreparedStatement } from "../db/sqlite";
 import { eq, sql } from "drizzle-orm";
 import type { AccountWrite, PersonWrite, TransactionWrite } from "../../shared/contracts";
@@ -130,7 +131,16 @@ export async function saveTransaction(
   }
   add(db.update(transactions).set({ posted: true }).where(eq(transactions.id, tx.id)));
   statements.push(historyInsert(binding, mode, original ?? null, tx, snapshot, undo, header.modifiedAt));
-  await commitHistoryMutation(binding, state.revision, statements, undo);
+  const protection = await protectCheckpoint(
+    binding,
+    original && original.date < tx.date ? original.date : tx.date,
+  );
+  await commitHistoryMutation(
+    binding,
+    state.revision,
+    [...protection.before, ...statements, ...protection.after],
+    undo,
+  );
   return { transaction: tx, created: mode === "create" };
 }
 
@@ -140,12 +150,15 @@ export async function deleteTransaction(binding: LedgerDatabase, id: string, und
   if (undo) await assertUndoState(binding, undo, original);
   // DELETE retries are idempotent and do not create duplicate history.
   if (!original) return;
+  const protection = await protectCheckpoint(binding, original.date);
   await commitHistoryMutation(
     binding,
     state.revision,
     [
+      ...protection.before,
       binding.prepare("DELETE FROM transactions WHERE id = ?").bind(id),
       historyInsert(binding, "delete", original, null, snapshot, undo),
+      ...protection.after,
     ],
     undo,
   );
@@ -172,15 +185,26 @@ export async function addLedger(
     .where(sql`${ledgers.kind} IN ('asset','person') AND lower(${ledgers.name}) = lower(${input.name})`)
     .limit(1);
   if (duplicate.length) throw new ApiError(409, "An account or person already has this name.");
-  await db.insert(ledgers).values({
-    id: input.id,
-    name: input.name,
-    kind,
-    accountKind: "kind" in input ? input.kind : null,
-    detail: "detail" in input ? input.detail : null,
-    openingBalancePaise: toPaise(input.openingBalance),
-    openedOn: input.openedOn,
-    sortOrder: sql`(SELECT COALESCE(MAX(sort_order), -1) + 1 FROM ledgers)`,
-  });
+  const protection = await protectCheckpoint(
+    binding,
+    input.openingBalance !== 0 ? input.openedOn : undefined,
+  );
+  await binding.batch([
+    ...protection.before,
+    prepareQuery(
+      binding,
+      db.insert(ledgers).values({
+        id: input.id,
+        name: input.name,
+        kind,
+        accountKind: "kind" in input ? input.kind : null,
+        detail: "detail" in input ? input.detail : null,
+        openingBalancePaise: toPaise(input.openingBalance),
+        openedOn: input.openedOn,
+        sortOrder: sql`(SELECT COALESCE(MAX(sort_order), -1) + 1 FROM ledgers)`,
+      }),
+    ),
+    ...protection.after,
+  ]);
   return input;
 }

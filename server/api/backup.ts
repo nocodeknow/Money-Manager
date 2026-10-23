@@ -1,3 +1,4 @@
+import { protectCheckpoint } from "./checkpoints";
 import type { LedgerDatabase } from "../db/sqlite";
 import {
   MAX_BACKUP_BYTES,
@@ -150,7 +151,9 @@ export async function restoreBackup(binding: LedgerDatabase, input: RestoreReque
   }
   if (state.revision !== input.expectedRevision)
     throw new ApiError(409, "Your ledger changed after review. Review the backup again before replacing it.");
+  const protection = await protectCheckpoint(binding, "0001-01-01");
   const statements = [
+    ...protection.before,
     binding
       .prepare(
         "UPDATE ledger_state SET revision = CASE WHEN revision = ? THEN revision ELSE -1 END WHERE id = 1",
@@ -221,6 +224,7 @@ export async function restoreBackup(binding: LedgerDatabase, input: RestoreReque
         "INSERT INTO bootstrap (id,fingerprint,applied_at) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET fingerprint=excluded.fingerprint, applied_at=excluded.applied_at",
       )
       .bind(hash, new Date().toISOString()),
+    ...protection.after,
     binding
       .prepare(
         "UPDATE ledger_state SET last_restore_id=?, last_restore_hash=?, last_restore_revision=revision WHERE id=1",

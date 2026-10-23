@@ -17,7 +17,7 @@ import {
 import { DateRangePicker } from "../../components/ui/date-range-picker";
 import { TODAY, addDays, fmtDate, inr } from "../../lib/format";
 import { accountLedger, counterLedgerLabel } from "../../lib/account-ledger";
-import { categoryPath, touches } from "../../lib/ledger";
+import { categoryPath, effectOn, touches } from "../../lib/ledger";
 import { ledgerDatePresets, ledgerDateRange } from "../../lib/ledger-date-range";
 import { usePageSearch } from "../../navigation";
 import { useLedgerStore } from "../../store";
@@ -48,6 +48,10 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
           : [],
       ),
     [selected, transactions],
+  );
+  const ledgerAmounts = useMemo(
+    () => new Map(selectedId ? transactions.map((t) => [t.id, effectOn(t, selectedId)]) : []),
+    [selectedId, transactions],
   );
   const label = useAccountLabel();
 
@@ -94,7 +98,8 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
         const categoryNames = (t.categoryIds ?? (t.categoryId ? [t.categoryId] : []))
           .map((id) => categoryPath(id, categories))
           .join(" ");
-        const hay = `${t.description} ${categoryNames} ${label(t)} ${t.note ?? ""} ${t.amount}`.toLowerCase();
+        const hay =
+          `${t.description} ${categoryNames} ${label(t)} ${t.note ?? ""} ${ledger ? Math.abs(ledgerAmounts.get(t.id) ?? 0) : t.amount}`.toLowerCase();
         if (!hay.includes(term)) return false;
       }
       return true;
@@ -102,14 +107,16 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
     const mul = sort.dir === "asc" ? 1 : -1;
     return list.sort((a, b) =>
       sort.key === "amount"
-        ? (a.amount - b.amount) * mul
+        ? ((ledger ? (ledgerAmounts.get(a.id) ?? 0) : a.amount) -
+            (ledger ? (ledgerAmounts.get(b.id) ?? 0) : b.amount)) *
+          mul
         : a.date === b.date
           ? ledger
             ? a.id.localeCompare(b.id) * mul
             : 0
           : (a.date < b.date ? -1 : 1) * mul,
     );
-  }, [transactions, type, q, sort, categories, label, ledger, selectedId, from, to]);
+  }, [transactions, type, q, sort, categories, label, ledger, selectedId, ledgerAmounts, from, to]);
 
   const active = q || type !== "all" || (ledger && period !== "all");
   const reset = () => {
@@ -396,7 +403,27 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                         </td>
                       )}
                       <td className="px-4 py-3 text-right">
-                        <TransactionMoney tx={t} compact />
+                        {ledger && selected ? (
+                          <span
+                            className={cn(
+                              "font-medium whitespace-nowrap tabular-nums",
+                              (ledgerAmounts.get(t.id) ?? 0) > 0
+                                ? "text-jade-11"
+                                : (ledgerAmounts.get(t.id) ?? 0) < 0
+                                  ? "text-red-11"
+                                  : "text-sand-11",
+                            )}
+                            title={
+                              selected.id.startsWith("per_")
+                                ? "Green moves toward them owing you more; red moves toward you owing them more."
+                                : "Green is money in; red is money out."
+                            }
+                          >
+                            {inr(Math.abs(ledgerAmounts.get(t.id) ?? 0))}
+                          </span>
+                        ) : (
+                          <TransactionMoney tx={t} compact />
+                        )}
                       </td>
                       {ledger && (
                         <td className="px-4 py-3 text-right font-medium whitespace-nowrap text-sand-12 tabular-nums">

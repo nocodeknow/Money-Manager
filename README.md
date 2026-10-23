@@ -86,6 +86,16 @@ Open `/settings?section=backup`. **Download backup** fetches the latest saved le
 
 Backup files support up to 8 MiB, 2,000 accounts, 2,000 people, 2,000 categories, 20,000 transactions and 100,000 journal allocations. File and record limits are validated before replacement. An empty backup is allowed after explicit confirmation. Local agent JSON imports and manual Google Sheets CSV sync are supported through the [Inbox](docs/inbox.md). Other general CSV/file imports remain v2. Pending Inbox entries are excluded from backups and cleared on full ledger restore.
 
+## Reconciliation checkpoints
+
+Settings → Checkpoints marks the books reconciled through a date for the entire ledger. Review all accounts, people and transactions, choose the date, acknowledge reconciliation, then click **Mark checkpoint**. Pending Inbox entries through that date must be reviewed or discarded first. A small status link above each page shows the current checkpoint.
+
+Financial changes on or before the checkpoint require a separate warning confirmation: transaction additions (including Inbox approvals), edits, deletions, undo, and historical opening balance/date changes. Moving a transaction checks both its old and new dates. An unchanged save does not invalidate reconciliation. Cosmetic ledger changes do not roll checkpoints back.
+
+Confirming a change invalidates every checkpoint on or after the earliest affected date, and the latest checkpoint strictly before that date becomes current. With checkpoints on 30 September, 10 October and 20 October, editing 15 October rolls back to 10 October; editing 10 October rolls back to 30 September. If none remains, the books are unreconciled. Cancellation and failed writes leave both books and checkpoints unchanged. Invalidated checkpoints remain visible in history and never become valid again automatically; explicitly reconcile again when ready.
+
+Warnings are enforced by the API, and financial changes plus checkpoint invalidation commit atomically. A confirmation applies to the exact request and ledger revision; intervening changes require fresh confirmation. Full SQLite backups preserve checkpoint history. Ledger JSON exports do not contain checkpoints; a JSON restore warns and invalidates all existing checkpoints, since the replaced books need reconciliation again.
+
 ## Transaction edit log
 
 Transactions have one internal `modified_at` timestamp. New additions, real edits, Inbox approvals and undo operations set it to the current UTC time; unchanged saves and retries preserve it. Existing entries are initialized from their transaction date at midnight in India time. This metadata is absent from forms and public ledger JSON; it does not change transaction dates or reports. Full SQLite backups preserve it. Historical snapshot imports and manual JSON restores initialize it from the transaction date, since ledger JSON does not contain this metadata.

@@ -1,3 +1,4 @@
+import { protectCheckpoint, protectedDatabase } from "./checkpoints";
 import type { LedgerDatabase } from "../db/sqlite";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { AccountWrite, CategoryWrite, PersonWrite } from "../../shared/contracts";
@@ -35,7 +36,14 @@ export async function updateBalanceLedger(
       400,
       `Opening date cannot be after the first transaction (${earliest.date.split("-").reverse().join("-")}).`,
     );
-  const [updated, rows] = await db.batch([
+  const financialChange =
+    existing.openingBalance !== input.openingBalance || existing.openedOn !== input.openedOn;
+  const protection = await protectCheckpoint(
+    binding,
+    financialChange ? [existing.openedOn, input.openedOn].sort()[0] : undefined,
+  );
+  const guardedDb = createDatabase(protectedDatabase(binding, protection));
+  const [updated, rows] = await guardedDb.batch([
     db
       .update(ledgers)
       .set({
@@ -163,7 +171,23 @@ export async function deleteLedger(binding: LedgerDatabase, id: string) {
     throw new ApiError(404, "This ledger no longer exists. Reload your ledger.");
   const db = createDatabase(binding);
   // Guard the deletion itself, including unposted entries and display references.
-  const [deleted, rows] = await db.batch([
+  const blocked = await binding
+    .prepare(
+      `SELECT 1 WHERE
+    EXISTS(SELECT 1 FROM journal_lines WHERE ledger_id=?) OR
+    EXISTS(SELECT 1 FROM transactions WHERE account_id=? OR to_account_id=?) OR
+    EXISTS(SELECT 1 FROM ledgers WHERE parent_id=?)`,
+    )
+    .bind(id, id, id, id)
+    .first();
+  if (blocked) throw new ApiError(409, "Only ledgers with no entries or child categories can be deleted.");
+  const balanceLedger = [...catalog.accounts, ...catalog.people].find((record) => record.id === id);
+  const protection = await protectCheckpoint(
+    binding,
+    balanceLedger?.openingBalance ? balanceLedger.openedOn : undefined,
+  );
+  const guardedDb = createDatabase(protectedDatabase(binding, protection));
+  const [deleted, rows] = await guardedDb.batch([
     db
       .delete(ledgers)
       .where(

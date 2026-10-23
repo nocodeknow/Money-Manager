@@ -1,4 +1,16 @@
-import { importSettingsSchema, importPreferencesSchema, type ImportSettings, type ImportPreferences } from "../../shared/inbox";
+import {
+  checkpointPageSchema,
+  checkpointWarningSchema,
+  type CheckpointPage,
+  type CheckpointWrite,
+} from "../../shared/checkpoints";
+import { confirmCheckpoint, CHECKPOINT_CHANGED_EVENT } from "../lib/checkpoint-confirmation";
+import {
+  importSettingsSchema,
+  importPreferencesSchema,
+  type ImportSettings,
+  type ImportPreferences,
+} from "../../shared/inbox";
 import { historyPageSchema, type HistoryPage } from "../../shared/history";
 import {
   inboxResponseSchema,
@@ -34,6 +46,8 @@ import type { Account, Person, Transaction } from "../types";
 export interface FrontendRepository {
   /** Optional preloaded snapshot for tests or an explicitly provided initial render. */
   initialSnapshot?: AppState;
+  loadCheckpoints: () => Promise<CheckpointPage>;
+  createCheckpoint: (input: CheckpointWrite) => Promise<CheckpointPage>;
   loadSnapshot: () => Promise<AppState>;
   loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
   undoTransactionChange: (id: number) => Promise<AppState>;
@@ -60,7 +74,13 @@ export interface FrontendRepository {
 }
 
 export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(...args)): FrontendRepository {
-  async function request<T>(path: string, method = "GET", body?: unknown, timeout = 15_000): Promise<T> {
+  async function request<T>(
+    path: string,
+    method = "GET",
+    body?: unknown,
+    timeout = 15_000,
+    checkpointToken?: string,
+  ): Promise<T> {
     let response: Response;
     try {
       response = await fetcher(`/api${path}`, {
@@ -68,17 +88,20 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
         cache: "no-store",
         credentials: "same-origin",
         signal: AbortSignal.timeout(timeout),
-        ...(body === undefined
-          ? {}
-          : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+        headers: {
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+          ...(checkpointToken ? { "X-Checkpoint-Confirmation": checkpointToken } : {}),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     } catch {
       throw new Error("Could not reach your ledger. Check the connection and retry.");
     }
     if (!response.ok) {
       let message = "The ledger request failed. Please retry.";
+      let result: unknown;
       try {
-        const result: unknown = await response.json();
+        result = await response.json();
         if (
           typeof result === "object" &&
           result !== null &&
@@ -89,8 +112,21 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
       } catch {
         /* A proxy or unavailable local API may return HTML. */
       }
+      if (response.status === 409 && typeof result === "object" && result && "checkpointWarning" in result) {
+        const warning = checkpointWarningSchema.safeParse(result.checkpointWarning);
+        if (warning.success) {
+          if (checkpointToken)
+            throw new Error(
+              "Your books changed during confirmation. Try again to review the current checkpoint warning.",
+            );
+          if (!(await confirmCheckpoint(warning.data)))
+            throw new Error("Change cancelled. Your checkpoint and books are unchanged.");
+          return request<T>(path, method, body, timeout, warning.data.token);
+        }
+      }
       throw new Error(message);
     }
+    if (!["GET", "HEAD"].includes(method)) window.dispatchEvent(new Event(CHECKPOINT_CHANGED_EVENT));
     if (response.status === 204) return undefined as T;
     try {
       return (await response.json()) as T;
@@ -110,12 +146,13 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
       lines: tx.lines,
     });
   return {
-    loadTransactionHistory: async (cursor) => historyPageSchema.parse(
-      await request(`/transaction-history${cursor ? `?cursor=${cursor}` : ""}`),
-    ),
-    undoTransactionChange: async (id) => snapshotResponseSchema.parse(
-      await request(`/transaction-history/${id}/undo`, "POST", {}),
-    ),
+    loadCheckpoints: async () => checkpointPageSchema.parse(await request("/checkpoints")),
+    createCheckpoint: async (input) =>
+      checkpointPageSchema.parse(await request("/checkpoints", "POST", input)),
+    loadTransactionHistory: async (cursor) =>
+      historyPageSchema.parse(await request(`/transaction-history${cursor ? `?cursor=${cursor}` : ""}`)),
+    undoTransactionChange: async (id) =>
+      snapshotResponseSchema.parse(await request(`/transaction-history/${id}/undo`, "POST", {})),
     exportBackup: async () => parseBackup(await request("/backup", "GET", undefined, 45_000)),
     previewRestore: async (backup) =>
       restorePreviewSchema.parse(await request("/backup/preview", "POST", backup, 45_000)),
@@ -130,7 +167,10 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
       return parsed.data;
     },
     loadImportSettings: async () => importSettingsSchema.parse(await request("/import-settings")),
-    saveImportSettings: async (preferences) => importSettingsSchema.parse(await request("/import-settings", "PUT", importPreferencesSchema.parse(preferences))),
+    saveImportSettings: async (preferences) =>
+      importSettingsSchema.parse(
+        await request("/import-settings", "PUT", importPreferencesSchema.parse(preferences)),
+      ),
     syncInbox: async () => inboxSyncResponseSchema.parse(await request("/inbox/sync", "POST", {})),
     loadInbox: async () => inboxResponseSchema.parse(await request("/inbox")),
     approveInbox: async (id, tx) =>

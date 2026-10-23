@@ -21,6 +21,19 @@ export function memoryRepository(pending: InboxItem[] = []): FrontendRepository 
   return {
     initialSnapshot: structuredClone(fixture),
     loadSnapshot: async () => structuredClone(snapshot),
+    loadCheckpoints: async () => ({ checkpoints: [], revision: 0 }),
+    createCheckpoint: async (input) => ({
+      checkpoints: [
+        {
+          id: input.id,
+          date: input.date,
+          createdAt: new Date().toISOString(),
+          invalidatedAt: null,
+          invalidatedFrom: null,
+        },
+      ],
+      revision: input.expectedRevision + 1,
+    }),
     loadTransactionHistory: async () => ({
       entries: [],
       nextCursor: null,

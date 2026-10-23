@@ -253,3 +253,21 @@ export const inboxLocalReceipts = sqliteTable("inbox_local_receipts", {
   hash: text("hash").notNull(),
   owner: text("owner").notNull(),
 });
+
+export const reconciliationCheckpoints = sqliteTable(
+  "reconciliation_checkpoints",
+  {
+    id: text("id").primaryKey(),
+    date: text("date").notNull(),
+    createdAt: text("created_at").notNull(),
+    invalidatedAt: text("invalidated_at"),
+    invalidatedFrom: text("invalidated_from"),
+  },
+  (t) => [
+    check("checkpoint_date", sql`${t.date} >= '0001-01-01' AND date(${t.date}, '+0 days') IS ${t.date}`),
+    check("checkpoint_invalidation", sql`(${t.invalidatedAt} IS NULL) = (${t.invalidatedFrom} IS NULL)`),
+    uniqueIndex("checkpoints_valid_date")
+      .on(t.date)
+      .where(sql`${t.invalidatedAt} IS NULL`),
+  ],
+);

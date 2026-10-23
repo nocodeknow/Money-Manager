@@ -1,3 +1,11 @@
+import { createHash } from "node:crypto";
+import { checkpointWriteSchema } from "../shared/checkpoints";
+import {
+  checkpointContext,
+  CheckpointWarningError,
+  listCheckpoints,
+  createCheckpoint,
+} from "./api/checkpoints";
 import type { LedgerDatabase } from "./db/sqlite";
 export interface AppBindings {
   DB: LedgerDatabase;
@@ -53,6 +61,22 @@ app.use("/api/*", async (c, next) => {
       c.json({ error: backupPath ? "Backup must be no larger than 8 MiB." : "Request is too large." }, 413),
   })(c, next);
 });
+app.use("/api/*", async (c, next) => {
+  if (!["GET", "HEAD"].includes(c.req.method)) {
+    const requestKey = createHash("sha256")
+      .update(c.req.method + c.req.path + (await c.req.raw.clone().text()))
+      .digest("hex");
+    c.env = {
+      ...c.env,
+      DB: checkpointContext(c.env.DB, c.req.header("X-Checkpoint-Confirmation"), requestKey),
+    };
+  }
+  await next();
+});
+app.get("/api/checkpoints", async (c) => c.json(await listCheckpoints(c.env.DB)));
+app.post("/api/checkpoints", async (c) =>
+  c.json(await createCheckpoint(c.env.DB, checkpointWriteSchema.parse(await jsonBody(c.req.raw))), 201),
+);
 async function jsonBody(request: Request): Promise<unknown> {
   try {
     return await request.json();
@@ -158,6 +182,8 @@ app.post("/api/backup/restore", async (c) =>
 );
 app.notFound((c) => c.json({ error: "API route not found." }, 404));
 app.onError((error, c) => {
+  if (error instanceof CheckpointWarningError)
+    return c.json({ error: error.message, checkpointWarning: error.warning }, 409);
   if (error instanceof z.ZodError)
     return c.json({ error: error.issues[0]?.message ?? "Invalid request." }, 400);
   if (error instanceof ApiError) return c.json({ error: error.message }, error.status);

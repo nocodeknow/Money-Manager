@@ -206,3 +206,97 @@ it("includes prior split allocations in a person's opening balance, excluding en
   expect(within(table).getAllByRole("cell")[5]).toHaveTextContent("₹870");
   expect(screen.getByRole("status", { name: "Ledger opening balance" })).toHaveTextContent("₹770");
 });
+
+it.each([
+  ["acc_hdfc", "₹1,000.00", "Split", "text-red-11"],
+  ["per_friends", "₹700.00", "Split", "text-jade-11"],
+  ["per_alex", "₹300.00", "Split", "text-jade-11"],
+])("shows only %s's allocation of a split with multiple people", async (ledgerId, amount, badge, color) => {
+  apiRepository.initialSnapshot!.transactions.push({
+    id: "tx_split_people",
+    date: "2026-09-29",
+    type: "split",
+    description: "Two-person split",
+    amount: 1000,
+    accountId: "acc_hdfc",
+    source: "manual",
+    lines: [
+      { ledgerId: "acc_hdfc", debit: 0, credit: 1000 },
+      { ledgerId: "per_friends", debit: 700, credit: 0 },
+      { ledgerId: "per_alex", debit: 300, credit: 0 },
+    ],
+  });
+  mount(`/ledger?ledgerId=${ledgerId}&period=all`);
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  const row = within(table).getByRole("button", { name: "Two-person split" }).closest("tr")!;
+  const cells = within(row).getAllByRole("cell");
+  expect(cells[3]).toHaveTextContent(badge);
+  expect(cells[4].textContent).toBe(amount);
+  expect(within(cells[4]).getByText(amount)).toHaveClass(color);
+});
+
+it.each([
+  ["per_friends", "Transfer", "₹100.00", "text-jade-11"],
+  ["per_alex", "Transfer", "₹100.00", "text-red-11"],
+])("shows color-coded transfer amounts from %s's perspective", async (ledgerId, badge, amount, color) => {
+  mount(`/ledger?ledgerId=${ledgerId}&period=all`);
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  const row = within(table).getByRole("button", { name: "Shared settlement" }).closest("tr")!;
+  const cells = within(row).getAllByRole("cell");
+  expect(cells[3]).toHaveTextContent(badge);
+  expect(cells[4].textContent).toBe(amount);
+  expect(within(cells[4]).getByText(amount)).toHaveClass(color);
+});
+
+it("searches and sorts the selected split share rather than the full entry total", async () => {
+  const transfer = apiRepository.initialSnapshot!.transactions.find((t) => t.id === "tx_transfer")!;
+  transfer.amount = 800;
+  transfer.lines = transfer.lines.map((line) => ({
+    ...line,
+    debit: line.debit > 0 ? 800 : 0,
+    credit: line.credit > 0 ? 800 : 0,
+  }));
+  mount("/ledger?ledgerId=per_friends&period=all&sort=amount&order=asc");
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  expect(
+    within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell")[4].textContent),
+  ).toEqual(["₹770.00", "₹800.00"]);
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("searchbox", { name: "Search transactions" }), "770");
+  expect(within(table).getByText("Shared dinner")).toBeInTheDocument();
+  await user.clear(screen.getByRole("searchbox", { name: "Search transactions" }));
+  await user.type(screen.getByRole("searchbox", { name: "Search transactions" }), "1000");
+  expect(screen.queryByRole("table", { name: "Ledger" })).not.toBeInTheDocument();
+});
+
+it("retains full split totals and generic transfer badges in Transactions", async () => {
+  mount("/transactions");
+  const table = await screen.findByRole("table", { name: "Transactions" });
+  const split = within(table).getByRole("button", { name: "Shared dinner" }).closest("tr")!;
+  expect(within(split).getAllByRole("cell")[3].textContent).toBe("Split");
+  expect(within(split).getAllByRole("cell")[4].textContent).toBe("₹1,000.00");
+  const transfer = within(table).getByRole("button", { name: "Shared settlement" }).closest("tr")!;
+  expect(within(transfer).getAllByRole("cell")[3].textContent).toBe("Transfer");
+  expect(within(transfer).getAllByRole("cell")[4].textContent).toBe("₹100.00");
+});
+
+it.each([
+  ["acc_hdfc", "Transfer", "₹100.00"],
+  ["acc_kotak", "Transfer", "₹100.00"],
+])("shows color-coded bank transfer amounts relative to %s", async (ledgerId, badge, amount) => {
+  const transfer = apiRepository.initialSnapshot!.transactions.find((t) => t.id === "tx_transfer")!;
+  transfer.accountId = "acc_hdfc";
+  transfer.toAccountId = "acc_kotak";
+  transfer.lines = [
+    { ledgerId: "acc_hdfc", debit: 0, credit: 100 },
+    { ledgerId: "acc_kotak", debit: 100, credit: 0 },
+  ];
+  mount(`/ledger?ledgerId=${ledgerId}&period=all`);
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  const row = within(table).getByRole("button", { name: "Shared settlement" }).closest("tr")!;
+  expect(within(row).getAllByRole("cell")[3]).toHaveTextContent(badge);
+  expect(within(row).getAllByRole("cell")[4].textContent).toBe(amount);
+});
