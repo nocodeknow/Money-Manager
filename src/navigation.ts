@@ -25,6 +25,7 @@ export const searchSchema = z.object({
   section: z.enum(settingsSectionIds).optional().catch(undefined),
   accountId: optionalString,
   ledgerId: optionalString,
+  pov: z.literal("person").optional().catch(undefined),
   selected: optionalString,
   type: z.enum(["all", "expense", "income", "transfer", "split"]).optional().catch(undefined),
   period: z.coerce

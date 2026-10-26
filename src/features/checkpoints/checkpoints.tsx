@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { ShieldCheck } from "lucide-react";
+import { cn } from "../../utils/cn";
 import { Link } from "@tanstack/react-router";
 import type { CheckpointPage } from "../../../shared/checkpoints";
 import { Button, Input, Modal } from "../../components/ui";
@@ -65,29 +67,53 @@ function useCheckpoints() {
   if (!value) throw new Error("CheckpointProvider is missing.");
   return value;
 }
-export function CheckpointStatus() {
+export function CheckpointStatus({ collapsed = false }: { collapsed?: boolean }) {
   const { page, error, refresh } = useCheckpoints();
   const current = page?.checkpoints.find((c) => !c.invalidatedAt);
-  return (
-    <div className="mb-4 flex justify-end text-xs text-sand-11">
-      {error ? (
-        <button type="button" onClick={() => void refresh()}>
-          Checkpoints unavailable · Retry
-        </button>
-      ) : (
-        <Link
-          to="/settings"
-          search={{ section: "checkpoints" }}
-          className="rounded px-2 py-1 hover:bg-sand-3 hover:text-teal-11"
-        >
-          {page
-            ? current
-              ? `Reconciled through ${fmtDate(current.date)}`
-              : "No checkpoint · Set checkpoint"
-            : "Loading checkpoint…"}
-        </Link>
-      )}
-    </div>
+  const status = error
+    ? "Unavailable · Retry"
+    : !page
+      ? "Loading…"
+      : current
+        ? `Through ${fmtDate(current.date)}`
+        : "Not reconciled";
+  const className = cn(
+    "group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-sand-11 hover:bg-sand-3 hover:text-sand-12 motion-interactive max-lg:justify-center max-lg:px-0",
+    collapsed && "justify-center px-0",
+  );
+  const content = (
+    <>
+      <ShieldCheck
+        className="size-5 shrink-0 text-sand-10 group-hover:text-sand-11"
+        strokeWidth={1.75}
+        aria-hidden
+      />
+      <span className={cn("min-w-0 max-lg:hidden", collapsed && "hidden")}>
+        <span className="block">Checkpoints</span>
+        <span className="block truncate text-[11px] font-normal text-sand-11">{status}</span>
+      </span>
+    </>
+  );
+  return error ? (
+    <button
+      type="button"
+      className={className}
+      onClick={() => void refresh()}
+      aria-label="Retry checkpoints"
+      title="Checkpoints unavailable · Retry"
+    >
+      {content}
+    </button>
+  ) : (
+    <Link
+      to="/settings"
+      search={{ section: "checkpoints" }}
+      className={className}
+      aria-label={`Checkpoints: ${status}`}
+      title={current ? `Reconciled through ${fmtDate(current.date)}` : "Checkpoints · Set checkpoint"}
+    >
+      {content}
+    </Link>
   );
 }
 export function CheckpointsCard() {

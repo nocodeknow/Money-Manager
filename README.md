@@ -88,7 +88,7 @@ Backup files support up to 8 MiB, 2,000 accounts, 2,000 people, 2,000 categories
 
 ## Reconciliation checkpoints
 
-Settings → Checkpoints marks the books reconciled through a date for the entire ledger. Review all accounts, people and transactions, choose the date, acknowledge reconciliation, then click **Mark checkpoint**. Pending Inbox entries through that date must be reviewed or discarded first. A small status link above each page shows the current checkpoint.
+Settings → Checkpoints marks the books reconciled through a date for the entire ledger. Review all accounts, people and transactions, choose the date, acknowledge reconciliation, then click **Mark checkpoint**. Pending Inbox entries through that date must be reviewed or discarded first. A Checkpoints link near the bottom of the sidebar shows the current checkpoint.
 
 Financial changes on or before the checkpoint require a separate warning confirmation: transaction additions (including Inbox approvals), edits, deletions, undo, and historical opening balance/date changes. Moving a transaction checks both its old and new dates. An unchanged save does not invalidate reconciliation. Cosmetic ledger changes do not roll checkpoints back.
 

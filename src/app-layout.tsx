@@ -12,7 +12,7 @@ import {
   Settings2,
   WalletCards,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import logo from "./assets/logo.svg";
 import { Button } from "./components/ui";
 import { pagePaths } from "./navigation";
@@ -135,42 +135,47 @@ function Shell() {
             const active = route.page === n.page;
             const Icon = n.icon;
             return (
-              <Link
-                key={n.page}
-                to={pagePaths[n.page]}
-                search={{}}
-                aria-label={n.label}
-                onClick={(event) => {
-                  if (
-                    event.button === 0 &&
-                    !event.metaKey &&
-                    !event.ctrlKey &&
-                    !event.shiftKey &&
-                    !event.altKey
-                  ) {
-                    event.preventDefault();
-                    navigate(n.page);
-                  }
-                }}
-                aria-current={active ? "page" : undefined}
-                title={n.label}
-                className={cn(
-                  "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium motion-interactive max-lg:justify-center max-lg:px-0",
-                  n.page === "settings" && "mt-auto",
-                  collapsed && "justify-center px-0",
-                  active ? "bg-teal-3 text-teal-12" : "text-sand-11 hover:bg-sand-3 hover:text-sand-12",
+              <Fragment key={n.page}>
+                {n.page === "settings" && (
+                  <div className="mt-auto mb-1">
+                    <CheckpointStatus collapsed={collapsed} />
+                  </div>
                 )}
-              >
-                <Icon
+                <Link
+                  to={pagePaths[n.page]}
+                  search={{}}
+                  aria-label={n.label}
+                  onClick={(event) => {
+                    if (
+                      event.button === 0 &&
+                      !event.metaKey &&
+                      !event.ctrlKey &&
+                      !event.shiftKey &&
+                      !event.altKey
+                    ) {
+                      event.preventDefault();
+                      navigate(n.page);
+                    }
+                  }}
+                  aria-current={active ? "page" : undefined}
+                  title={n.label}
                   className={cn(
-                    "size-5 shrink-0",
-                    active ? "text-teal-11" : "text-sand-10 group-hover:text-sand-11",
+                    "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium motion-interactive max-lg:justify-center max-lg:px-0",
+                    collapsed && "justify-center px-0",
+                    active ? "bg-teal-3 text-teal-12" : "text-sand-11 hover:bg-sand-3 hover:text-sand-12",
                   )}
-                  strokeWidth={1.75}
-                  aria-hidden
-                />
-                <span className={cn("max-lg:hidden", collapsed && "hidden")}>{n.label}</span>
-              </Link>
+                >
+                  <Icon
+                    className={cn(
+                      "size-5 shrink-0",
+                      active ? "text-teal-11" : "text-sand-10 group-hover:text-sand-11",
+                    )}
+                    strokeWidth={1.75}
+                    aria-hidden
+                  />
+                  <span className={cn("max-lg:hidden", collapsed && "hidden")}>{n.label}</span>
+                </Link>
+              </Fragment>
             );
           })}
         </nav>
@@ -178,7 +183,6 @@ function Shell() {
 
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
         <div key={route.page} className="anim-page mx-auto w-full max-w-[1280px] px-6 py-8 lg:px-10">
-          <CheckpointStatus />
           <Outlet />
         </div>
       </main>

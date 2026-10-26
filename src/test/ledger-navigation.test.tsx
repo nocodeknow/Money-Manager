@@ -1,7 +1,8 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import * as ledgerImage from "../lib/ledger-image";
 import { apiRepository } from "../data/repository";
 import { createAppRouter } from "../router";
 import { TODAY, addDays, fmtDate } from "../lib/format";
@@ -299,4 +300,101 @@ it.each([
   const row = within(table).getByRole("button", { name: "Shared settlement" }).closest("tr")!;
   expect(within(row).getAllByRole("cell")[3]).toHaveTextContent(badge);
   expect(within(row).getAllByRole("cell")[4].textContent).toBe(amount);
+});
+
+it("toggles a person's view with mirrored balances, colors and only relevant columns", async () => {
+  const { router } = mount("/ledger?ledgerId=per_alex&period=all");
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  const user = userEvent.setup();
+  const toggle = screen.getByRole("switch", { name: "Person’s view" });
+  expect(toggle).toHaveAttribute("aria-checked", "false");
+  await user.click(toggle);
+  expect(router.state.location.search.pov).toBe("person");
+  expect(
+    within(table)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent),
+  ).toEqual(["Date", "Description", "Amount", "Running balance"]);
+  expect(screen.getByRole("status", { name: "Ledger opening balance" })).toHaveTextContent("₹100.00");
+  const row = within(table).getByRole("button", { name: "Shared settlement" }).closest("tr")!;
+  const cells = within(row).getAllByRole("cell");
+  expect(cells[2].textContent).toBe("₹100.00");
+  expect(within(cells[2]).getByText("₹100.00")).toHaveClass("text-jade-11");
+  expect(cells[3].textContent).toBe("₹200.00");
+  expect(within(table).queryByText("Friends")).not.toBeInTheDocument();
+  await user.click(toggle);
+  expect(within(table).getAllByRole("columnheader")).toHaveLength(6);
+  const restored = within(row).getAllByRole("cell");
+  expect(within(restored[4]).getByText("₹100.00")).toHaveClass("text-red-11");
+  expect(restored[5].textContent).toBe("−₹200.00");
+});
+
+it("loads a person's saved view using only their split share and retains date-range balances", async () => {
+  mount("/ledger?ledgerId=per_friends&period=custom&from=2026-09-28&to=2026-09-28&pov=person");
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  expect(screen.getByRole("switch", { name: "Person’s view" })).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByRole("status", { name: "Ledger opening balance" })).toHaveTextContent("−₹770.00");
+  const cells = within(table).getAllByRole("cell");
+  expect(cells[2].textContent).toBe("₹100.00");
+  expect(within(cells[2]).getByText("₹100.00")).toHaveClass("text-red-11");
+  expect(cells[3].textContent).toBe("−₹870.00");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "All time" }));
+  const split = within(table).getByRole("button", { name: "Shared dinner" }).closest("tr")!;
+  const splitCells = within(split).getAllByRole("cell");
+  expect(splitCells[2].textContent).toBe("₹770.00");
+  expect(within(splitCells[2]).getByText("₹770.00")).toHaveClass("text-red-11");
+  expect(splitCells[3].textContent).toBe("−₹770.00");
+  await user.click(screen.getByRole("button", { name: "Ledger account or person" }));
+  await user.click(screen.getByRole("option", { name: "HDFC" }));
+  expect(screen.queryByRole("switch", { name: "Person’s view" })).not.toBeInTheDocument();
+  expect(within(table).getAllByRole("columnheader")).toHaveLength(6);
+});
+
+it("ignores person view for account ledgers and Transactions", async () => {
+  mount("/ledger?ledgerId=acc_hdfc&period=all&pov=person");
+  const table = await screen.findByRole("table", { name: "Ledger" });
+  expect(within(table).getAllByRole("columnheader")).toHaveLength(6);
+  const lunch = within(table).getByRole("button", { name: "Lunch" }).closest("tr")!;
+  expect(within(within(lunch).getAllByRole("cell")[4]).getByText("₹10.01")).toHaveClass("text-red-11");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("link", { name: "Transactions" }));
+  const daybook = await screen.findByRole("table", { name: "Transactions" });
+  expect(within(daybook).getAllByRole("columnheader")).toHaveLength(5);
+  expect(screen.queryByRole("switch", { name: "Person’s view" })).not.toBeInTheDocument();
+});
+
+it("copies every filtered entry in the selected person's perspective with one click", async () => {
+  const template = apiRepository.initialSnapshot!.transactions.find((entry) => entry.id === "tx_split")!;
+  apiRepository.initialSnapshot!.transactions = Array.from({ length: 30 }, (_, index) => ({
+    ...template,
+    id: `image_${String(index).padStart(2, "0")}`,
+    description: `Dinner ${index}`,
+  }));
+  const exporter = vi.spyOn(ledgerImage, "copyLedgerImage").mockResolvedValue();
+  try {
+    mount("/ledger?ledgerId=per_friends&period=all&pov=person");
+    const table = await screen.findByRole("table", { name: "Ledger" });
+    expect(within(table).getAllByRole("row")).toHaveLength(26);
+    expect(screen.queryByText(/Positive balance:/)).not.toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Copy image" }));
+    expect(exporter).toHaveBeenCalledTimes(1);
+    const statement = exporter.mock.calls[0][0];
+    expect(statement).toMatchObject({
+      name: "Friends",
+      personView: true,
+      openingBalance: -0,
+      period: "All time",
+    });
+    expect(statement.rows).toHaveLength(30);
+    expect(statement.rows[0]).toMatchObject({ amount: -770, balance: -770 });
+    expect(statement.rows[29]).toMatchObject({ amount: -770, balance: -23100 });
+    await user.type(screen.getByRole("searchbox"), "Dinner 29");
+    await user.click(screen.getByRole("button", { name: "Copy image" }));
+    expect(exporter.mock.calls[1][0].rows).toHaveLength(1);
+    expect(exporter.mock.calls[1][0].rows[0]).toMatchObject({ description: "Dinner 29", balance: -23100 });
+  } finally {
+    exporter.mockRestore();
+  }
 });
