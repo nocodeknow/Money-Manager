@@ -128,7 +128,7 @@ it("closes a dropdown before its parent dialog when Escape is pressed", async ()
   expect(screen.getByRole("dialog", { name: "Nested controls" })).toBeInTheDocument();
 });
 
-it("uses a native date input and rejects dates outside its bounds", async () => {
+it("accepts displayed dates and rejects dates outside its bounds", async () => {
   const { DatePicker } = await import("../components/ui/date-picker");
   function Example() {
     const [value, setValue] = useState("2024-02-28");
@@ -141,17 +141,15 @@ it("uses a native date input and rejects dates outside its bounds", async () => 
   }
   render(<Example />);
   const input = screen.getByLabelText("Date");
-  expect(input).toHaveAttribute("type", "date");
-  expect(input).toHaveAttribute("min", "2024-02-01");
-  expect(input).toHaveAttribute("max", "2024-03-01");
-  fireEvent.change(input, { target: { value: "2024-02-29" } });
+  expect(input).toHaveAttribute("placeholder", "DD-MM-YYYY");
+  fireEvent.change(input, { target: { value: "29-02-2024" } });
   expect(screen.getByLabelText("Stored date")).toHaveTextContent("2024-02-29");
-  fireEvent.change(input, { target: { value: "2024-03-02" } });
+  fireEvent.change(input, { target: { value: "02-03-2024" } });
   expect(input).toHaveAttribute("aria-invalid", "true");
   expect(screen.getByLabelText("Stored date")).toBeEmptyDOMElement();
 });
 
-it("applies and clears a range using native date inputs", async () => {
+it("applies and clears a range using displayed dates", async () => {
   const { DateRangePicker } = await import("../components/ui/date-range-picker");
   function Example() {
     const [range, setRange] = useState({ from: "", to: "" });
@@ -170,7 +168,9 @@ it("applies and clears a range using native date inputs", async () => {
   await user.click(trigger);
   expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-05-18" } });
-  expect(screen.getByLabelText("To")).toHaveAttribute("min", "2026-05-18");
+  fireEvent.change(screen.getByLabelText("To"), { target: { value: "17-05-2026" } });
+  expect(screen.getByLabelText("To")).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-06-17" } });
   expect(screen.getByLabelText("Stored range")).toHaveTextContent("/");
   await user.click(screen.getByRole("button", { name: "Apply" }));
@@ -182,13 +182,13 @@ it("applies and clears a range using native date inputs", async () => {
   expect(trigger).toHaveTextContent("Choose dates");
 });
 
-it("rejects future dates in the native date field even without a max", async () => {
+it("rejects future dates even without a max", async () => {
   const { DatePicker } = await import("../components/ui/date-picker");
   const { TODAY, addDays } = await import("../lib/format");
   const onChange = vi.fn();
   render(<DatePicker label="Date" value="" onChange={onChange} />);
   const input = screen.getByLabelText("Date");
-  expect(input).toHaveAttribute("max", TODAY);
+  expect(input).toHaveAttribute("placeholder", "DD-MM-YYYY");
   fireEvent.change(input, { target: { value: addDays(TODAY, 1) } });
   expect(input).toHaveAttribute("aria-invalid", "true");
   expect(onChange).toHaveBeenLastCalledWith("");

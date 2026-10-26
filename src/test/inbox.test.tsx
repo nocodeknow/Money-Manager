@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { fmtDate } from "../lib/format";
 import type { InboxItem } from "../../shared/inbox";
 import { StoreProvider } from "../store";
 import { DialogProvider } from "../providers/dialogs";
@@ -48,7 +49,7 @@ it.each(["debit", "credit"] as const)(
     const amount = screen.getByRole("textbox", { name: "Amount (INR)" });
     expect(amount).toHaveValue("1250.5");
     expect(amount).not.toBeDisabled();
-    expect(screen.getAllByLabelText("Date")[0]).toHaveValue(item.date);
+    expect(screen.getAllByLabelText("Date")[0]).toHaveValue(fmtDate(item.date));
     await user.click(screen.getByRole("button", { name: "Approve transaction" }));
     expect(screen.queryByText("Enter your own description before approving.")).toBeNull();
     expect(approve).not.toHaveBeenCalled();

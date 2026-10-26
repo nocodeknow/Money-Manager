@@ -145,8 +145,7 @@ it("applies a custom Ledger date range without resetting the running balance", a
   await user.click(screen.getByRole("button", { name: "Choose date range" }));
   fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-09-26" } });
   fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-09-26" } });
-  expect(screen.getByLabelText("To")).toHaveAttribute("min", "2026-09-26");
-  expect(screen.getByLabelText("To")).toHaveAttribute("max", TODAY);
+  expect(screen.getByLabelText("To")).toHaveValue("26-09-2026");
   await user.click(screen.getByRole("button", { name: "Apply" }));
   const table = await screen.findByRole("table", { name: "Ledger" });
   expect(within(table).getAllByRole("row")).toHaveLength(2);

@@ -1,12 +1,12 @@
 import { type LucideIcon } from "lucide-react";
-import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { useId, type ComponentProps, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { cn } from "../../utils/cn";
 import { FieldContext, useField } from "./field-context";
 
 export const inputCls =
   "motion-field h-9 w-full rounded-lg border border-sand-7 bg-surface px-3 text-sm text-sand-12 placeholder:text-sand-10 hover:border-sand-8 focus:border-teal-9 focus:outline-2 focus:outline-teal-9/40 disabled:bg-sand-3 disabled:text-sand-10 disabled:cursor-not-allowed aria-[invalid=true]:border-red-9";
 
-export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...rest }: ComponentProps<"input">) {
   const field = useField();
   return (
     <input

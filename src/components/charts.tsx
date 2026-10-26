@@ -54,7 +54,7 @@ export function CashflowChart({ data, height = 288 }: { data: MonthFlow[]; heigh
   const showLabels = band >= 84;
   const cx = (i: number) => m.left + band * i + band / 2;
   const netPath = data.map((d, i) => `${i === 0 ? "M" : "L"}${cx(i)},${y(d.net)}`).join(" ");
-  const h = hover !== null ? data[hover] : null;
+  const h = (hover !== null ? data[hover] : null) ?? data.at(-1);
 
   return (
     <div>
@@ -70,6 +70,28 @@ export function CashflowChart({ data, height = 288 }: { data: MonthFlow[]; heigh
           <circle cx="7" cy="7" r="3.5" className="fill-surface stroke-teal-11" strokeWidth="2" />
         </LegendItem>
       </div>
+      {h && (
+        <div
+          role="region"
+          aria-label="Monthly cash flow details"
+          aria-live="polite"
+          aria-atomic="true"
+          className="mb-3 grid grid-cols-2 gap-x-5 gap-y-3 rounded-lg border border-sand-5 bg-sand-2 px-4 py-3 text-[13px] sm:grid-cols-4 xl:grid-cols-[minmax(140px,1fr)_repeat(4,minmax(0,1fr))]"
+        >
+          <div className="col-span-2 sm:col-span-4 xl:col-span-1">
+            <p className="text-xs text-sand-11">{hover !== null ? "Selected month" : "Latest month"}</p>
+            <p className="mt-1 font-semibold text-sand-12">{monthLabel(h.month)}</p>
+          </div>
+          <ChartMetric label="Income" value={inr(h.income)} cls="text-jade-11" />
+          <ChartMetric label="Expenses" value={inr(h.expense)} cls="text-violet-11" />
+          <ChartMetric label="Net savings" value={inr(h.net, { sign: true })} cls="text-teal-11" />
+          <ChartMetric
+            label="Savings rate"
+            value={h.income > 0 ? pct(h.net / h.income) : "—"}
+            cls="text-sand-12"
+          />
+        </div>
+      )}
       <div ref={ref} className="relative w-full">
         <svg
           width={w}
@@ -194,25 +216,6 @@ export function CashflowChart({ data, height = 288 }: { data: MonthFlow[]; heigh
             />
           ))}
         </svg>
-        {h && hover !== null && (
-          <div
-            className="pointer-events-none absolute z-10 w-52 rounded-lg border border-sand-6 bg-surface p-3 text-[13px] shadow-pop"
-            style={{
-              left: Math.min(Math.max(cx(hover) - 104, 0), Math.max(0, w - 208)),
-              top: 0,
-            }}
-          >
-            <p className="mb-1.5 font-semibold text-sand-12">{monthLabel(h.month)}</p>
-            <TipRow label="Income" value={inr(h.income)} cls="text-jade-11" />
-            <TipRow label="Expenses" value={inr(h.expense)} cls="text-violet-11" />
-            <TipRow label="Net savings" value={inr(h.net, { sign: true })} cls="text-teal-11" />
-            <TipRow
-              label="Savings rate"
-              value={h.income > 0 ? pct(h.net / h.income) : "—"}
-              cls="text-sand-12"
-            />
-          </div>
-        )}
       </div>
       <table className="sr-only">
         <caption>Monthly cash flow</caption>
@@ -250,11 +253,11 @@ function LegendItem({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-function TipRow({ label, value, cls }: { label: string; value: string; cls: string }) {
+function ChartMetric({ label, value, cls }: { label: string; value: string; cls: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-0.5">
-      <span className="text-sand-11">{label}</span>
-      <span className={`font-medium tabular-nums ${cls}`}>{value}</span>
+    <div className="min-w-0">
+      <p className="text-xs text-sand-11">{label}</p>
+      <p className={`mt-1 break-words font-semibold tabular-nums ${cls}`}>{value}</p>
     </div>
   );
 }

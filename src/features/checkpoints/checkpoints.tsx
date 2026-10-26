@@ -3,7 +3,8 @@ import { ShieldCheck } from "lucide-react";
 import { cn } from "../../utils/cn";
 import { Link } from "@tanstack/react-router";
 import type { CheckpointPage } from "../../../shared/checkpoints";
-import { Button, Input, Modal } from "../../components/ui";
+import { Button, Modal } from "../../components/ui";
+import { DatePicker } from "../../components/ui/date-picker";
 import { SettingsSection } from "../settings/settings-section";
 import { useLedgerStore } from "../../store";
 import { fmtDate } from "../../lib/format";
@@ -177,14 +178,14 @@ export function CheckpointsCard() {
           <label htmlFor="checkpoint-date" className="text-sm font-medium">
             Reconciled through
           </label>
-          <Input
+          <DatePicker
             id="checkpoint-date"
-            type="date"
+            label="Reconciled through"
             value={date}
             max={today}
             disabled={busy}
-            onChange={(e) => {
-              setDate(e.target.value);
+            onChange={(value) => {
+              setDate(value);
               setAcknowledged(false);
               setNotice("");
               requestId.current = crypto.randomUUID();
