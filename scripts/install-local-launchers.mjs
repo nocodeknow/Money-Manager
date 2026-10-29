@@ -65,6 +65,7 @@ Icon=money-manager-local
 Terminal=false
 Categories=Office;Finance;
 StartupNotify=false
+StartupWMClass=money-manager
 `,
 );
 await rm(join(applications, "money-manager-stop.desktop"), { force: true });

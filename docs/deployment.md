@@ -12,7 +12,7 @@ npm run build
 npm start
 ```
 
-The laptop desktop launcher currently runs Vite hot reload on port 46382 and the watched API on port 46381 in a systemd user service. The standard production launcher builds on a fresh start. Its existing Start/Open/Stop controls remain available. It starts on demand and stops at desktop logout. Keep the laptop awake while other devices use the app.
+The laptop desktop launcher currently runs Vite hot reload on port 46382 and the watched API on port 46381 in a systemd user service. The standard production launcher builds on a fresh start. Opening the launcher starts the service and a dedicated Brave app window automatically. Native Brave and the `com.brave.Browser` Flatpak are supported. Closing its control window stops the service; closing only the Brave app window does not. Open/Stop controls remain available. It also stops at desktop logout. Keep the laptop awake while other devices use the app.
 
 Copy `.env.example` to `.env` for a new installation. The migrated laptop already has `.env`, including the existing Sheets URL and `HOST=0.0.0.0`. That host setting listens on all IPv4 interfaces, including the home network. Use `HOST=127.0.0.1` for access only on this laptop. `PORT` defaults to 46381. `npm run start:lan` explicitly enables network listening.
 

@@ -8,18 +8,32 @@ if [[ "${2:-}" == --dev ]]; then export MONEY_MANAGER_DEV=1; fi
 if [[ "${MONEY_MANAGER_DEV:-0}" == 1 || "${1:-}" == develop ]]; then port=46382; fi
 url="http://127.0.0.1:$port"
 
+# The dialog helper uses money-manager.desktop's identity for taskbar branding.
+dialog_script="$project_dir/scripts/launcher-dialog.py"
+
 notify() {
   if [[ "${MONEY_MANAGER_NO_GUI:-0}" != 1 ]]; then
-    notify-send --app-name='Money Manager' 'Money Manager' "$1" 2>/dev/null || true
+    notify-send --icon=money-manager-local --app-name='Money Manager' 'Money Manager' "$1" 2>/dev/null || true
   fi
 }
 
 fail() {
   printf '%s\n' "$1" >&2
   if [[ "${MONEY_MANAGER_NO_GUI:-0}" != 1 ]]; then
-    zenity --error --title='Money Manager' --text="$1" 2>/dev/null || true
+    /usr/bin/python3 "$dialog_script" --error --title='Money Manager' --text="$1" 2>/dev/null || true
   fi
   exit 1
+}
+
+open_app_window() {
+  # Brave can stay in the foreground when its runtime was not already running.
+  # Launch independently so the control window still owns service shutdown.
+  local log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/money-manager"
+  mkdir -p "$log_dir"
+  (
+    bash "$project_dir/scripts/open-app-window.sh" "$url" ||
+      notify "Brave could not open Money Manager. See $log_dir/browser.log."
+  ) </dev/null >>"$log_dir/browser.log" 2>&1 8>&- 9>&- &
 }
 
 ready() {
@@ -31,7 +45,7 @@ start_with_progress() {
   if systemctl --user is-active --quiet "$service" && ready; then
     return
   fi
-  zenity --progress --title='Money Manager' --text='Starting Money Manager...' \
+  /usr/bin/python3 "$dialog_script" --progress --title='Money Manager' --text='Starting Money Manager...' \
     --pulsate --no-cancel --width=380 </dev/null &
   local progress_pid=$!
   local result=0
@@ -45,6 +59,19 @@ case "${1:-manage}" in
   manage)
     systemctl --user show-environment >/dev/null 2>&1 ||
       fail 'Cannot reach your desktop session. Run this from your Linux Applications menu.'
+    # One control window owns this desktop session's service lifetime.
+    exec 8>"${XDG_RUNTIME_DIR:?}/money-manager-local-control.lock"
+    if ! flock --nonblock 8; then
+      notify 'The Money Manager control window is already open.'
+      exit 0
+    fi
+    start_with_progress
+    stop_on_close() {
+      MONEY_MANAGER_NO_GUI=1 bash "$project_dir/scripts/local-app.sh" stop 8>&-
+    }
+    trap stop_on_close EXIT
+    trap 'exit 0' TERM INT HUP
+    open_app_window
     while true; do
       if systemctl --user is-active --quiet "$service"; then
         state='Money Manager is running locally.'
@@ -55,14 +82,13 @@ case "${1:-manage}" in
       fi
       choice=''
       result=0
-      choice=$(zenity --question --title='Money Manager' --width=420 \
+      choice=$(/usr/bin/python3 "$dialog_script" --question --title='Money Manager' --width=420 \
         --icon=money-manager-local \
         --text="$state" \
-        --ok-label="$open_label" --cancel-label='Close' --extra-button='Stop App') || result=$?
+        --ok-label="$open_label" --cancel-label='Close & Stop' --extra-button='Stop App') || result=$?
       # Zenity extra buttons can return Cancel's status with the button label.
       if [[ "$choice" == 'Stop App' ]]; then
-        bash "$project_dir/scripts/local-app.sh" stop
-        exit
+        exit 0
       fi
       case "$result" in
         0) ;;
@@ -70,7 +96,7 @@ case "${1:-manage}" in
         *) fail 'The Money Manager control window could not open.' ;;
       esac
       start_with_progress
-      xdg-open "$url" || fail "The app is running. Open $url in your browser."
+      open_app_window
     done
     ;;
   develop)
@@ -131,7 +157,7 @@ case "${1:-manage}" in
       sleep 1
     done
     if [[ "${1:-open}" == open ]]; then
-      xdg-open "$url" 9>&- || fail "The app is running. Open $url in your browser."
+      open_app_window
     fi
     ;;
   *)
