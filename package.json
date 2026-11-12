@@ -42,7 +42,9 @@
     "cloud:deploy:staging": "npm run build && wrangler deploy --env staging",
     "cloud:deploy:production": "npm run build && wrangler deploy",
     "postinstall": "npm run cloud:types",
-    "cloud:auth:migrate:local": "wrangler d1 migrations apply AUTH_DB --local --env staging"
+    "cloud:auth:migrate:local": "wrangler d1 migrations apply AUTH_DB --local --env staging",
+    "cloud:build": "npm run check && wrangler deploy --env staging --dry-run --outdir .wrangler/dry-run",
+    "cloud:publish:staging": "wrangler d1 migrations apply DB --remote --env staging && wrangler d1 migrations apply AUTH_DB --remote --env staging && wrangler deploy --env staging"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.0",
