@@ -17,10 +17,11 @@ D1 Time Travel remains available, but an independent off-device backup schedule 
 - [x] Confirmed production D1 was empty and imported the complete ledger.
 - [x] Exported production, verified integrity and foreign keys, and matched all 14 original table row counts and SHA-256 hashes to the final snapshot.
 - [x] Applied separate production auth migrations.
-- [ ] Configure production Worker authentication secrets and Google callback URL.
-- [ ] Connect and verify production delivery through the Cloudflare GitHub App.
-- [ ] Enable the protected production route, verify sign-in and the signed-in ledger, then tell the owner to use production.
+- [x] Configure production Worker authentication secrets; Google accepted the production callback and proceeded to sign-in.
+- [x] Connect and verify production delivery through the Cloudflare GitHub App (build `7d5588f1-7a51-4aae-8ff9-ac5694888e38`, commit `0be56a7`).
+- [x] Enable the production route; verify configured session status, denied anonymous ledger access, Google flow and production D1 bindings.
+- [ ] Owner registers on production, sets the app password and confirms the signed-in ledger before resuming financial edits.
 
-Production database: `money-manager-production`. Private migration artifacts are in the ignored `private/cloudflare/2026-11-12T18-13-20.485Z/` directory. Do not commit financial exports. Production data is imported, but production access is not yet enabled. Until access verification is complete, keep local financial edits paused.
+Production database: `money-manager-production`. Private migration artifacts are in the ignored `private/cloudflare/2026-11-12T18-13-20.485Z/` directory. Do not commit financial exports. Production is live at `https://money-manager.sugusuganthan0000.workers.dev`. The staging URL still intentionally shows synthetic data. Keep local financial edits paused; after confirming production records, make all new live edits in production.
 
 Future code deployments must preserve D1 data. Never rerun the initial full SQL import on the active production database.
