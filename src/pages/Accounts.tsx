@@ -1,5 +1,15 @@
-import { ArrowRight, Info, Plus, UserPlus } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Info,
+  PiggyBank,
+  Plus,
+  UserPlus,
+  Wallet,
+} from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { MetricGrid } from "../components/ui/metric-card";
 import { LedgerStatement } from "../components/ledger-statement";
 import {
   AccountChip,
@@ -79,17 +89,31 @@ export default function Accounts() {
     <>
       <PageHeader title="Accounts & people" />
 
-      <div className="mb-6 grid gap-4 md:grid-cols-4">
-        <MetricCard
-          label="Net worth"
-          value={inr(nw.net)}
-          tone="teal"
-          className="border-teal-6 bg-teal-2"
-          hint="accounts + owed to you − you owe"
-        />
-        <MetricCard label="Accounts & cash" value={inr(nw.accounts)} />
-        <MetricCard label="Owed to you" value={`+${inr(nw.receivables)}`} tone="jade" hint="Receivables" />
-        <MetricCard label="You owe" value={`−${inr(nw.payables)}`} tone="red" hint="Payables" />
+      <div className="mb-5">
+        <MetricGrid>
+          <MetricCard
+            label="Net worth"
+            value={inr(nw.net)}
+            tone="teal"
+            icon={PiggyBank}
+            hint="accounts + owed to you − you owe"
+          />
+          <MetricCard label="Accounts & cash" value={inr(nw.accounts)} icon={Wallet} />
+          <MetricCard
+            label="Owed to you"
+            value={`+${inr(nw.receivables)}`}
+            tone="jade"
+            icon={ArrowDownLeft}
+            hint="Receivables"
+          />
+          <MetricCard
+            label="You owe"
+            value={`−${inr(nw.payables)}`}
+            tone="red"
+            icon={ArrowUpRight}
+            hint="Payables"
+          />
+        </MetricGrid>
       </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
