@@ -6,11 +6,11 @@ A desktop-first, light-theme, INR-only personal finance app for one user. The li
 
 Production: https://money-manager.sugusuganthan0000.workers.dev
 
-The original ledger has been imported and verified in production D1. Staging is a separate test app with synthetic records. See [Cloudflare rollout and recovery](docs/cloudflare.md) and [GitHub delivery](docs/github.md). The owner confirmed the signed-in production records on 13 November 2026; keep the original local database as a recovery artifact.
+The original ledger has been imported and verified in production D1. Development and tests use synthetic local records; there is one live cloud app. See [Cloudflare rollout and recovery](docs/cloudflare.md) and [GitHub delivery](docs/github.md). The owner confirmed the signed-in production records on 13 November 2026; keep the original local database as a recovery artifact.
 
 ## Everyday use
 
-Use the production URL above. Register through the approved Google account and set the production app password; staging registration is separate. Cloudflare is the sole writable source of truth for live financial records.
+Use the production URL above. Sign in with the approved Google account or the dedicated app password. Cloudflare is the sole writable source of truth for live financial records.
 
 ## Local development and legacy hosting
 
@@ -157,7 +157,7 @@ Colours use Radix-style twelve-step scales in `src/index.css`: sand neutrals, te
 - Other open browsers receive changes on reload; live synchronization is not implemented.
 - Desktop is the target; there is no dedicated mobile design.
 
-Run `npm run check` locally before pushing. Cloudflare Workers Builds runs the checks and deploys staging from the private GitHub repository; see [GitHub delivery](docs/github.md).
+Run `npm run check` locally before pushing. Cloudflare Workers Builds runs the checks and deploys the live app from `main` in the private GitHub repository; see [GitHub delivery](docs/github.md).
 
 The local readiness review is recorded in [docs/readiness.md](docs/readiness.md).
 

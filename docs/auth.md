@@ -35,21 +35,19 @@ Authorized JavaScript origins:
 
 ```text
 https://money-manager.sugusuganthan0000.workers.dev
-https://money-manager-staging.sugusuganthan0000.workers.dev
 ```
 
 Authorized redirect URIs:
 
 ```text
 https://money-manager.sugusuganthan0000.workers.dev/api/auth/callback/google
-https://money-manager-staging.sugusuganthan0000.workers.dev/api/auth/callback/google
 ```
 
 If Google's consent screen is in Testing mode, add the approved Gmail address as a test user. The app's own allowlist still applies independently of Google's test-user list.
 
 ## Configuration and migrations
 
-`wrangler.jsonc` defines the non-secret canonical URL and email allowlist separately for staging and production. Keep production and staging session secrets different. Store these three values as Worker secrets for each environment:
+`wrangler.jsonc` defines the live canonical URL and email allowlist. The laptop-only `local` environment uses separate test credentials. Store these three values as secrets on the live Worker:
 
 ```text
 BETTER_AUTH_SECRET       random secret of at least 32 characters
@@ -65,10 +63,7 @@ Use Wrangler's secret input or a protected, ignored bulk-secret file. Do not put
 # Local D1 auth schema
 npm run cloud:auth:migrate:local
 
-# Remote staging
-npx wrangler d1 migrations apply AUTH_DB --env staging --remote
-
-# Remote production, when preparing the production cutover
+# Production, when a new auth migration is needed
 npx wrangler d1 migrations apply AUTH_DB --remote
 ```
 
@@ -89,6 +84,8 @@ npm run cloud:dry-run
 
 Workers tests use signed test Google ID tokens and mock Google's token/certificate endpoints. They verify approved/unapproved/unverified identities, OAuth state replay, changed provider email, session tampering, expiry, revocation, zero database reads for cached session checks, fresh write/export checks, logout and rate limiting. Tests also exercise real password enrollment and sign-in inside the Workers runtime. No test credentials or test-only auth bypasses are deployed.
 
-The owner confirmed successful staging registration, dedicated app-password creation, Google sign-in and app-password sign-in on 12 November 2026. The deployed password-hashing smoke test also returned the expected credential rejection without a CPU-limit error. These checks are functional verification, not a latency benchmark. Production remains a separate rollout: preserve a fresh verified ledger backup, import and verify production data, apply auth migrations, configure its secrets, then enable the production route. No paid plan is enabled by this setup; free-tier CPU and database quotas still apply, including password hashing work.
+The owner confirmed successful staging registration, dedicated app-password creation, Google sign-in and app-password sign-in on 12 November 2026. The deployed password-hashing smoke test also returned the expected credential rejection without a CPU-limit error. These checks are functional verification, not a latency benchmark. The owner confirmed the real signed-in production ledger on 13 November 2026. Staging is now retired; production deploys directly from `main` after local and automated checks. No paid plan is enabled by this setup; free-tier CPU and database quotas still apply, including password hashing work.
 
 References: [Better Auth Cloudflare guide](https://better-auth.com/docs/guides/cloudflare), [Google provider](https://better-auth.com/docs/authentication/google), [password authentication](https://better-auth.com/docs/authentication/email-password), [session cache tradeoffs](https://better-auth.com/docs/concepts/session-management).
+
+The retired staging OAuth origin and callback can be removed from the Google OAuth client in Google Cloud Console. Keep the production origin and callback above. This optional cleanup does not affect the live sign-in flow.

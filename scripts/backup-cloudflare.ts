@@ -5,9 +5,8 @@ import { projectRoot } from "./local-database";
 import { SqliteDatabase } from "../server/db/sqlite";
 import { restoreCloudflareSql } from "./cloudflare-export";
 
-const environment = process.argv[2];
-if (environment !== "staging" && environment !== "production")
-  throw new Error("Usage: npm run cloud:backup -- staging|production");
+const environment = process.argv[2] ?? "production";
+if (environment !== "production") throw new Error("Usage: npm run cloud:backup -- production");
 const directory = resolve(
   process.env.MONEY_MANAGER_CLOUD_BACKUPS ?? resolve(projectRoot, "private/backups/cloudflare"),
 );
@@ -26,7 +25,6 @@ try {
       "--remote",
       "--output",
       output,
-      ...(environment === "staging" ? ["--env", "staging"] : []),
     ],
     { cwd: projectRoot, stdio: ["ignore", "pipe", "pipe"] },
   );

@@ -22,7 +22,7 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         remoteBindings: false,
-        wrangler: { configPath: "./wrangler.jsonc", environment: "staging" },
+        wrangler: { configPath: "./wrangler.jsonc", environment: "local" },
         miniflare: {
           d1Databases: ["DB", "EXPORT_DB"],
           bindings: {
