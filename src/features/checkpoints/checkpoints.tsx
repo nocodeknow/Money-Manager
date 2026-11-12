@@ -107,8 +107,7 @@ export function CheckpointStatus({ collapsed = false }: { collapsed?: boolean })
     </button>
   ) : (
     <Link
-      to="/settings"
-      search={{ section: "checkpoints" }}
+      to="/checkpoints"
       className={className}
       aria-label={`Checkpoints: ${status}`}
       title={current ? `Reconciled through ${fmtDate(current.date)}` : "Checkpoints · Set checkpoint"}

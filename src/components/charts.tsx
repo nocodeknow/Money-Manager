@@ -70,136 +70,139 @@ export function CashflowChart({ data, height = 288 }: { data: MonthFlow[]; heigh
           <circle cx="7" cy="7" r="3.5" className="fill-surface stroke-teal-11" strokeWidth="2" />
         </LegendItem>
       </div>
-      <div ref={ref} className="relative w-full min-w-0 overflow-x-auto scroll-thin">
-        <svg
-          width={w}
-          height={height}
-          role="img"
-          aria-label={`Monthly income, expenses and net savings for ${data.length} months`}
-          className="block overflow-visible"
-        >
-          <defs>
-            <pattern
-              id={`${pid}-hatch`}
-              width="6"
-              height="6"
-              patternUnits="userSpaceOnUse"
-              patternTransform="rotate(45)"
-            >
-              <rect width="6" height="6" className="fill-violet-9" />
-              <line x1="0" y1="0" x2="0" y2="6" stroke="white" strokeOpacity="0.55" strokeWidth="2.4" />
-            </pattern>
-          </defs>
-          {dom.ticks.map((t) => (
-            <g key={t}>
-              <line
-                x1={m.left}
-                x2={w - m.right}
-                y1={y(t)}
-                y2={y(t)}
-                className={t === 0 ? "stroke-sand-8" : "stroke-sand-5"}
-                strokeDasharray={t === 0 ? undefined : "3 4"}
-              />
-              <text
-                x={m.left - 10}
-                y={y(t)}
-                dy="0.32em"
-                textAnchor="end"
-                className="fill-sand-11 text-[11px] tabular-nums"
+      <div ref={ref} className="relative w-full min-w-0">
+        {/* Keep the popup outside the scroll container so overflow cannot clip it. */}
+        <div className="overflow-x-auto scroll-thin">
+          <svg
+            width={w}
+            height={height}
+            role="img"
+            aria-label={`Monthly income, expenses and net savings for ${data.length} months`}
+            className="block overflow-visible"
+          >
+            <defs>
+              <pattern
+                id={`${pid}-hatch`}
+                width="6"
+                height="6"
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(45)"
               >
-                {inrCompact(t)}
-              </text>
-            </g>
-          ))}
-          {data.map((d, i) => (
-            <g key={d.month}>
-              {hover === i && (
-                <rect
-                  x={m.left + band * i + 2}
-                  y={m.top - 6}
-                  width={band - 4}
-                  height={ih + 6}
-                  rx="8"
-                  className="fill-sand-3"
+                <rect width="6" height="6" className="fill-violet-9" />
+                <line x1="0" y1="0" x2="0" y2="6" stroke="white" strokeOpacity="0.55" strokeWidth="2.4" />
+              </pattern>
+            </defs>
+            {dom.ticks.map((t) => (
+              <g key={t}>
+                <line
+                  x1={m.left}
+                  x2={w - m.right}
+                  y1={y(t)}
+                  y2={y(t)}
+                  className={t === 0 ? "stroke-sand-8" : "stroke-sand-5"}
+                  strokeDasharray={t === 0 ? undefined : "3 4"}
                 />
-              )}
-              <rect
-                x={cx(i) - barW - 2}
-                y={y(d.income)}
-                width={barW}
-                height={Math.max(0, y(0) - y(d.income))}
-                rx="3"
-                className="fill-jade-9"
+                <text
+                  x={m.left - 10}
+                  y={y(t)}
+                  dy="0.32em"
+                  textAnchor="end"
+                  className="fill-sand-11 text-[11px] tabular-nums"
+                >
+                  {inrCompact(t)}
+                </text>
+              </g>
+            ))}
+            {data.map((d, i) => (
+              <g key={d.month}>
+                {hover === i && (
+                  <rect
+                    x={m.left + band * i + 2}
+                    y={m.top - 6}
+                    width={band - 4}
+                    height={ih + 6}
+                    rx="8"
+                    className="fill-sand-3"
+                  />
+                )}
+                <rect
+                  x={cx(i) - barW - 2}
+                  y={y(d.income)}
+                  width={barW}
+                  height={Math.max(0, y(0) - y(d.income))}
+                  rx="3"
+                  className="fill-jade-9"
+                />
+                <rect
+                  x={cx(i) + 2}
+                  y={y(d.expense)}
+                  width={barW}
+                  height={Math.max(0, y(0) - y(d.expense))}
+                  rx="3"
+                  fill={`url(#${pid}-hatch)`}
+                />
+                {showLabels && (
+                  <>
+                    <text
+                      x={cx(i) - barW / 2 - 2}
+                      y={y(d.income) - 6}
+                      textAnchor="middle"
+                      className="fill-jade-12 text-[10.5px] font-medium tabular-nums"
+                    >
+                      {inrCompact(d.income)}
+                    </text>
+                    <text
+                      x={cx(i) + barW / 2 + 2}
+                      y={y(d.expense) - 6}
+                      textAnchor="middle"
+                      className="fill-violet-12 text-[10.5px] font-medium tabular-nums"
+                    >
+                      {inrCompact(d.expense)}
+                    </text>
+                  </>
+                )}
+                <text x={cx(i)} y={height - 12} textAnchor="middle" className="fill-sand-11 text-[12px]">
+                  {monthLabelYear(d.month)}
+                </text>
+              </g>
+            ))}
+            <path d={netPath} fill="none" className="stroke-teal-11" strokeWidth="2" strokeLinejoin="round" />
+            {data.map((d, i) => (
+              <circle
+                key={d.month}
+                cx={cx(i)}
+                cy={y(d.net)}
+                r="4"
+                className="fill-surface stroke-teal-11"
+                strokeWidth="2"
               />
+            ))}
+            {data.map((d, i) => (
               <rect
-                x={cx(i) + 2}
-                y={y(d.expense)}
-                width={barW}
-                height={Math.max(0, y(0) - y(d.expense))}
-                rx="3"
-                fill={`url(#${pid}-hatch)`}
+                key={d.month}
+                x={m.left + band * i}
+                y={m.top - 6}
+                width={band}
+                height={ih + 6 + m.bottom}
+                fill="transparent"
+                tabIndex={0}
+                role="img"
+                aria-label={`${monthLabel(d.month)}: income ${inr(d.income)}, expenses ${inr(d.expense)}, net savings ${inr(d.net)}`}
+                onMouseEnter={() => setHover(i)}
+                onMouseLeave={() => setHover(null)}
+                onFocus={() => setHover(i)}
+                onBlur={() => setHover(null)}
+                className="outline-none focus-visible:stroke-teal-9 focus-visible:[stroke-width:2px]"
               />
-              {showLabels && (
-                <>
-                  <text
-                    x={cx(i) - barW / 2 - 2}
-                    y={y(d.income) - 6}
-                    textAnchor="middle"
-                    className="fill-jade-12 text-[10.5px] font-medium tabular-nums"
-                  >
-                    {inrCompact(d.income)}
-                  </text>
-                  <text
-                    x={cx(i) + barW / 2 + 2}
-                    y={y(d.expense) - 6}
-                    textAnchor="middle"
-                    className="fill-violet-12 text-[10.5px] font-medium tabular-nums"
-                  >
-                    {inrCompact(d.expense)}
-                  </text>
-                </>
-              )}
-              <text x={cx(i)} y={height - 12} textAnchor="middle" className="fill-sand-11 text-[12px]">
-                {monthLabelYear(d.month)}
-              </text>
-            </g>
-          ))}
-          <path d={netPath} fill="none" className="stroke-teal-11" strokeWidth="2" strokeLinejoin="round" />
-          {data.map((d, i) => (
-            <circle
-              key={d.month}
-              cx={cx(i)}
-              cy={y(d.net)}
-              r="4"
-              className="fill-surface stroke-teal-11"
-              strokeWidth="2"
-            />
-          ))}
-          {data.map((d, i) => (
-            <rect
-              key={d.month}
-              x={m.left + band * i}
-              y={m.top - 6}
-              width={band}
-              height={ih + 6 + m.bottom}
-              fill="transparent"
-              tabIndex={0}
-              role="img"
-              aria-label={`${monthLabel(d.month)}: income ${inr(d.income)}, expenses ${inr(d.expense)}, net savings ${inr(d.net)}`}
-              onMouseEnter={() => setHover(i)}
-              onMouseLeave={() => setHover(null)}
-              onFocus={() => setHover(i)}
-              onBlur={() => setHover(null)}
-              className="outline-none focus-visible:stroke-teal-9 focus-visible:[stroke-width:2px]"
-            />
-          ))}
-        </svg>
+            ))}
+          </svg>
+        </div>
         {h && hover !== null && (
           <div
             role="tooltip"
             className="pointer-events-none absolute z-10 w-52 rounded-lg border border-sand-6 bg-surface p-3 text-[13px] shadow-pop"
             style={{
-              left: Math.min(Math.max(cx(hover) - 104, 0), Math.max(0, w - 208)),
+              left: Math.min(Math.max(cx(hover) - 104, 0), Math.max(0, width - 208)),
               bottom: "calc(100% + 8px)",
             }}
           >

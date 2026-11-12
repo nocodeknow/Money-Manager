@@ -1,3 +1,5 @@
+import { ArrowDownLeft, ArrowUpRight, PiggyBank, Percent } from "lucide-react";
+import { MetricGrid } from "../../components/ui/metric-card";
 import { CashflowChart } from "../../components/charts";
 import { Card, CardHeader, MetricCard, Th } from "../../components/ui";
 import { TODAY, inr, monthLabel, pct, r2 } from "../../lib/format";
@@ -20,32 +22,36 @@ export function CashflowTab({
   const allRate = allIncome > 0 ? allNet / allIncome : NaN;
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 md:grid-cols-4">
+      <MetricGrid>
         <MetricCard
           label="Total income"
+          icon={ArrowDownLeft}
           value={inr(income)}
           tone="jade"
           hint={`${inr(income / flows.length)} / month avg`}
         />
         <MetricCard
           label="Total expenses"
+          icon={ArrowUpRight}
           value={inr(expense)}
           tone="violet"
           hint={`${inr(expense / flows.length)} / month avg`}
         />
         <MetricCard
           label="Net savings"
+          icon={PiggyBank}
           value={inr(net, { sign: true })}
           tone="teal"
           hint={`${inr(net / flows.length)} / month avg`}
         />
         <MetricCard
           label="Savings rate"
+          icon={Percent}
           value={isFinite(rate) ? pct(rate, 1) : "—"}
           tone="teal"
           hint="Net savings ÷ income"
         />
-      </div>
+      </MetricGrid>
 
       <Card>
         <CardHeader title="Monthly income, expenses & net savings" subtitle="All time" />

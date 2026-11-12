@@ -57,11 +57,7 @@ export default function Reports() {
           </div>
         }
       />
-      {!params.month && params.range !== "all" && period !== TODAY.slice(0, 7) && (
-        <p className="mb-5 text-sm text-sand-11">
-          No entries this month. Showing {monthLabel(period)}, the latest month with entries.
-        </p>
-      )}
+
       <Tabs
         idPrefix="reports"
         label="Report sections"

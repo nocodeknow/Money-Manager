@@ -3,6 +3,10 @@ import type { ReactNode } from "react";
 import { cn } from "../../utils/cn";
 import { Card } from "./card";
 
+export function MetricGrid({ children }: { children: ReactNode }) {
+  return <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
+}
+
 /** One spacing rhythm for dashboard, account and report summaries. */
 export function MetricCard({
   label,
@@ -31,7 +35,7 @@ export function MetricCard({
     red: { value: "text-red-11", icon: "bg-red-3 text-red-11" },
   }[tone];
   return (
-    <Card className={cn("p-5", className)}>
+    <Card className={cn("flex h-full min-h-36 flex-col p-5", className)}>
       <div className="flex min-h-7 items-center gap-2">
         {Icon && (
           <span

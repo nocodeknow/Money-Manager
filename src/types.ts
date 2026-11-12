@@ -62,4 +62,5 @@ export interface Transaction {
   lines: JournalLine[];
 }
 
-export type Page = "overview" | "inbox" | "transactions" | "ledger" | "reports" | "accounts" | "settings";
+export type Page =
+  "overview" | "inbox" | "transactions" | "ledger" | "reports" | "accounts" | "checkpoints" | "settings";

@@ -32,6 +32,11 @@ const root = createRootRoute({
 const routes = [
   createRoute({
     getParentRoute: () => root,
+    path: "/checkpoints",
+    component: lazyRouteComponent(() => import("./pages/Checkpoints")),
+  }),
+  createRoute({
+    getParentRoute: () => root,
     path: "/components",
     component: lazyRouteComponent(() => import("./pages/Components")),
   }),

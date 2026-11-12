@@ -13,7 +13,7 @@ it.each([
 ])("defaults %s to the latest month with entries", async (path, label) => {
   render(<RouterProvider router={createAppRouter(createMemoryHistory({ initialEntries: [path] }))} />);
   expect(await screen.findByRole("button", { name: label })).toHaveTextContent(monthLabel("2026-09"));
-  expect(screen.getByText(/No entries this month/)).toHaveTextContent("latest month with entries");
+  expect(screen.queryByText(/No entries this month/)).not.toBeInTheDocument();
 });
 
 it("retains an explicit All time report period across tabs", async () => {

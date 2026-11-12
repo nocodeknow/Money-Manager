@@ -130,7 +130,7 @@ export function CompactTxList({
                 className={cn("cursor-pointer transition-colors hover:bg-sand-2", rowClassName)}
               >
                 {showDate && (
-                  <td className="px-4 py-1.5 align-middle whitespace-nowrap text-xs text-sand-11 tabular-nums">
+                  <td className="px-4 py-1.5 align-middle whitespace-nowrap text-sm text-sand-11 tabular-nums">
                     {fmtDate(t.date)}
                   </td>
                 )}
@@ -142,7 +142,7 @@ export function CompactTxList({
                       onOpen(t.id);
                     }}
                     title={`${t.type !== "transfer" && t.type !== "split" ? `${categoryPath(t.categoryId, state.categories)} · ` : ""}${label(t)}${t.description.trim() ? ` ${t.description}` : ""}`}
-                    className="block w-full text-left text-[13px] leading-4 font-medium text-sand-12 hover:text-teal-11"
+                    className="block w-full text-left text-sm leading-5 font-medium text-sand-12 hover:text-teal-11"
                   >
                     <span className="min-w-0 line-clamp-2">
                       {t.type !== "transfer" && t.type !== "split" && (
@@ -150,15 +150,15 @@ export function CompactTxList({
                           {state.categories.find((category) => category.id === t.categoryId) && (
                             <CategoryChip
                               category={state.categories.find((category) => category.id === t.categoryId)!}
-                              className="mr-1 inline-flex size-4 align-middle"
+                              className="mr-1 inline-flex size-6 align-middle"
                             />
                           )}
                           {`${categoryPath(t.categoryId, state.categories)} · `}
                         </>
                       )}
-                      <AccountLabel tx={t} />
+                      <AccountLabel tx={t} transactionIcons />
                       {t.description.trim() && (
-                        <span className="ml-2 text-xs font-normal text-sand-11"> {t.description}</span>
+                        <span className="ml-2 text-sm font-normal text-sand-11"> {t.description}</span>
                       )}
                     </span>
                   </button>

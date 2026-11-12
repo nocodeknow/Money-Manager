@@ -1,4 +1,3 @@
-import { CheckpointsCard } from "../checkpoints/checkpoints";
 import { ImportMethodsCard } from "./import-methods";
 import { useNavigate } from "@tanstack/react-router";
 import { Archive, Wallet, Users, Tags, ShieldCheck, SlidersHorizontal, type LucideIcon } from "lucide-react";
@@ -30,7 +29,6 @@ const sections: {
     icon: SlidersHorizontal,
     panel: ImportMethodsCard,
   },
-  { id: "checkpoints", label: "Checkpoints", group: "Ledger", icon: ShieldCheck, panel: CheckpointsCard },
   { id: "backup", label: "Backup and restore", group: "Data", icon: Archive, panel: BackupCard },
 ];
 const groups = [...new Set(sections.map((section) => section.group))];

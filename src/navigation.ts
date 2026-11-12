@@ -58,6 +58,7 @@ export const pagePaths = {
   ledger: "/ledger",
   reports: "/reports",
   accounts: "/accounts",
+  checkpoints: "/checkpoints",
   settings: "/settings",
 } as const;
 
@@ -75,6 +76,7 @@ function useNavigationController() {
       ledger: "Ledger",
       reports: "Reports",
       accounts: "Accounts & people",
+      checkpoints: "Checkpoints",
       settings: "Settings",
     };
     document.title = `${location.pathname === "/components" ? "Component preview" : names[page]} · Money Manager`;

@@ -1,3 +1,4 @@
+import { MetricGrid } from "../components/ui/metric-card";
 import {
   ArrowDownLeft,
   ArrowRight,
@@ -7,7 +8,7 @@ import {
   PiggyBank,
   TrendingUp,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CashflowChart } from "../components/charts";
 import { CompactTxList } from "../components/txlist";
 import {
@@ -81,9 +82,35 @@ export default function Overview() {
     .filter((x) => x.bal < -0.005)
     .sort((a, b) => a.bal - b.bal);
 
-  const topAccounts = [...accounts]
-    .sort((a, b) => Math.abs(balances.get(b.id) ?? 0) - Math.abs(balances.get(a.id) ?? 0))
-    .slice(0, 5);
+  const rankedAccounts = [...accounts].sort(
+    (a, b) => Math.abs(balances.get(b.id) ?? 0) - Math.abs(balances.get(a.id) ?? 0),
+  );
+  const topAccounts = rankedAccounts.filter((account, index) => index < 5 || account.kind === "cash");
+
+  const peopleContentRef = useRef<HTMLDivElement>(null);
+  const transactionHeaderRef = useRef<HTMLDivElement>(null);
+  const [recentCount, setRecentCount] = useState(9);
+  useLayoutEffect(() => {
+    const content = peopleContentRef.current;
+    const header = transactionHeaderRef.current;
+    if (!content || !header) return;
+    const update = () => {
+      // Reserve the transaction table heading and bottom padding; fill the remaining height with rows.
+      setRecentCount(
+        Math.max(
+          1,
+          Math.floor(
+            (content.getBoundingClientRect().height - header.getBoundingClientRect().height - 44) / 48,
+          ),
+        ),
+      );
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(content);
+    observer.observe(header);
+    update();
+    return () => observer.disconnect();
+  }, []);
 
   const isCurrent = month === TODAY.slice(0, 7);
 
@@ -131,158 +158,139 @@ export default function Overview() {
         }
       />
 
-      {!hasExplicitMonth && month !== TODAY.slice(0, 7) && (
-        <p className="mb-5 text-sm text-sand-11">
-          No entries this month. Showing {monthLabel(month)}, the latest month with entries.
-        </p>
-      )}
-
       {/* Key figures */}
-      <div className="mb-5 grid gap-4 xl:grid-cols-[1.35fr_1fr_1fr_1fr]">
-        <MetricCard
-          label="Net worth"
-          value={inr(nw.net)}
-          tone="teal"
-          prominent
-          className="border-teal-6 bg-teal-2"
-          hint={
-            delta !== null ? (
-              <span className="inline-flex flex-wrap items-center gap-1.5">
-                <TrendingUp className="size-3.5" aria-hidden />
-                <span className="font-medium tabular-nums">{inr(delta, { sign: true })}</span> vs{" "}
-                {fmtDate(compareDate)}
-              </span>
-            ) : (
-              `Tracking began ${fmtDate(dataStart)}`
-            )
-          }
-        />
+      <div className="mb-5">
+        <MetricGrid>
+          <MetricCard
+            label="Net worth"
+            value={inr(nw.net)}
+            tone="teal"
+            icon={PiggyBank}
+            hint={
+              delta !== null ? (
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <TrendingUp className="size-3.5" aria-hidden />
+                  <span className="font-medium tabular-nums">{inr(delta, { sign: true })}</span> vs{" "}
+                  {fmtDate(compareDate)}
+                </span>
+              ) : (
+                `Tracking began ${fmtDate(dataStart)}`
+              )
+            }
+          />
 
-        <Stat
-          label={isCurrent ? "Income · month to date" : "Income"}
-          value={inr(cur.income)}
-          icon={ArrowDownLeft}
-          tone="jade"
-          hint={compare(cur.income, prev?.income, "income")}
-        />
-        <Stat
-          label={isCurrent ? "Expenses · month to date" : "Expenses"}
-          value={inr(cur.expense)}
-          icon={ArrowUpRight}
-          tone="violet"
-          hint={compare(cur.expense, prev?.expense, "expenses")}
-        />
-        <Stat
-          label="Net savings"
-          value={inr(cur.net, { sign: cur.net !== 0 })}
-          icon={PiggyBank}
-          tone="teal"
-          hint={isFinite(rate) ? `${pct(rate)} savings rate` : "No income this month"}
-        />
+          <Stat
+            label={isCurrent ? "Income · month to date" : "Income"}
+            value={inr(cur.income)}
+            icon={ArrowDownLeft}
+            tone="jade"
+            hint={compare(cur.income, prev?.income, "income")}
+          />
+          <Stat
+            label={isCurrent ? "Expenses · month to date" : "Expenses"}
+            value={inr(cur.expense)}
+            icon={ArrowUpRight}
+            tone="violet"
+            hint={compare(cur.expense, prev?.expense, "expenses")}
+          />
+          <Stat
+            label="Net savings"
+            value={inr(cur.net, { sign: cur.net !== 0 })}
+            icon={PiggyBank}
+            tone="teal"
+            hint={isFinite(rate) ? `${pct(rate)} savings rate` : "No income this month"}
+          />
+        </MetricGrid>
       </div>
 
-      <div className="space-y-5">
-        <div className="grid items-start gap-5 xl:grid-cols-12">
-          <div className="min-w-0 xl:col-span-8">
-            <Card>
-              <CardHeader
-                title="Cash flow"
-                action={
-                  <Button variant="ghost" size="sm" onClick={() => navigate("reports")}>
-                    Full reports <ArrowRight className="size-3.5" aria-hidden />
-                  </Button>
-                }
-              />
-              <div className="px-5 pb-5">
-                <CashflowChart data={chartData} />
-              </div>
-            </Card>
+      <div className="grid items-stretch gap-5 xl:grid-cols-12">
+        <Card className="xl:col-span-8">
+          <CardHeader
+            title="Cash flow"
+            action={
+              <Button variant="ghost" size="sm" onClick={() => navigate("reports")}>
+                Full reports <ArrowRight className="size-3.5" aria-hidden />
+              </Button>
+            }
+          />
+          <div className="px-5 pb-5">
+            <CashflowChart data={chartData} />
           </div>
-          <div className="min-w-0 xl:col-span-4">
-            <Card>
-              <div>
-                <CardHeader
-                  title="Account balances"
-                  action={
-                    <Button variant="ghost" size="sm" onClick={() => navigate("accounts")}>
-                      Manage
-                    </Button>
-                  }
-                />
-              </div>
-              <ul className="min-h-0 divide-y divide-sand-4 pb-2">
-                {topAccounts.map((a) => (
-                  <li key={a.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigate("accounts", { selected: a.id })}
-                      className="flex h-14 w-full items-center gap-3 px-5 py-2.5 text-left hover:bg-sand-2 focus-visible:-outline-offset-2"
-                    >
-                      <AccountChip kind={a.kind} account={a} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-sand-12">{a.name}</span>
-                        {accountDetail(a.detail) && (
-                          <span className="block truncate text-xs text-sand-11">
-                            {accountDetail(a.detail)}
-                          </span>
-                        )}
-                      </span>
-                      <span className="text-sm font-semibold text-sand-12 tabular-nums">
-                        {inr(balances.get(a.id) ?? 0)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
+        </Card>
+        <Card className="flex flex-col xl:col-span-4">
+          <div>
+            <CardHeader
+              title="Account balances"
+              action={
+                <Button variant="ghost" size="sm" onClick={() => navigate("accounts")}>
+                  Manage
+                </Button>
+              }
+            />
           </div>
-        </div>
-        <div className="grid items-start gap-5 xl:grid-cols-12">
-          <div className="min-w-0 xl:col-span-8">
-            <Card>
-              <div>
-                <CardHeader
-                  title="Recent transactions"
-                  action={
-                    <Button variant="ghost" size="sm" onClick={() => navigate("transactions")}>
-                      View all <ArrowRight className="size-3.5" aria-hidden />
-                    </Button>
-                  }
-                />
-              </div>
-              <div className="min-w-0 pb-2">
-                <CompactTxList
-                  showSplitBreakdown={false}
-                  txs={transactions.slice(0, 9)}
-                  rowClassName="h-12"
-                  onOpen={openTx}
-                />
-              </div>
-            </Card>
+          <ul className="divide-y divide-sand-4 pb-2">
+            {topAccounts.map((a) => (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onClick={() => navigate("accounts", { selected: a.id })}
+                  className="flex min-h-14 w-full items-center gap-3 px-5 py-2 text-left hover:bg-sand-2 focus-visible:-outline-offset-2"
+                >
+                  <AccountChip kind={a.kind} account={a} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-sand-12">{a.name}</span>
+                    {accountDetail(a.detail) && (
+                      <span className="block truncate text-xs text-sand-11">{accountDetail(a.detail)}</span>
+                    )}
+                  </span>
+                  <span className="text-sm font-semibold text-sand-12 tabular-nums">
+                    {inr(balances.get(a.id) ?? 0)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card className="flex flex-col xl:col-span-8">
+          <div ref={transactionHeaderRef}>
+            <CardHeader
+              title="Recent transactions"
+              action={
+                <Button variant="ghost" size="sm" onClick={() => navigate("transactions")}>
+                  View all <ArrowRight className="size-3.5" aria-hidden />
+                </Button>
+              }
+            />
           </div>
-          <div className="min-w-0 xl:col-span-4">
-            <Card>
-              <div className="space-y-4 p-5">
-                <PeopleBlock
-                  title="Owed to you"
-                  tone="jade"
-                  total={owedToYou.reduce((s, x) => s + x.bal, 0)}
-                  rows={owedToYou}
-                  onSelect={(id) => navigate("accounts", { selected: id })}
-                  empty="Nobody owes you anything."
-                />
-                <PeopleBlock
-                  title="You owe"
-                  tone="red"
-                  total={-youOwe.reduce((s, x) => s + x.bal, 0)}
-                  rows={youOwe}
-                  onSelect={(id) => navigate("accounts", { selected: id })}
-                  empty="You don’t owe anyone."
-                />
-              </div>
-            </Card>
+          <div className="min-w-0 pb-2 xl:flex xl:flex-1 xl:flex-col xl:[&>div]:flex-1 xl:[&_table]:h-full">
+            <CompactTxList
+              showSplitBreakdown={false}
+              txs={transactions.slice(0, recentCount)}
+              rowClassName="h-12"
+              onOpen={openTx}
+            />
           </div>
-        </div>
+        </Card>
+        <Card className="xl:col-span-4">
+          <div ref={peopleContentRef} className="space-y-4 p-5">
+            <PeopleBlock
+              title="Owed to you"
+              tone="jade"
+              total={owedToYou.reduce((s, x) => s + x.bal, 0)}
+              rows={owedToYou}
+              onSelect={(id) => navigate("accounts", { selected: id })}
+              empty="Nobody owes you anything."
+            />
+            <PeopleBlock
+              title="You owe"
+              tone="red"
+              total={-youOwe.reduce((s, x) => s + x.bal, 0)}
+              rows={youOwe}
+              onSelect={(id) => navigate("accounts", { selected: id })}
+              empty="You don’t owe anyone."
+            />
+          </div>
+        </Card>
       </div>
     </>
   );
@@ -335,14 +343,14 @@ function PeopleBlock({
       {rows.length === 0 ? (
         <p className="py-2 text-[13px] text-sand-11">{empty}</p>
       ) : (
-        <ul className="-mx-2 space-y-0.5">
+        <ul className="-mx-2 divide-y divide-sand-4">
           {rows.map(({ p, bal }) => {
             return (
               <li key={p.id}>
                 <button
                   type="button"
                   onClick={() => onSelect(p.id)}
-                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-sand-2"
+                  className="flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-sand-2"
                 >
                   <PersonChip name={p.name} balance={bal} className="size-8" />
                   <span className="min-w-0 flex-1">
