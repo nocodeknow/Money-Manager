@@ -29,7 +29,7 @@ The install uses the lockfile. `cloud:build` runs types, lint, formatting, all t
 
 ## Production and recovery
 
-Both Workers are connected and their native builds have passed. Production uses the verified real ledger and the `production` branch; staging uses synthetic records and `main`. Owner confirmation of signed-in production records is the remaining [cutover task](operations.md). Never point this staging publish command at production.
+Both Workers are connected and their native builds have passed. Production uses the verified real ledger and the `production` branch; staging uses synthetic records and `main`. The owner confirmed the signed-in production ledger on 13 November 2026; [cutover is complete](operations.md). Never point this staging publish command at production.
 
 If a build fails, inspect **Worker → Deployments / Builds**, fix locally and push the correction. Keep independent verified database backups. Revert faulty application changes with a pull request; do not modify applied migration files. A data restore must use a verified backup and a fresh database.
 
