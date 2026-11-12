@@ -4,8 +4,8 @@
   "main": "server/cloudflare.ts",
   "compatibility_date": "2026-11-12",
   "compatibility_flags": ["nodejs_compat"],
-  // Enable the public route only after Google OAuth is configured and verified.
-  "workers_dev": false,
+  // Financial APIs fail closed until all runtime auth secrets are configured.
+  "workers_dev": true,
   "preview_urls": false,
   "assets": {
     "directory": "./dist",
