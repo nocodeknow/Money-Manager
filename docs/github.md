@@ -2,7 +2,7 @@
 
 Source stays in the private `nocodeknow/Money-Manager` repository. Test locally in T3 with `npm run check`, push a feature branch and open a pull request. Merge to `main` when ready; Cloudflare Workers Builds checks and deploys staging. GitHub Actions is disabled for this repository, and no Actions workflow is maintained.
 
-Setup status: the account owner has reported completing the Cloudflare GitHub App setup. The first native build and deployment still need verification; a successful existing staging URL alone does not prove the repository connection works.
+Setup status: the native staging build and deployment succeeded for commit `87a04fc`. Production is a separate release and remains disabled.
 
 ## Connect the existing staging Worker
 
@@ -29,10 +29,16 @@ The install uses the lockfile. `cloud:build` runs types, lint, formatting, all t
 
 ## Production and recovery
 
-Connect only staging during this rollout. Production routing remains disabled and the real ledger is still local. Complete the [production cutover checklist](cloudflare.md) before configuring a separate production release process. Never point this staging publish command at production.
+Staging is connected and its native build has passed. Production routing remains disabled; the complete ledger is now imported and verified in production D1. Finish the remaining [production cutover tasks](operations.md) before enabling access. Never point this staging publish command at production.
 
 If a build fails, inspect **Worker → Deployments / Builds**, fix locally and push the correction. Keep independent verified database backups. Revert faulty application changes with a pull request; do not modify applied migration files. A data restore must use a verified backup and a fresh database.
 
 Workers Builds uses Cloudflare's build allowance, separate from GitHub Actions. Monitor that allowance and retain the Free plan; this setup does not purchase additional capacity. Do not enable a second automatic deployment pipeline.
 
 References: [Build configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/), [Wrangler environments](https://developers.cloudflare.com/workers/ci-cd/builds/advanced-setups/#wrangler-environments), [Build image](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/), [Build limits](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/).
+
+## Pending production connection
+
+Create the production Worker from the same GitHub repository, named `money-manager`. Use root `/`, build command `npm ci && npm run cloud:build:production`, deploy command `npm run cloud:publish:production`, and build variable `SKIP_DEPENDENCY_INSTALL=1`. Use a dedicated `production` branch for deliberate releases; disable builds for other branches and Previews. The branch should be promoted from a tested `main` commit. Production schema migrations are applied separately after verification and must never rerun the full ledger import.
+
+Keep `workers_dev: false` until production Google OAuth, runtime secrets and access checks are ready. The production callback to allow in the Google OAuth client is `https://money-manager.sugusuganthan0000.workers.dev/api/auth/callback/google`. Use a separate Better Auth secret for production. Existing staging auth records are test records and are not copied into production.
