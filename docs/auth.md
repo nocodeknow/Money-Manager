@@ -34,13 +34,13 @@ Create a **Web application** OAuth client in [Google Auth Platform](https://cons
 Authorized JavaScript origins:
 
 ```text
-https://money-manager.sugusuganthan0000.workers.dev
+https://money-manager.meegonemad.qzz.io
 ```
 
 Authorized redirect URIs:
 
 ```text
-https://money-manager.sugusuganthan0000.workers.dev/api/auth/callback/google
+https://money-manager.meegonemad.qzz.io/api/auth/callback/google
 ```
 
 If Google's consent screen is in Testing mode, add the approved Gmail address as a test user. The app's own allowlist still applies independently of Google's test-user list.
@@ -89,3 +89,5 @@ The owner confirmed successful staging registration, dedicated app-password crea
 References: [Better Auth Cloudflare guide](https://better-auth.com/docs/guides/cloudflare), [Google provider](https://better-auth.com/docs/authentication/google), [password authentication](https://better-auth.com/docs/authentication/email-password), [session cache tradeoffs](https://better-auth.com/docs/concepts/session-management).
 
 The retired staging OAuth origin and callback can be removed from the Google OAuth client in Google Cloud Console. Keep the production origin and callback above. This optional cleanup does not affect the live sign-in flow.
+
+On 13 November 2026 the canonical origin changed to `https://money-manager.meegonemad.qzz.io`. The old workers.dev browser entry redirects to it before mounting auth. API requests on the old origin remain denied. Existing credentials and D1 records are retained; cookies are host-scoped, so sign in again on the new hostname using the existing account. The owner added the new Google origin and callback; the old Google entries may remain during the transition.
