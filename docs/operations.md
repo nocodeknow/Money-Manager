@@ -22,6 +22,10 @@ D1 Time Travel remains available, but an independent off-device backup schedule 
 - [x] Enable the production route; verify configured session status, denied anonymous ledger access, Google flow and production D1 bindings.
 - [x] Owner confirmed that real ledger records appear after production registration on 13 November 2026. Production cutover is complete.
 
-Production database: `money-manager-production`. Private migration artifacts are in the ignored `private/cloudflare/2026-11-12T18-13-20.485Z/` directory. Do not commit financial exports. Production is live at `https://money-manager.sugusuganthan0000.workers.dev`. The staging URL still intentionally shows synthetic data. Make all new live financial edits in production. Keep the local host inactive and retain its database as a recovery artifact.
+Production database: `money-manager-production`. Private migration artifacts are in the ignored `private/cloudflare/2026-11-12T18-13-20.485Z/` directory. Do not commit financial exports. Production is live at `https://money-manager.sugusuganthan0000.workers.dev`. The old staging deployment is retired; use only the production URL. Make all new live financial edits in production. Keep the local host inactive and retain its database as a recovery artifact.
 
 Future code deployments must preserve D1 data. Never rerun the initial full SQL import on the active production database.
+
+## Single live deployment — 13 November 2026
+
+The owner chose local testing followed by direct deployment from `main`, with no staging cloud app or separate release branch. The `local` Wrangler environment simulates Workers/D1 on the laptop using placeholder database IDs and remote bindings disabled. Preserve the live D1 database and auth secrets. A verified export of the retired test database was saved under ignored `private/backups/cloudflare/` before retirement. The independent production backup task above remains deferred and open.

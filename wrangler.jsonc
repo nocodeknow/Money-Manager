@@ -40,24 +40,28 @@
     },
   ],
   "env": {
-    "staging": {
-      "name": "money-manager-staging",
-      "workers_dev": true,
+    "local": {
+      "name": "money-manager-local",
+      // Simulation only: this environment has no real Cloudflare database.
+      "workers_dev": false,
+      "triggers": { "crons": [] },
       "vars": {
-        "BETTER_AUTH_URL": "https://money-manager-staging.sugusuganthan0000.workers.dev",
+        "BETTER_AUTH_URL": "http://127.0.0.1:46384",
         "AUTH_ALLOWED_EMAILS": "sugusuganthan0000@gmail.com",
       },
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "money-manager-staging",
-          "database_id": "0bb00054-cddf-4dce-ae8f-cb94cc22454b",
+          "database_name": "money-manager-local",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "remote": false,
           "migrations_dir": "server/db/migrations",
         },
         {
           "binding": "AUTH_DB",
-          "database_name": "money-manager-staging",
-          "database_id": "0bb00054-cddf-4dce-ae8f-cb94cc22454b",
+          "database_name": "money-manager-local",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "remote": false,
           "migrations_dir": "server/auth/migrations",
           "migrations_table": "auth_migrations",
         },

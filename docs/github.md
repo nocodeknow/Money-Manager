@@ -1,48 +1,52 @@
 # GitHub delivery through Cloudflare
 
-Source stays in the private `nocodeknow/Money-Manager` repository. Test locally in T3 with `npm run check`, push a feature branch and open a pull request. Merge to `main` when ready; Cloudflare Workers Builds checks and deploys staging. GitHub Actions is disabled for this repository, and no Actions workflow is maintained.
+Test locally, then merge a finished change into `main`. Cloudflare Workers Builds runs the automated checks and deploys directly to the live app if they pass. There is one cloud Worker (`money-manager`), one real D1 database (`money-manager-production`) and one deployment branch (`main`). GitHub Actions and preview builds are disabled. There is no staging deployment or separate release branch.
 
-Setup status: the native staging build and deployment succeeded for commit `87a04fc`. Production is a separate release; its first native build passed for commit `0be56a7`.
+## Everyday updates
 
-## Connect the existing staging Worker
+1. Develop locally. A temporary feature branch and pull request can keep each update reviewable; neither creates a cloud environment.
+2. Run `npm run cloud:build` locally. It checks types, lint, formatting, all tests, frontend build and Worker packaging. Use synthetic local data to exercise the affected flows.
+3. Push the finished feature branch, review its pull request and merge into `main`.
+4. Cloudflare builds the committed version and deploys it to the live app after checks pass.
+5. Verify the affected live behavior. Normal code deployments retain the existing D1 data and auth secrets.
 
-In Cloudflare, open **Workers & Pages → money-manager-staging → Settings → Builds → Connect**. Authorize the **Cloudflare Workers & Pages** GitHub App and select `nocodeknow/Money-Manager`. The account owner must approve this connection; the Git token saved in T3 does not authorize Cloudflare's GitHub App.
+## Cloudflare settings
 
-Use these settings:
+| Setting                   | Value                              |
+| ------------------------- | ---------------------------------- |
+| Worker                    | `money-manager`                    |
+| Repository                | `nocodeknow/Money-Manager`         |
+| Deployment branch         | `main`                             |
+| Root directory            | `/`                                |
+| Build command             | `npm ci && npm run cloud:build`    |
+| Deploy command            | `npm run cloud:publish`            |
+| Build variable            | `SKIP_DEPENDENCY_INSTALL=1`        |
+| Node version              | `22`, from `.nvmrc`                |
+| Dependency caching        | Enabled                            |
+| Excluded paths            | `docs/*`, `README.md`, `AGENTS.md` |
+| Other branches / Previews | Disabled                           |
 
-| Setting                              | Value                           |
-| ------------------------------------ | ------------------------------- |
-| Repository                           | `nocodeknow/Money-Manager`      |
-| Deployment branch                    | `main`                          |
-| Root directory                       | `/`                             |
-| Build command                        | `npm ci && npm run cloud:build` |
-| Deploy command                       | `npm run cloud:publish:staging` |
-| Build variable                       | `SKIP_DEPENDENCY_INSTALL=1`     |
-| Node version                         | `22`, from `.nvmrc`             |
-| Builds for other branches / Previews | Disabled                        |
+The Cloudflare GitHub App connection and its stored deployment token handle routine builds; the temporary setup token is not the deployment token. Runtime Google and Better Auth secrets stay on the live Worker. Do not set `NODE_ENV=production` during installation because build tools are development dependencies. Workers Builds uses Cloudflare's build allowance; no GitHub Actions compute is used.
 
-Let Cloudflare create its build deployment token. Add **Account → D1 → Edit** to that token in **My Profile → API Tokens**, scoped to this account, because the staging publish command applies both ledger and auth migrations. The generated token's default permissions do not include D1 operations. No Cloudflare token needs to be stored in GitHub or pasted into T3.
+`npm run check` type-checks once, runs all tests and builds assets. A standalone `npm run build` also type-checks. The `cloud:build:production` and `cloud:publish:production` names are compatibility aliases for the same live workflow, not separate environments.
 
-Existing Google and Better Auth runtime secrets stay on the staging Worker. They are not build variables. Do not set `NODE_ENV=production` during dependency installation, because the build needs development tools.
+## Local development
 
-The install uses the lockfile. `cloud:build` runs types, lint, formatting, all tests, frontend build and staging Worker packaging. Publishing occurs only if these succeed. `cloud:publish:staging` applies migrations to staging before deploying. Use forward-compatible migrations; code rollback does not restore database state. Verify `/api/session`, sign-in and the affected signed-in flows after deployment.
+The `local` Wrangler environment is a laptop-only simulation. Its database IDs are placeholders, remote bindings are disabled, and it is never deployed. `npm run cloud:dev` uses `127.0.0.1:46384`; the automated Workers tests use local D1 and mock Google responses. No real production database is needed for tests.
 
-## Production and recovery
+For the Node/Vite UI, use a separate synthetic development database, preserving the original ledger recovery copy:
 
-Both Workers are connected and their native builds have passed. Production uses the verified real ledger and the `production` branch; staging uses synthetic records and `main`. The owner confirmed the signed-in production ledger on 13 November 2026; [cutover is complete](operations.md). Never point this staging publish command at production.
+```bash
+MONEY_MANAGER_DB=data/development.sqlite npm run db:setup:local
+MONEY_MANAGER_DB=data/development.sqlite npm run dev:local
+```
 
-If a build fails, inspect **Worker → Deployments / Builds**, fix locally and push the correction. Keep independent verified database backups. Revert faulty application changes with a pull request; do not modify applied migration files. A data restore must use a verified backup and a fresh database.
+Keep production as the sole writable live ledger. Local test edits never sync to production.
 
-Workers Builds uses Cloudflare's build allowance, separate from GitHub Actions. Monitor that allowance and retain the Free plan; this setup does not purchase additional capacity. Do not enable a second automatic deployment pipeline.
+## Database changes and recovery
 
-References: [Build configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/), [Wrangler environments](https://developers.cloudflare.com/workers/ci-cd/builds/advanced-setups/#wrangler-environments), [Build image](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/), [Build limits](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/).
+Production schema migrations are deliberate, separate operations. Verify a full backup, test the migration locally on a restored copy, and apply a forward-compatible migration before releasing code that needs it. Do not run migrations inside request handlers or automatically import the original ledger on deployment. Code rollback does not undo database changes.
 
-## Production connection
+Inspect failed builds under **money-manager → Deployments / Builds**. Fix locally and push a correction, or revert an application change through a pull request. Never edit already-applied migration files. The independent-backup task remains open in [operations](operations.md) under the owner's explicit deferral.
 
-The production Worker is named `money-manager` and is connected to the same GitHub repository. Use root `/`, build command `npm ci && npm run cloud:build:production`, deploy command `npm run cloud:publish:production`, and build variable `SKIP_DEPENDENCY_INSTALL=1`. Use a dedicated `production` branch for deliberate releases; disable builds for other branches and Previews. The branch should be promoted from a tested `main` commit. Production schema migrations are applied separately after verification and must never rerun the full ledger import.
-
-The source configuration enables the production `workers.dev` address. Financial APIs deny access while runtime authentication configuration is missing, and require an approved session once configured. Before switching to production, verify runtime secrets, Google OAuth and signed-in access. The production callback to allow in the Google OAuth client is `https://money-manager.sugusuganthan0000.workers.dev/api/auth/callback/google`. Use a separate Better Auth secret for production. Existing staging auth records are test records and are not copied into production.
-
-`npm run check` type-checks once, runs the full test suite and builds assets. A standalone `npm run build` also type-checks before building. The checked pipeline avoids the previous duplicate type-check pass.
-
-Both build configurations now enable dependency caching, exclude `docs/*`, `README.md` and `AGENTS.md`, and disable builds for other branches. No GitHub Actions compute is used.
+References: [Build configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/), [Branch control](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/), [Build watch paths](https://developers.cloudflare.com/workers/ci-cd/builds/build-watch-paths/).
