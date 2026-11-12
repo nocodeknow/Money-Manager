@@ -2,13 +2,19 @@
 
 Production migration status and unresolved operations tasks, including the deferred independent backup setup, are tracked in [operations](docs/operations.md).
 
-A desktop-first, light-theme, INR-only personal finance app for one user. React loads its ledger from a Node.js/Hono API backed by local SQLite. Transactions, settings and Inbox state persist on the hosting computer.
+A desktop-first, light-theme, INR-only personal finance app for one user. The live app runs on Cloudflare Workers with D1 as the financial database, protected by approved-account Google sign-in and dedicated app passwords.
 
-Cloudflare Workers/D1 migration is being prepared with separate staging and production databases. Staging supports approved-account Google sign-in and dedicated app passwords; the local ledger stays authoritative until production cutover. See [Cloudflare rollout and recovery](docs/cloudflare.md).
+Production: https://money-manager.sugusuganthan0000.workers.dev
 
-The Linux laptop hosts the app today. A Linux mini PC can take over later using the same runtime and a verified database backup. Other devices connect over the home network; the host remains the single source of truth. See [Linux hosting and transfer](docs/deployment.md) and [backend implementation](docs/backend.md).
+The original ledger has been imported and verified in production D1. Staging is a separate test app with synthetic records. See [Cloudflare rollout and recovery](docs/cloudflare.md) and [GitHub delivery](docs/github.md). The owner must confirm signed-in production records before resuming financial edits; keep the original local database as a recovery artifact.
 
 ## Everyday use
+
+Use the production URL above. Register through the approved Google account and set the production app password; staging registration is separate. After the owner confirms the ledger, Cloudflare is the sole writable source of truth.
+
+## Local development and legacy hosting
+
+The Node.js/Hono + SQLite host is retained for development and recovery. Do not resume live financial edits through the local launcher after cutover. See [Linux hosting](docs/deployment.md) and [backend implementation](docs/backend.md).
 
 Open **Money Manager** from the Linux Applications menu to start the service and open Money Manager in a normal Brave browser tab automatically. Brave can be installed natively or as `com.brave.Browser` via Flatpak; the launcher uses its existing profile. Keep the control window open while using the app; **Close & Stop**, its window close button, or **Stop App** stops the local service. Closing only the Brave tab leaves the service running until you close the control window. A second launcher click keeps the existing control window as the service owner. The current development launcher runs Vite hot reload and the watched API. Launcher dialogs use the Money Manager logo and desktop identity (requires system Python GObject bindings and GTK 4). On this laptop the service also stops at desktop logout.
 

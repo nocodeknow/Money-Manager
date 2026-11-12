@@ -2,7 +2,7 @@
 
 Source stays in the private `nocodeknow/Money-Manager` repository. Test locally in T3 with `npm run check`, push a feature branch and open a pull request. Merge to `main` when ready; Cloudflare Workers Builds checks and deploys staging. GitHub Actions is disabled for this repository, and no Actions workflow is maintained.
 
-Setup status: the native staging build and deployment succeeded for commit `87a04fc`. Production is a separate release and remains disabled.
+Setup status: the native staging build and deployment succeeded for commit `87a04fc`. Production is a separate release; its first native build passed for commit `0be56a7`.
 
 ## Connect the existing staging Worker
 
@@ -29,7 +29,7 @@ The install uses the lockfile. `cloud:build` runs types, lint, formatting, all t
 
 ## Production and recovery
 
-Staging is connected and its native build has passed. Production routing remains disabled; the complete ledger is now imported and verified in production D1. Finish the remaining [production cutover tasks](operations.md) before enabling access. Never point this staging publish command at production.
+Both Workers are connected and their native builds have passed. Production uses the verified real ledger and the `production` branch; staging uses synthetic records and `main`. Owner confirmation of signed-in production records is the remaining [cutover task](operations.md). Never point this staging publish command at production.
 
 If a build fails, inspect **Worker → Deployments / Builds**, fix locally and push the correction. Keep independent verified database backups. Revert faulty application changes with a pull request; do not modify applied migration files. A data restore must use a verified backup and a fresh database.
 
@@ -37,10 +37,12 @@ Workers Builds uses Cloudflare's build allowance, separate from GitHub Actions. 
 
 References: [Build configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/), [Wrangler environments](https://developers.cloudflare.com/workers/ci-cd/builds/advanced-setups/#wrangler-environments), [Build image](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/), [Build limits](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/).
 
-## Pending production connection
+## Production connection
 
-Create the production Worker from the same GitHub repository, named `money-manager`. Use root `/`, build command `npm ci && npm run cloud:build:production`, deploy command `npm run cloud:publish:production`, and build variable `SKIP_DEPENDENCY_INSTALL=1`. Use a dedicated `production` branch for deliberate releases; disable builds for other branches and Previews. The branch should be promoted from a tested `main` commit. Production schema migrations are applied separately after verification and must never rerun the full ledger import.
+The production Worker is named `money-manager` and is connected to the same GitHub repository. Use root `/`, build command `npm ci && npm run cloud:build:production`, deploy command `npm run cloud:publish:production`, and build variable `SKIP_DEPENDENCY_INSTALL=1`. Use a dedicated `production` branch for deliberate releases; disable builds for other branches and Previews. The branch should be promoted from a tested `main` commit. Production schema migrations are applied separately after verification and must never rerun the full ledger import.
 
 The source configuration enables the production `workers.dev` address. Financial APIs deny access while runtime authentication configuration is missing, and require an approved session once configured. Before switching to production, verify runtime secrets, Google OAuth and signed-in access. The production callback to allow in the Google OAuth client is `https://money-manager.sugusuganthan0000.workers.dev/api/auth/callback/google`. Use a separate Better Auth secret for production. Existing staging auth records are test records and are not copied into production.
 
 `npm run check` type-checks once, runs the full test suite and builds assets. A standalone `npm run build` also type-checks before building. The checked pipeline avoids the previous duplicate type-check pass.
+
+Both build configurations now enable dependency caching, exclude `docs/*`, `README.md` and `AGENTS.md`, and disable builds for other branches. No GitHub Actions compute is used.
