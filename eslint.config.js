@@ -12,6 +12,7 @@ export default tseslint.config(
       "**/.wrangler/**",
       "private/**",
       "data/**",
+      "cloudflare-bindings.d.ts",
     ],
   },
   js.configs.recommended,

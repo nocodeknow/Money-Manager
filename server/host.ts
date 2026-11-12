@@ -7,6 +7,7 @@ export function createHost(
   assets = fileURLToPath(new URL("../dist/", import.meta.url)),
 ) {
   const app = new Hono();
+  app.get("/api/session", (c) => c.json({ mode: "local" }, 200, { "Cache-Control": "no-store" }));
   app.all("/api", (c) => api.fetch(c.req.raw, bindings));
   app.all("/api/*", (c) => api.fetch(c.req.raw, bindings));
   app.use("*", serveStatic({ root: assets }));

@@ -1,7 +1,7 @@
 import { Combobox } from "../components/ui/combobox";
 import { Inbox, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { ImportSettings, InboxItem } from "../../shared/inbox";
+import { localInboxSchema, type LocalInbox, type ImportSettings, type InboxItem } from "../../shared/inbox";
 import type { TxType } from "../types";
 import {
   AccountChip,
@@ -28,6 +28,7 @@ export default function InboxPage() {
   const [settingsError, setSettingsError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const syncRef = useRef(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<InboxItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -76,12 +77,12 @@ export default function InboxPage() {
     setLoading(true);
     setAttempt((value) => value + 1);
   };
-  const sync = async () => {
+  const sync = async (input?: LocalInbox) => {
     if (syncRef.current || submitting.current) return;
     syncRef.current = true;
     setSyncing(true);
     try {
-      const result = await syncInbox();
+      const result = await syncInbox(input);
       toast(
         result.alreadyImported
           ? "All entries have already been imported"
@@ -174,14 +175,53 @@ export default function InboxPage() {
               icon={RefreshCw}
               loading={syncing}
               disabled={busy || clearingAll || !importSettings?.enabledMethods.length}
-              onClick={() => void sync()}
+              onClick={() => {
+                if (importSettings?.localJsonUpload && importSettings.enabledMethods[0] === "local-json")
+                  fileRef.current?.click();
+                else void sync();
+              }}
             >
               {importSettings?.enabledMethods[0] === "google-sheets"
                 ? "Sync from Sheets"
-                : "Import local JSON"}
+                : importSettings?.localJsonUpload
+                  ? "Choose JSON file"
+                  : "Import local JSON"}
             </Button>
           </div>
         }
+      />
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".json,application/json"
+        aria-label="Choose Inbox JSON file"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (!file || syncRef.current || submitting.current) return;
+          if (file.size > 65536) {
+            toast("JSON exceeds the 64 KiB import limit.", "error");
+            return;
+          }
+          void file
+            .text()
+            .then((text) => {
+              let input: unknown;
+              try {
+                input = JSON.parse(text);
+              } catch {
+                throw new Error("Choose a valid JSON file. Nothing was imported.");
+              }
+              const parsed = localInboxSchema.safeParse(input);
+              if (!parsed.success)
+                throw new Error("Choose a supported Inbox JSON file. Nothing was imported.");
+              return sync(parsed.data);
+            })
+            .catch((failure: unknown) =>
+              toast(failure instanceof Error ? failure.message : "Could not read file.", "error"),
+            );
+        }}
       />
       {settingsError && (
         <p role="alert" className="mb-4 text-sm text-red-11">

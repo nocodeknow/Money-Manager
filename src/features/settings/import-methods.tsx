@@ -61,7 +61,11 @@ export function ImportMethodsCard() {
         <>
           <SettingRow
             label="Local JSON"
-            description="Import every entry in your agent’s local file. Ask the agent to clear imported entries before importing again."
+            description={
+              settings.localJsonUpload
+                ? "Choose your agent’s JSON file from any device in Inbox. Every entry is imported each time."
+                : "Import every entry in your agent’s local file. Ask the agent to clear imported entries before importing again."
+            }
           >
             <Button
               role="switch"
@@ -74,15 +78,17 @@ export function ImportMethodsCard() {
               {settings.enabledMethods.includes("local-json") ? "On" : "Off"}
             </Button>
           </SettingRow>
-          <p className="break-all pb-4 text-sm text-sand-11">
-            File path: <code className="select-all">{settings.localPath}</code>
-          </p>
+          {!settings.localJsonUpload && (
+            <p className="break-all pb-4 text-sm text-sand-11">
+              File path: <code className="select-all">{settings.localPath}</code>
+            </p>
+          )}
           <SettingRow
             label="Google Sheets"
             description={
               settings.sheetsConfigured
                 ? "Your existing Sheets connection is configured and ready to use."
-                : "Set INBOX_SHEET_URL in the app configuration and restart to connect Sheets."
+                : "Configure the Sheets connection on the server to enable syncing."
             }
           >
             <Button

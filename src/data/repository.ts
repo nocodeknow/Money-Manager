@@ -1,3 +1,5 @@
+import { AUTH_REQUIRED_EVENT } from "../lib/auth-client";
+import type { LocalInbox } from "../../shared/inbox";
 import {
   checkpointPageSchema,
   checkpointWarningSchema,
@@ -52,7 +54,7 @@ export interface FrontendRepository {
   loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
   undoTransactionChange: (id: number) => Promise<AppState>;
   loadInbox: () => Promise<InboxItem[]>;
-  syncInbox: () => Promise<InboxSyncResult>;
+  syncInbox: (input?: LocalInbox) => Promise<InboxSyncResult>;
   loadImportSettings: () => Promise<ImportSettings>;
   saveImportSettings: (preferences: ImportPreferences) => Promise<ImportSettings>;
   approveInbox: (id: string, transaction: Transaction) => Promise<Transaction>;
@@ -97,6 +99,7 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
     } catch {
       throw new Error("Could not reach your ledger. Check the connection and retry.");
     }
+    if (response.status === 401) window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
     if (!response.ok) {
       let message = "The ledger request failed. Please retry.";
       let result: unknown;
@@ -171,7 +174,7 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
       importSettingsSchema.parse(
         await request("/import-settings", "PUT", importPreferencesSchema.parse(preferences)),
       ),
-    syncInbox: async () => inboxSyncResponseSchema.parse(await request("/inbox/sync", "POST", {})),
+    syncInbox: async (input) => inboxSyncResponseSchema.parse(await request("/inbox/sync", "POST", input ?? {})),
     loadInbox: async () => inboxResponseSchema.parse(await request("/inbox")),
     approveInbox: async (id, tx) =>
       transactionResponseSchema.parse(

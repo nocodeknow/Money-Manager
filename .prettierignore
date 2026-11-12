@@ -8,3 +8,5 @@ package-lock.json
 private/
 
 data/
+
+cloudflare-bindings.d.ts

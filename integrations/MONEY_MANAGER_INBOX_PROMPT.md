@@ -11,7 +11,19 @@ Read my email transaction alerts through personal-mail MCP and maintain:
 Schema:
 
 ```json
-{"version": 1, "entries": [{"id": "...", "date": "YYYY-MM-DD", "amount": 0.00, "account": "...", "direction": "debit|credit", "narration": "..."}]}
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "...",
+      "date": "YYYY-MM-DD",
+      "amount": 0.0,
+      "account": "...",
+      "direction": "debit|credit",
+      "narration": "..."
+    }
+  ]
+}
 ```
 
 Core Rules:

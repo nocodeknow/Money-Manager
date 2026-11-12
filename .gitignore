@@ -4,6 +4,7 @@ dist-demo/
 coverage/
 .env*
 !.env.example
+!.env.cloudflare.example
 .wrangler/
 .dev.vars*
 !.dev.vars.example
@@ -12,3 +13,6 @@ coverage/
 private/
 
 data/
+
+# Generated from Wrangler configuration after npm ci/install.
+cloudflare-bindings.d.ts

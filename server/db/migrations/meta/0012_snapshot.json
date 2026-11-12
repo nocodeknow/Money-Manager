@@ -96,10 +96,7 @@
       "indexes": {
         "inbox_date_idx": {
           "name": "inbox_date_idx",
-          "columns": [
-            "date",
-            "received_at"
-          ],
+          "columns": ["date", "received_at"],
           "isUnique": false
         }
       },
@@ -107,13 +104,9 @@
         "inbox_entries_account_id_ledgers_id_fk": {
           "name": "inbox_entries_account_id_ledgers_id_fk",
           "tableFrom": "inbox_entries",
-          "columnsFrom": [
-            "account_id"
-          ],
+          "columnsFrom": ["account_id"],
           "tableTo": "ledgers",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "restrict"
         }
@@ -205,18 +198,12 @@
       "indexes": {
         "journal_transaction_ledger_idx": {
           "name": "journal_transaction_ledger_idx",
-          "columns": [
-            "transaction_id",
-            "ledger_id"
-          ],
+          "columns": ["transaction_id", "ledger_id"],
           "isUnique": true
         },
         "journal_ledger_idx": {
           "name": "journal_ledger_idx",
-          "columns": [
-            "ledger_id",
-            "transaction_id"
-          ],
+          "columns": ["ledger_id", "transaction_id"],
           "isUnique": false
         }
       },
@@ -224,36 +211,25 @@
         "journal_lines_transaction_id_transactions_id_fk": {
           "name": "journal_lines_transaction_id_transactions_id_fk",
           "tableFrom": "journal_lines",
-          "columnsFrom": [
-            "transaction_id"
-          ],
+          "columnsFrom": ["transaction_id"],
           "tableTo": "transactions",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "journal_lines_ledger_id_ledgers_id_fk": {
           "name": "journal_lines_ledger_id_ledgers_id_fk",
           "tableFrom": "journal_lines",
-          "columnsFrom": [
-            "ledger_id"
-          ],
+          "columnsFrom": ["ledger_id"],
           "tableTo": "ledgers",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "restrict"
         }
       },
       "compositePrimaryKeys": {
         "journal_lines_transaction_id_position_pk": {
-          "columns": [
-            "transaction_id",
-            "position"
-          ],
+          "columns": ["transaction_id", "position"],
           "name": "journal_lines_transaction_id_position_pk"
         }
       },
@@ -403,17 +379,12 @@
       "indexes": {
         "ledgers_kind_order_idx": {
           "name": "ledgers_kind_order_idx",
-          "columns": [
-            "kind",
-            "sort_order"
-          ],
+          "columns": ["kind", "sort_order"],
           "isUnique": false
         },
         "ledgers_parent_idx": {
           "name": "ledgers_parent_idx",
-          "columns": [
-            "parent_id"
-          ],
+          "columns": ["parent_id"],
           "isUnique": false
         }
       },
@@ -421,13 +392,9 @@
         "ledgers_parent_id_ledgers_id_fk": {
           "name": "ledgers_parent_id_ledgers_id_fk",
           "tableFrom": "ledgers",
-          "columnsFrom": [
-            "parent_id"
-          ],
+          "columnsFrom": ["parent_id"],
           "tableTo": "ledgers",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "restrict"
         }
@@ -543,25 +510,17 @@
       "indexes": {
         "history_transaction_idx": {
           "name": "history_transaction_idx",
-          "columns": [
-            "transaction_id",
-            "id"
-          ],
+          "columns": ["transaction_id", "id"],
           "isUnique": false
         },
         "history_time_idx": {
           "name": "history_time_idx",
-          "columns": [
-            "occurred_at",
-            "id"
-          ],
+          "columns": ["occurred_at", "id"],
           "isUnique": false
         },
         "history_undo_idx": {
           "name": "history_undo_idx",
-          "columns": [
-            "undo_of"
-          ],
+          "columns": ["undo_of"],
           "isUnique": true
         }
       },
@@ -699,20 +658,12 @@
       "indexes": {
         "transactions_date_idx": {
           "name": "transactions_date_idx",
-          "columns": [
-            "posted",
-            "date",
-            "id"
-          ],
+          "columns": ["posted", "date", "id"],
           "isUnique": false
         },
         "transactions_type_date_idx": {
           "name": "transactions_type_date_idx",
-          "columns": [
-            "posted",
-            "type",
-            "date"
-          ],
+          "columns": ["posted", "type", "date"],
           "isUnique": false
         }
       },
@@ -720,26 +671,18 @@
         "transactions_account_id_ledgers_id_fk": {
           "name": "transactions_account_id_ledgers_id_fk",
           "tableFrom": "transactions",
-          "columnsFrom": [
-            "account_id"
-          ],
+          "columnsFrom": ["account_id"],
           "tableTo": "ledgers",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "restrict"
         },
         "transactions_to_account_id_ledgers_id_fk": {
           "name": "transactions_to_account_id_ledgers_id_fk",
           "tableFrom": "transactions",
-          "columnsFrom": [
-            "to_account_id"
-          ],
+          "columnsFrom": ["to_account_id"],
           "tableTo": "ledgers",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "restrict"
         }

@@ -8,16 +8,16 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "build:demo": "npm run typecheck && vite build --mode demo",
-    "typecheck": "npm run typecheck:frontend && npm run typecheck:server",
+    "typecheck": "npm run typecheck:frontend && npm run typecheck:server && npm run typecheck:cloud",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test:frontend && npm run test:db",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run test:cloud && npm run build",
     "typecheck:frontend": "tsc --noEmit",
     "typecheck:server": "tsc --noEmit -p tsconfig.server.json",
-    "test:frontend": "vitest run",
+    "test:frontend": "vitest run --maxWorkers=2",
     "test:db": "vitest run --config vitest.server.config.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "node --env-file-if-exists=.env --import tsx scripts/migrate-local.ts",
@@ -30,7 +30,19 @@
     "start:lan": "HOST=0.0.0.0 npm start",
     "db:backup": "node --env-file-if-exists=.env --import tsx scripts/backup-local.ts",
     "db:import": "node --env-file-if-exists=.env --import tsx scripts/import-sqlite.ts",
-    "dev:local": "bash scripts/local-app.sh develop"
+    "dev:local": "bash scripts/local-app.sh develop",
+    "cloud:types": "wrangler types cloudflare-bindings.d.ts --env-interface CloudflareBindings --env-file .env.cloudflare.example",
+    "cloud:dev": "wrangler dev --env staging --ip 127.0.0.1 --port 46384",
+    "cloud:dry-run": "npm run build && wrangler deploy --env staging --dry-run --outdir .wrangler/dry-run",
+    "cloud:migrate:local": "wrangler d1 migrations apply DB --local --env staging",
+    "cloud:export:local": "node --env-file-if-exists=.env --import tsx scripts/export-cloudflare.ts",
+    "test:cloud": "vitest run --config vitest.cloudflare.config.ts",
+    "typecheck:cloud": "tsc --noEmit -p tsconfig.cloudflare.json",
+    "cloud:backup": "node --env-file-if-exists=.env --import tsx scripts/backup-cloudflare.ts",
+    "cloud:deploy:staging": "npm run build && wrangler deploy --env staging",
+    "cloud:deploy:production": "npm run build && wrangler deploy",
+    "postinstall": "npm run cloud:types",
+    "cloud:auth:migrate:local": "wrangler d1 migrations apply AUTH_DB --local --env staging"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.0",
@@ -39,6 +51,7 @@
     "@radix-ui/react-dialog": "^1.1.23",
     "@radix-ui/react-popover": "^1.1.23",
     "@tanstack/react-router": "^1.170.41",
+    "better-auth": "1.7.22",
     "clsx": "2.1.1",
     "drizzle-orm": "^0.45.3",
     "hono": "^4.13.12",
@@ -50,6 +63,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.8.1",
     "@eslint/js": "^9.39.5",
     "@tailwindcss/vite": "4.1.17",
     "@testing-library/jest-dom": "^7.0.1",
@@ -69,9 +83,10 @@
     "tsx": "^4.23.15",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.71.0",
-    "vite": "^7.3.6",
+    "vite": "7.3.8",
     "vite-plugin-singlefile": "2.3.0",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "wrangler": "4.161.0"
   },
   "engines": {
     "node": "^22.13.0 || >=24.0.0"

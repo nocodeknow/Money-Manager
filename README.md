@@ -2,6 +2,8 @@
 
 A desktop-first, light-theme, INR-only personal finance app for one user. React loads its ledger from a Node.js/Hono API backed by local SQLite. Transactions, settings and Inbox state persist on the hosting computer.
 
+Cloudflare Workers/D1 migration is being prepared with separate staging and production databases. Staging supports approved-account Google sign-in and dedicated app passwords; the local ledger stays authoritative until production cutover. See [Cloudflare rollout and recovery](docs/cloudflare.md).
+
 The Linux laptop hosts the app today. A Linux mini PC can take over later using the same runtime and a verified database backup. Other devices connect over the home network; the host remains the single source of truth. See [Linux hosting and transfer](docs/deployment.md) and [backend implementation](docs/backend.md).
 
 ## Everyday use

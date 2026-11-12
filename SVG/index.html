@@ -1,344 +1,349 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App Categories - Vector SVG Showcase</title>
-  <style>
-    :root {
-      --bg: #f8fafc;
-      --card-bg: #ffffff;
-      --border: #e2e8f0;
-      --text-main: #0f172a;
-      --text-sub: #64748b;
-      --teal: #0d9488;
-      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      font-family: var(--font);
-      color: var(--text-main);
-      padding: 40px 20px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 32px;
-    }
-    .header-area {
-      text-align: center;
-      max-width: 640px;
-    }
-    .header-area h1 {
-      font-size: 24px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-    .header-area p {
-      font-size: 14px;
-      color: var(--text-sub);
-      margin-top: 6px;
-    }
-    .comparison-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 28px;
-      justify-content: center;
-      width: 100%;
-      max-width: 1040px;
-    }
-    .card {
-      flex: 1 1 440px;
-      max-width: 490px;
-      background: var(--card-bg);
-      border-radius: 16px;
-      border: 1px solid var(--border);
-      box-shadow: 0 4px 16px rgba(0,0,0,0.03);
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    .card-banner {
-      padding: 12px 20px;
-      background: #f1f5f9;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-sub);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .badge {
-      font-size: 11px;
-      padding: 2px 8px;
-      border-radius: 9999px;
-      font-weight: 600;
-    }
-    .badge-circle {
-      background: #e0f2fe;
-      color: #0369a1;
-    }
-    .badge-seamless {
-      background: #dcfce7;
-      color: #15803d;
-    }
-    .section-header {
-      padding: 16px 20px 8px;
-      border-top: 1px solid #f1f5f9;
-    }
-    .section-header:first-of-type {
-      border-top: none;
-    }
-    .section-header h3 {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--text-main);
-    }
-    .cat-list {
-      display: flex;
-      flex-direction: column;
-    }
-    .cat-item {
-      display: flex;
-      align-items: center;
-      padding: 11px 20px;
-      border-bottom: 1px solid #f8fafc;
-      transition: background 0.15s ease;
-    }
-    .cat-item:last-child {
-      border-bottom: none;
-    }
-    .cat-item:hover {
-      background: #f8fafc;
-    }
-    .cat-label {
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--text-main);
-    }
-    /* Variant 1: White Circle Badge Container */
-    .cat-avatar-circle {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.03);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-right: 16px;
-      flex-shrink: 0;
-      padding: 6px;
-      overflow: hidden;
-    }
-    .cat-avatar-circle img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-    /* Variant 2: Seamless Blended Container */
-    .cat-avatar-seamless {
-      width: 40px;
-      height: 40px;
-      background: transparent;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-right: 16px;
-      flex-shrink: 0;
-      padding: 2px;
-    }
-    .cat-avatar-seamless img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-  </style>
-</head>
-<body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>App Categories - Vector SVG Showcase</title>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --card-bg: #ffffff;
+        --border: #e2e8f0;
+        --text-main: #0f172a;
+        --text-sub: #64748b;
+        --teal: #0d9488;
+        --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: var(--bg);
+        font-family: var(--font);
+        color: var(--text-main);
+        padding: 40px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 32px;
+      }
+      .header-area {
+        text-align: center;
+        max-width: 640px;
+      }
+      .header-area h1 {
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .header-area p {
+        font-size: 14px;
+        color: var(--text-sub);
+        margin-top: 6px;
+      }
+      .comparison-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 28px;
+        justify-content: center;
+        width: 100%;
+        max-width: 1040px;
+      }
+      .card {
+        flex: 1 1 440px;
+        max-width: 490px;
+        background: var(--card-bg);
+        border-radius: 16px;
+        border: 1px solid var(--border);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .card-banner {
+        padding: 12px 20px;
+        background: #f1f5f9;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-sub);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .badge {
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 9999px;
+        font-weight: 600;
+      }
+      .badge-circle {
+        background: #e0f2fe;
+        color: #0369a1;
+      }
+      .badge-seamless {
+        background: #dcfce7;
+        color: #15803d;
+      }
+      .section-header {
+        padding: 16px 20px 8px;
+        border-top: 1px solid #f1f5f9;
+      }
+      .section-header:first-of-type {
+        border-top: none;
+      }
+      .section-header h3 {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text-main);
+      }
+      .cat-list {
+        display: flex;
+        flex-direction: column;
+      }
+      .cat-item {
+        display: flex;
+        align-items: center;
+        padding: 11px 20px;
+        border-bottom: 1px solid #f8fafc;
+        transition: background 0.15s ease;
+      }
+      .cat-item:last-child {
+        border-bottom: none;
+      }
+      .cat-item:hover {
+        background: #f8fafc;
+      }
+      .cat-label {
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--text-main);
+      }
+      /* Variant 1: White Circle Badge Container */
+      .cat-avatar-circle {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 16px;
+        flex-shrink: 0;
+        padding: 6px;
+        overflow: hidden;
+      }
+      .cat-avatar-circle img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      /* Variant 2: Seamless Blended Container */
+      .cat-avatar-seamless {
+        width: 40px;
+        height: 40px;
+        background: transparent;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 16px;
+        flex-shrink: 0;
+        padding: 2px;
+      }
+      .cat-avatar-seamless img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header-area">
+      <h1>Expense & Income Category Icons</h1>
+      <p>
+        Modern, high-resolution vector SVGs replacing the generic line icons. Compare the Circular Avatar
+        style against the Seamless UI Blend.
+      </p>
+    </div>
 
-  <div class="header-area">
-    <h1>Expense & Income Category Icons</h1>
-    <p>Modern, high-resolution vector SVGs replacing the generic line icons. Compare the Circular Avatar style against the Seamless UI Blend.</p>
-  </div>
-
-  <div class="comparison-grid">
-    
-    <!-- Column 1: Circular White Avatar Frame -->
-    <div class="card">
-      <div class="card-banner">
-        <span>Variant 1: Circular Avatar</span>
-        <span class="badge badge-circle">Circle Frame</span>
-      </div>
-      <div>
-        
+    <div class="comparison-grid">
+      <!-- Column 1: Circular White Avatar Frame -->
+      <div class="card">
+        <div class="card-banner">
+          <span>Variant 1: Circular Avatar</span>
+          <span class="badge badge-circle">Circle Frame</span>
+        </div>
+        <div>
           <div class="section-header">
             <h3>Expense</h3>
           </div>
           <div class="cat-list">
             <div class="cat-item">
               <div class="cat-avatar-circle">
-                <img src="capital_good_icon.svg" alt="Capital Good">
+                <img src="capital_good_icon.svg" alt="Capital Good" />
               </div>
               <div class="cat-label">Capital Good</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-circle">
-                <img src="diet_icon.svg" alt="Diet">
+                <img src="diet_icon.svg" alt="Diet" />
               </div>
               <div class="cat-label">Diet</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-circle">
-                <img src="expense_against_income_icon.svg" alt="Expense against income">
+                <img src="expense_against_income_icon.svg" alt="Expense against income" />
               </div>
               <div class="cat-label">Expense against income</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-circle">
-                <img src="fuel_icon.svg" alt="Fuel">
+                <img src="fuel_icon.svg" alt="Fuel" />
               </div>
               <div class="cat-label">Fuel</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-circle">
-                <img src="junk_food_icon.svg" alt="Junk Food">
+                <img src="junk_food_icon.svg" alt="Junk Food" />
               </div>
               <div class="cat-label">Junk Food</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-circle">
-                <img src="others_icon.svg" alt="Others">
+                <img src="others_icon.svg" alt="Others" />
               </div>
               <div class="cat-label">Others</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-circle">
-                <img src="recurring_expense_icon.svg" alt="Recurring Expense">
+                <img src="recurring_expense_icon.svg" alt="Recurring Expense" />
               </div>
               <div class="cat-label">Recurring Expense</div>
-            </div></div>
+            </div>
+          </div>
           <div class="section-header">
             <h3>Income</h3>
           </div>
           <div class="cat-list">
             <div class="cat-item">
               <div class="cat-avatar-circle">
-                <img src="cashback_icon.svg" alt="Cashback">
+                <img src="cashback_icon.svg" alt="Cashback" />
               </div>
               <div class="cat-label">Cashback</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-circle">
-                <img src="earnings_icon.svg" alt="Earnings">
+                <img src="earnings_icon.svg" alt="Earnings" />
               </div>
               <div class="cat-label">Earnings</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-circle">
-                <img src="gift_card_icon.svg" alt="Gift Card Discount">
+                <img src="gift_card_icon.svg" alt="Gift Card Discount" />
               </div>
               <div class="cat-label">Gift Card Discount</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-circle">
-                <img src="sb_interest_icon.svg" alt="SB Interest">
+                <img src="sb_interest_icon.svg" alt="SB Interest" />
               </div>
               <div class="cat-label">SB Interest</div>
-            </div></div>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
 
-    <!-- Column 2: Seamless UI Blend -->
-    <div class="card">
-      <div class="card-banner">
-        <span>Variant 2: Seamless Blend</span>
-        <span class="badge badge-seamless">Direct on Surface</span>
-      </div>
-      <div>
-        
+      <!-- Column 2: Seamless UI Blend -->
+      <div class="card">
+        <div class="card-banner">
+          <span>Variant 2: Seamless Blend</span>
+          <span class="badge badge-seamless">Direct on Surface</span>
+        </div>
+        <div>
           <div class="section-header">
             <h3>Expense</h3>
           </div>
           <div class="cat-list">
             <div class="cat-item">
               <div class="cat-avatar-seamless">
-                <img src="capital_good_icon.svg" alt="Capital Good">
+                <img src="capital_good_icon.svg" alt="Capital Good" />
               </div>
               <div class="cat-label">Capital Good</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-seamless">
-                <img src="diet_icon.svg" alt="Diet">
+                <img src="diet_icon.svg" alt="Diet" />
               </div>
               <div class="cat-label">Diet</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-seamless">
-                <img src="expense_against_income_icon.svg" alt="Expense against income">
+                <img src="expense_against_income_icon.svg" alt="Expense against income" />
               </div>
               <div class="cat-label">Expense against income</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-seamless">
-                <img src="fuel_icon.svg" alt="Fuel">
+                <img src="fuel_icon.svg" alt="Fuel" />
               </div>
               <div class="cat-label">Fuel</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-seamless">
-                <img src="junk_food_icon.svg" alt="Junk Food">
+                <img src="junk_food_icon.svg" alt="Junk Food" />
               </div>
               <div class="cat-label">Junk Food</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-seamless">
-                <img src="others_icon.svg" alt="Others">
+                <img src="others_icon.svg" alt="Others" />
               </div>
               <div class="cat-label">Others</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-seamless">
-                <img src="recurring_expense_icon.svg" alt="Recurring Expense">
+                <img src="recurring_expense_icon.svg" alt="Recurring Expense" />
               </div>
               <div class="cat-label">Recurring Expense</div>
-            </div></div>
+            </div>
+          </div>
           <div class="section-header">
             <h3>Income</h3>
           </div>
           <div class="cat-list">
             <div class="cat-item">
               <div class="cat-avatar-seamless">
-                <img src="cashback_icon.svg" alt="Cashback">
+                <img src="cashback_icon.svg" alt="Cashback" />
               </div>
               <div class="cat-label">Cashback</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-seamless">
-                <img src="earnings_icon.svg" alt="Earnings">
+                <img src="earnings_icon.svg" alt="Earnings" />
               </div>
               <div class="cat-label">Earnings</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-seamless">
-                <img src="gift_card_icon.svg" alt="Gift Card Discount">
+                <img src="gift_card_icon.svg" alt="Gift Card Discount" />
               </div>
               <div class="cat-label">Gift Card Discount</div>
             </div>
             <div class="cat-item">
               <div class="cat-avatar-seamless">
-                <img src="sb_interest_icon.svg" alt="SB Interest">
+                <img src="sb_interest_icon.svg" alt="SB Interest" />
               </div>
               <div class="cat-label">SB Interest</div>
-            </div></div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-
-  </div>
-
-</body>
+  </body>
 </html>

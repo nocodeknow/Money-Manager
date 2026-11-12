@@ -13,6 +13,7 @@ import {
   WalletCards,
 } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
+import { AccountSession } from "./components/account-session";
 import logo from "./assets/logo.svg";
 import { Button } from "./components/ui";
 import { pagePaths } from "./navigation";
@@ -179,6 +180,7 @@ function Shell() {
             );
           })}
         </nav>
+        <AccountSession collapsed={collapsed} />
       </aside>
 
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">

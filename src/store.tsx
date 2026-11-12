@@ -1,3 +1,4 @@
+import type { LocalInbox } from "../shared/inbox";
 import type { CheckpointPage, CheckpointWrite } from "../shared/checkpoints";
 import type { HistoryPage } from "../shared/history";
 import type { ImportSettings, ImportPreferences, InboxItem, InboxSyncResult } from "../shared/inbox";
@@ -33,7 +34,7 @@ interface StoreApi {
   loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
   undoTransactionChange: (id: number) => Promise<void>;
   loadInbox: () => Promise<InboxItem[]>;
-  syncInbox: () => Promise<InboxSyncResult>;
+  syncInbox: (input?: LocalInbox) => Promise<InboxSyncResult>;
   loadImportSettings: () => Promise<ImportSettings>;
   saveImportSettings: (preferences: ImportPreferences) => Promise<ImportSettings>;
   approveInbox: (id: string, input: NewTransactionInput) => Promise<Transaction>;
@@ -127,7 +128,7 @@ export function StoreProvider({
     (preferences: ImportPreferences) => repository.saveImportSettings(preferences),
     [repository],
   );
-  const syncInbox = useCallback(() => repository.syncInbox(), [repository]);
+  const syncInbox = useCallback((input?: LocalInbox) => repository.syncInbox(input), [repository]);
   const loadInbox = useCallback(() => repository.loadInbox(), [repository]);
   const discardInbox = useCallback((id: string) => repository.discardInbox(id), [repository]);
   const approveInbox = useCallback(

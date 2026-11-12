@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "types": ["node", "@cloudflare/vitest-plugin/types"]
+  },
+  "include": [
+    "cloudflare-bindings.d.ts",
+    "server/cloudflare.ts",
+    "server/db/d1.ts",
+    "cloudflare/test",
+    "vitest.cloudflare.config.ts"
+  ],
+  "exclude": ["server/test", "src/test"]
+}

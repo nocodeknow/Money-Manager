@@ -1,0 +1,220 @@
+import { env, exports } from "cloudflare:workers";
+import { applyD1Migrations, type D1Migration } from "cloudflare:test";
+import { beforeAll, expect, it } from "vitest";
+import { D1LedgerDatabase } from "../../server/db/d1";
+import { bootstrapLocalDatabase } from "../../server/db/bootstrap";
+import { loadSnapshot } from "../../server/db/repository";
+import { handleCloudRequest } from "../../server/cloudflare";
+import { fixture } from "../../src/test/fixtures/ledger";
+import { snapshotResponseSchema } from "../../shared/contracts";
+import { checkpointPageSchema } from "../../shared/checkpoints";
+import { createBackup, restorePreviewSchema } from "../../shared/backup";
+import { z } from "zod/v4";
+import { seedSession } from "./auth-fixture";
+
+const bindings = env as CloudflareBindings & {
+  TEST_MIGRATIONS: D1Migration[];
+  TEST_AUTH_MIGRATIONS: D1Migration[];
+  TEST_EXPORT: string[];
+  EXPORT_DB: D1Database;
+};
+const db = new D1LedgerDatabase(bindings.DB);
+let cookie = "";
+function request(path: string, method = "GET", body?: unknown, headers?: Record<string, string>) {
+  return handleCloudRequest(
+    new Request(`https://money.test${path}`, {
+      method,
+      headers: {
+        Cookie: cookie,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...headers,
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    bindings,
+  );
+}
+beforeAll(async () => {
+  await applyD1Migrations(bindings.DB, bindings.TEST_MIGRATIONS);
+  await applyD1Migrations(bindings.DB, bindings.TEST_AUTH_MIGRATIONS, "auth_migrations");
+  await bootstrapLocalDatabase(db, fixture);
+  cookie = (await seedSession(bindings.DB)).cookie;
+});
+
+it("imports a full SQLite export into D1 and recognizes the applied migrations", async () => {
+  await applyD1Migrations(bindings.EXPORT_DB, [{ name: "fixture.sql", queries: bindings.TEST_EXPORT }]);
+  const imported = new D1LedgerDatabase(bindings.EXPORT_DB);
+  expect(await loadSnapshot(imported)).toEqual(await loadSnapshot(db));
+  expect((await imported.prepare("PRAGMA foreign_key_check").all()).results).toEqual([]);
+  // No historic migration is replayed over the imported schema and data.
+  await applyD1Migrations(bindings.EXPORT_DB, bindings.TEST_MIGRATIONS);
+  expect(await loadSnapshot(imported)).toEqual(await loadSnapshot(db));
+});
+
+it("keeps financial paths private, including forged identity headers", async () => {
+  for (const path of ["/api", "/api/snapshot", "/api/backup", "/api/inbox", "/api/checkpoints"]) {
+    const response = await exports.default.fetch(`https://money.test${path}`, {
+      headers: { "Cf-Access-Authenticated-User-Email": "owner@example.test" },
+    });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.text()).not.toContain("HDFC");
+  }
+});
+
+it("loads the complete ledger on D1 without caching financial responses", async () => {
+  const response = await request("/api/snapshot");
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(snapshotResponseSchema.parse(await response.json())).toEqual(await loadSnapshot(db));
+  expect((await request("/api/missing", "GET", undefined, { Accept: "text/html" })).status).toBe(404);
+});
+
+it("supports cloud JSON imports and rejects invalid, oversized and cross-origin writes", async () => {
+  const settings = await (await request("/api/import-settings")).json();
+  expect(settings).toMatchObject({ localPath: "", localJsonUpload: true });
+  const input = {
+    version: 1,
+    entries: [
+      {
+        id: "test-1",
+        date: "2026-09-29",
+        amount: 10,
+        account: "HDFC",
+        direction: "debit",
+        narration: "Synthetic import",
+      },
+    ],
+  };
+  expect((await request("/api/inbox/sync", "POST", input)).status).toBe(200);
+  expect(
+    (
+      await request("/api/inbox/sync", "POST", {
+        version: 1,
+        entries: [{ ...input.entries[0], account: "Missing" }],
+      })
+    ).status,
+  ).toBe(400);
+  expect((await request("/api/inbox/sync", "POST", {})).status).toBe(400);
+  expect((await request("/api/inbox/sync", "POST", input, { Origin: "https://other.test" })).status).toBe(
+    403,
+  );
+  expect((await request("/api/inbox/sync", "POST", { text: "x".repeat(65537) })).status).toBe(413);
+  expect(await db.prepare("SELECT count(*) AS n FROM inbox_entries").first("n")).toBe(1);
+});
+
+it("rolls back the whole financial batch when a final posting fails", async () => {
+  const before = await loadSnapshot(db);
+  const original = fixture.transactions.find((tx) => tx.type === "expense")!;
+  await bindings.DB.prepare(
+    "CREATE TRIGGER reject_cloud_post BEFORE UPDATE OF posted ON transactions WHEN NEW.posted=1 AND NEW.description='Force rollback' BEGIN SELECT RAISE(ABORT,'Test rejection'); END",
+  ).run();
+  try {
+    const { id, date, type, accountId, toAccountId, note, lines } = original;
+    const response = await request(`/api/transactions/${id}`, "PUT", {
+      id,
+      date,
+      type,
+      accountId,
+      toAccountId,
+      note,
+      lines,
+      description: "Force rollback",
+    });
+    expect(response.status).toBe(500);
+    expect(await loadSnapshot(db)).toEqual(before);
+    expect(await db.prepare("SELECT count(*) AS n FROM transaction_history").first("n")).toBe(0);
+  } finally {
+    await bindings.DB.prepare("DROP TRIGGER reject_cloud_post").run();
+  }
+});
+
+it("records a transaction once across retries and exports a valid backup", async () => {
+  const original = fixture.transactions.find((tx) => tx.type === "expense")!;
+  const { date, type, accountId, toAccountId, note, lines } = original;
+  const input = {
+    id: "tx_cloud_retry",
+    date,
+    type,
+    accountId,
+    toAccountId,
+    note,
+    lines,
+    description: "Cloud retry",
+  };
+  expect((await request("/api/transactions", "POST", input)).status).toBe(201);
+  expect((await request("/api/transactions", "POST", input)).status).toBe(200);
+  expect(
+    await db
+      .prepare("SELECT count(*) AS n FROM transaction_history WHERE transaction_id=?")
+      .bind(input.id)
+      .first("n"),
+  ).toBe(1);
+  const response = await request("/api/backup");
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Content-Disposition")).toContain("attachment");
+  expect(await response.json()).toMatchObject({ currency: "INR", version: 1 });
+});
+
+it("enforces checkpoint confirmation and atomically invalidates the checkpoint on D1", async () => {
+  const page = checkpointPageSchema.parse(await (await request("/api/checkpoints")).json());
+  expect(
+    (
+      await request("/api/checkpoints", "POST", {
+        id: crypto.randomUUID(),
+        date: "2026-09-27",
+        expectedRevision: page.revision,
+      })
+    ).status,
+  ).toBe(201);
+  const original = fixture.transactions.find((tx) => tx.type === "expense")!;
+  const { id, date, type, accountId, toAccountId, note, lines } = original;
+  const input = {
+    id,
+    date,
+    type,
+    accountId,
+    toAccountId,
+    note,
+    lines,
+    description: "Confirmed historical edit",
+  };
+  const before = await loadSnapshot(db);
+  const rejected = await request(`/api/transactions/${id}`, "PUT", input);
+  expect(rejected.status).toBe(409);
+  expect(await loadSnapshot(db)).toEqual(before);
+  const warning = z
+    .object({ checkpointWarning: z.object({ token: z.string() }) })
+    .parse(await rejected.json());
+  expect(
+    (
+      await request(`/api/transactions/${id}`, "PUT", input, {
+        "X-Checkpoint-Confirmation": warning.checkpointWarning.token,
+      })
+    ).status,
+  ).toBe(200);
+  const after = checkpointPageSchema.parse(await (await request("/api/checkpoints")).json());
+  expect(after.checkpoints.every((checkpoint) => checkpoint.invalidatedAt !== null)).toBe(true);
+});
+
+it("previews and restores a ledger on D1 with revision protection and safe retries", async () => {
+  const backup = createBackup(fixture);
+  const preview = restorePreviewSchema.parse(
+    await (await request("/api/backup/preview", "POST", backup)).json(),
+  );
+  const input = {
+    backup,
+    expectedRevision: preview.revision,
+    requestId: crypto.randomUUID(),
+    confirm: "REPLACE",
+  };
+  expect(
+    (await request("/api/backup/restore", "POST", { ...input, expectedRevision: preview.revision + 1 }))
+      .status,
+  ).toBe(409);
+  const response = await request("/api/backup/restore", "POST", input);
+  expect(response.status, await response.clone().text()).toBe(200);
+  expect(await response.json()).toEqual(backup.data);
+  expect((await request("/api/backup/restore", "POST", input)).status).toBe(200);
+  expect((await db.prepare("PRAGMA foreign_key_check").all()).results).toEqual([]);
+});
