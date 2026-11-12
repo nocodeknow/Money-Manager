@@ -14,7 +14,7 @@ export function SettingsSection({
 }) {
   return (
     <section>
-      <header className="flex items-start justify-between gap-4 border-b border-sand-5 px-5 py-4">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-sand-5 px-5 py-4">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-sand-12">{title}</h2>
           {description && <p className="mt-1 text-sm leading-5 text-sand-11">{description}</p>}
@@ -69,7 +69,7 @@ export function SettingRow({
         )}
         <p className="mt-1 text-sm leading-5 text-sand-11">{description}</p>
       </div>
-      <div className="w-full shrink-0 sm:w-auto">{children}</div>
+      <div className="w-full min-w-0 sm:w-auto sm:max-w-[45%]">{children}</div>
     </div>
   );
 }

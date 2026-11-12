@@ -7,7 +7,7 @@ import {
   PiggyBank,
   TrendingUp,
 } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useMemo } from "react";
 import { CashflowChart } from "../components/charts";
 import { CompactTxList } from "../components/txlist";
 import {
@@ -17,31 +17,23 @@ import {
   Button,
   Card,
   CardHeader,
+  MetricCard,
   PageHeader,
   Select,
 } from "../components/ui";
 import { TODAY, addDays, fmtDate, inr, monthLabel, monthRange, pct } from "../lib/format";
-import { balancesAsOf, ledgerStartDate, monthlyFlows, netWorthAsOf } from "../lib/ledger";
+import {
+  balancesAsOf,
+  defaultActivityMonth,
+  ledgerStartDate,
+  monthlyFlows,
+  netWorthAsOf,
+} from "../lib/ledger";
 import { usePageSearch } from "../navigation";
 import { useStore } from "../store";
 import { useUI } from "../ui-context";
 import { cn } from "../utils/cn";
 import { accountDetail } from "../lib/account-detail";
-
-function useCardHeight() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(0);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const measure = () => setHeight(element.getBoundingClientRect().height);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, height] as const;
-}
 
 export default function Overview() {
   const { state } = useStore();
@@ -51,7 +43,9 @@ export default function Overview() {
   const months = useMemo(() => monthRange(dataStart.slice(0, 7), TODAY.slice(0, 7)), [dataStart]);
 
   const { params, patch } = usePageSearch();
-  const month = params.month && months.includes(params.month) ? params.month : TODAY.slice(0, 7);
+  const defaultMonth = useMemo(() => defaultActivityMonth(transactions, TODAY), [transactions]);
+  const hasExplicitMonth = !!params.month && months.includes(params.month);
+  const month = hasExplicitMonth ? params.month! : defaultMonth;
   const asOf = TODAY;
   const setMonth = (month: string) => patch({ month });
 
@@ -87,17 +81,9 @@ export default function Overview() {
     .filter((x) => x.bal < -0.005)
     .sort((a, b) => a.bal - b.bal);
 
-  const [cashflowCardRef, cashflowCardHeight] = useCardHeight();
-  const [peopleCardRef, peopleCardHeight] = useCardHeight();
-  const [recentHeaderRef, recentHeaderHeight] = useCardHeight();
-  const [accountHeaderRef, accountHeaderHeight] = useCardHeight();
-  const rankedAccounts = [...accounts].sort(
-    (a, b) => Math.abs(balances.get(b.id) ?? 0) - Math.abs(balances.get(a.id) ?? 0),
-  );
-  const accountCount = cashflowCardHeight
-    ? Math.max(0, Math.floor((cashflowCardHeight - accountHeaderHeight - 10) / 56))
-    : 5;
-  const topAccounts = rankedAccounts.slice(0, accountCount);
+  const topAccounts = [...accounts]
+    .sort((a, b) => Math.abs(balances.get(b.id) ?? 0) - Math.abs(balances.get(a.id) ?? 0))
+    .slice(0, 5);
 
   const isCurrent = month === TODAY.slice(0, 7);
 
@@ -106,23 +92,23 @@ export default function Overview() {
       <PageHeader
         title="Overview"
         actions={
-          <div className="flex items-center gap-1" role="group" aria-label="Select month">
+          <div className="flex min-w-0 max-w-full items-center gap-1" role="group" aria-label="Select month">
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               aria-label="Previous month"
               disabled={idx <= 0}
               onClick={() => setMonth(months[idx - 1])}
-              className="w-8 px-0"
+              className="w-9 px-0"
             >
               <ChevronLeft className="size-4" aria-hidden />
             </Button>
-            <div className="w-40">
+            <div className="w-36 min-w-0 sm:w-40">
               <Select
                 aria-label="Month"
                 value={month}
                 onValueChange={(value) => setMonth(value)}
-                className="h-8 text-[13px] font-medium"
+                className="font-medium"
               >
                 {[...months].reverse().map((m) => (
                   <option key={m} value={m}>
@@ -133,11 +119,11 @@ export default function Overview() {
             </div>
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               aria-label="Next month"
               disabled={idx >= months.length - 1}
               onClick={() => setMonth(months[idx + 1])}
-              className="w-8 px-0"
+              className="w-9 px-0"
             >
               <ChevronRight className="size-4" aria-hidden />
             </Button>
@@ -145,27 +131,32 @@ export default function Overview() {
         }
       />
 
+      {!hasExplicitMonth && month !== TODAY.slice(0, 7) && (
+        <p className="mb-5 text-sm text-sand-11">
+          No entries this month. Showing {monthLabel(month)}, the latest month with entries.
+        </p>
+      )}
+
       {/* Key figures */}
       <div className="mb-5 grid gap-4 xl:grid-cols-[1.35fr_1fr_1fr_1fr]">
-        <Card className="border-teal-6 bg-teal-2 p-5 xl:row-span-1">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[13px] font-medium text-teal-12">Net worth</p>
-          </div>
-          <p className="mt-2 text-[32px] leading-none font-semibold tracking-tight text-teal-12 tabular-nums">
-            {inr(nw.net)}
-          </p>
-          <p className="mt-2 flex items-center gap-1.5 text-[13px] text-teal-12/80">
-            {delta !== null ? (
-              <>
+        <MetricCard
+          label="Net worth"
+          value={inr(nw.net)}
+          tone="teal"
+          prominent
+          className="border-teal-6 bg-teal-2"
+          hint={
+            delta !== null ? (
+              <span className="inline-flex flex-wrap items-center gap-1.5">
                 <TrendingUp className="size-3.5" aria-hidden />
                 <span className="font-medium tabular-nums">{inr(delta, { sign: true })}</span> vs{" "}
                 {fmtDate(compareDate)}
-              </>
+              </span>
             ) : (
-              "Tracking began 1 Dec 2025"
-            )}
-          </p>
-        </Card>
+              `Tracking began ${fmtDate(dataStart)}`
+            )
+          }
+        />
 
         <Stat
           label={isCurrent ? "Income · month to date" : "Income"}
@@ -192,7 +183,7 @@ export default function Overview() {
 
       <div className="space-y-5">
         <div className="grid items-start gap-5 xl:grid-cols-12">
-          <div ref={cashflowCardRef} className="xl:col-span-8">
+          <div className="min-w-0 xl:col-span-8">
             <Card>
               <CardHeader
                 title="Cash flow"
@@ -207,12 +198,9 @@ export default function Overview() {
               </div>
             </Card>
           </div>
-          <div className="xl:col-span-4">
-            <Card
-              className="flex flex-col overflow-hidden xl:h-[var(--cashflow-height)]"
-              style={{ "--cashflow-height": `${cashflowCardHeight || 400}px` } as CSSProperties}
-            >
-              <div ref={accountHeaderRef}>
+          <div className="min-w-0 xl:col-span-4">
+            <Card>
+              <div>
                 <CardHeader
                   title="Account balances"
                   action={
@@ -250,12 +238,9 @@ export default function Overview() {
           </div>
         </div>
         <div className="grid items-start gap-5 xl:grid-cols-12">
-          <div className="xl:col-span-8">
-            <Card
-              className="flex flex-col overflow-hidden xl:h-[var(--people-height)]"
-              style={{ "--people-height": `${peopleCardHeight || 450}px` } as CSSProperties}
-            >
-              <div ref={recentHeaderRef}>
+          <div className="min-w-0 xl:col-span-8">
+            <Card>
+              <div>
                 <CardHeader
                   title="Recent transactions"
                   action={
@@ -265,22 +250,17 @@ export default function Overview() {
                   }
                 />
               </div>
-              <div className="min-h-0 flex-1 overflow-hidden pb-2">
+              <div className="min-w-0 pb-2">
                 <CompactTxList
                   showSplitBreakdown={false}
-                  txs={transactions.slice(
-                    0,
-                    peopleCardHeight
-                      ? Math.max(0, Math.floor((peopleCardHeight - recentHeaderHeight - 46) / 49))
-                      : 9,
-                  )}
+                  txs={transactions.slice(0, 9)}
                   rowClassName="h-12"
                   onOpen={openTx}
                 />
               </div>
             </Card>
           </div>
-          <div ref={peopleCardRef} className="xl:col-span-4">
+          <div className="min-w-0 xl:col-span-4">
             <Card>
               <div className="space-y-4 p-5">
                 <PeopleBlock
@@ -328,23 +308,7 @@ function Stat({
   icon: typeof PiggyBank;
   tone: "jade" | "violet" | "teal";
 }) {
-  const cls = {
-    jade: { chip: "bg-jade-3 text-jade-11", val: "text-jade-12" },
-    violet: { chip: "bg-violet-3 text-violet-11", val: "text-violet-12" },
-    teal: { chip: "bg-teal-3 text-teal-11", val: "text-teal-12" },
-  }[tone];
-  return (
-    <Card className="p-5">
-      <div className="flex items-center gap-2">
-        <span className={cn("inline-flex size-7 items-center justify-center rounded-lg", cls.chip)}>
-          <Icon className="size-4" aria-hidden />
-        </span>
-        <p className="text-[13px] font-medium text-sand-11">{label}</p>
-      </div>
-      <p className={cn("mt-3 text-2xl font-semibold tracking-tight tabular-nums", cls.val)}>{value}</p>
-      <p className="mt-1.5 text-xs text-sand-11">{hint}</p>
-    </Card>
-  );
+  return <MetricCard label={label} value={value} hint={hint} icon={Icon} tone={tone} />;
 }
 
 function PeopleBlock({

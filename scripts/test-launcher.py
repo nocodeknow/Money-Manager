@@ -65,7 +65,7 @@ if '--question' in sys.argv:
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls()
         self.assertIn('systemctl --user start money-manager-local.service', calls)
-        self.assertIn('brave-browser --app=http://127.0.0.1:46382 --start-fullscreen', calls)
+        self.assertIn('brave-browser --new-tab http://127.0.0.1:46382', calls)
         self.assertIn('systemctl --user stop money-manager-local.service', calls)
         self.assertLess(calls.index('systemctl --user start'), calls.index('brave-browser'))
         self.assertFalse((self.root / 'active').exists())
@@ -95,10 +95,10 @@ if '--question' in sys.argv:
         self.assertNotIn('systemctl --user stop', self.calls())
         self.assertNotIn('brave-browser', self.calls())
 
-    def test_flatpak_brave_uses_app_mode(self):
+    def test_flatpak_brave_opens_tab(self):
         (self.bin / 'brave-browser').unlink()
         self.assertEqual(self.run_launcher().returncode, 0)
-        self.assertIn('flatpak run com.brave.Browser --app=http://127.0.0.1:46382 --start-fullscreen', self.calls())
+        self.assertIn('flatpak run com.brave.Browser --new-tab http://127.0.0.1:46382', self.calls())
 
     def test_window_helper_rejects_unexpected_urls(self):
         result = subprocess.run(['bash', str(self.script.with_name('open-app-window.sh')), 'https://example.com'],

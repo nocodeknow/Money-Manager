@@ -13,7 +13,7 @@ export const variants: Record<Variant, string> = {
 
 export function buttonVariants({ variant = "secondary" }: { variant?: Variant } = {}) {
   return cn(
-    "inline-flex items-center justify-center rounded-lg text-sm font-medium motion-interactive motion-button disabled:cursor-not-allowed disabled:opacity-55",
+    "inline-flex items-center justify-center rounded-[var(--control-radius)] text-sm font-medium motion-interactive motion-button disabled:cursor-not-allowed disabled:opacity-55",
     variants[variant],
   );
 }

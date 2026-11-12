@@ -6,3 +6,4 @@ export * from "./ui/layout";
 export * from "./ui/modal";
 export * from "./ui/tabs";
 export * from "./ui/select";
+export * from "./ui/metric-card";

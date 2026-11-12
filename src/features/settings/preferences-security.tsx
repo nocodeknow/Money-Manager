@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { backgrounds, DEFAULT_BACKGROUND_OPACITY } from "../../lib/background";
 import { cn } from "../../utils/cn";
-import { Badge, Button, Select } from "../../components/ui";
+import { Badge, Button, Select, Switch } from "../../components/ui";
 import { useTheme } from "../../theme-context";
 import { parseTheme } from "../../lib/theme";
 import { SettingRow, SettingsGroup, SettingsSection } from "./settings-section";
@@ -132,23 +132,14 @@ export function SecurityCard() {
           htmlFor="pref-passcode"
           description="Require a passcode when opening the app on a new browser."
         >
-          <label className="inline-flex cursor-not-allowed items-center gap-2.5 text-sm text-sand-11">
-            <input
-              id="pref-passcode"
-              type="checkbox"
-              role="switch"
-              checked={false}
-              readOnly
-              disabled
-              className="peer sr-only"
-              aria-label="Passcode lock"
-            />
-            <span
-              aria-hidden
-              className="relative inline-flex h-6 w-11 shrink-0 rounded-full bg-sand-6 transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:bg-teal-9 peer-checked:after:translate-x-5 peer-disabled:opacity-60 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-9"
-            />
-            Not active
-          </label>
+          <Switch
+            id="pref-passcode"
+            label="Passcode lock"
+            checked={false}
+            disabled
+            onCheckedChange={() => undefined}
+            status="Not active"
+          />
         </SettingRow>
         <SettingRow
           label="Browser session"

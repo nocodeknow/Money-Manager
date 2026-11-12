@@ -29,7 +29,12 @@ export function Tabs<T extends string>({
     }
   };
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onKey} className="flex gap-1 border-b border-sand-6">
+    <div
+      role="tablist"
+      aria-label={label}
+      onKeyDown={onKey}
+      className="flex max-w-full gap-1 overflow-x-auto border-b border-sand-6 scroll-thin"
+    >
       {tabs.map((t) => {
         const active = t.value === value;
         return (
@@ -45,7 +50,7 @@ export function Tabs<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(t.value)}
             className={cn(
-              "relative -mb-px h-10 rounded-t-md px-4 text-sm font-medium motion-interactive",
+              "relative -mb-px h-10 shrink-0 whitespace-nowrap rounded-t-md px-4 text-sm font-medium motion-interactive",
               active
                 ? "border-b-2 border-teal-11 text-teal-12"
                 : "border-b-2 border-transparent text-sand-11 hover:text-sand-12",

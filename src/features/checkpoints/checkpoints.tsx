@@ -202,7 +202,7 @@ export function CheckpointsCard() {
           />
           I have reviewed the books and reconciled all entries through this date.
         </label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="primary"
             disabled={

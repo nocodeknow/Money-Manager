@@ -8,7 +8,7 @@ export function Card({
 }: { className?: string; children: ReactNode } & HTMLAttributes<HTMLElement>) {
   return (
     <section
-      className={cn("glass-panel rounded-xl border border-sand-5 bg-surface shadow-card", className)}
+      className={cn("glass-panel min-w-0 rounded-xl border border-sand-5 bg-surface shadow-card", className)}
       {...rest}
     >
       {children}
@@ -28,7 +28,7 @@ export function CardHeader({
   id?: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3">
+    <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-3">
       <div className="min-w-0">
         <h2 id={id} className="text-[15px] font-semibold tracking-tight text-sand-12">
           {title}

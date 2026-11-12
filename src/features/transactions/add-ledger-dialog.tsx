@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { Button, Field, Input, Modal, Select, accountKindLabel } from "../../components/ui";
+import { Button, Modal } from "../../components/ui";
+import { LedgerIdentityFields, OpeningBalanceFields } from "../../components/ledger-fields";
 import { nextId } from "../../state/store-model";
 import { useLedgerStore } from "../../store";
 import type { AccountKind } from "../../types";
@@ -70,7 +71,7 @@ export function AddLedgerDialog({
       }
     },
     (errors) => {
-      document.getElementById(f(Object.keys(errors)[0] === "opening" ? "open" : "name"))?.focus();
+      document.getElementById(f(Object.keys(errors)[0] === "opening" ? "opening" : "name"))?.focus();
     },
   );
 
@@ -98,46 +99,27 @@ export function AddLedgerDialog({
           </p>
         )}
         <fieldset disabled={posting} className="space-y-4">
-          <Field label="Name" htmlFor={f("name")} error={error}>
-            <Input
-              id={f("name")}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setError();
-              }}
-              placeholder={mode === "account" ? "e.g. Kotak Savings" : "e.g. Ananya Rao"}
-              aria-invalid={!!error || undefined}
-              aria-describedby={error ? `${f("name")}-err` : undefined}
-              autoComplete="off"
-            />
-          </Field>
+          <LedgerIdentityFields
+            id={uid}
+            name={name}
+            error={error}
+            onNameChange={(value) => {
+              setName(value);
+              setError();
+            }}
+            placeholder={mode === "account" ? "e.g. Kotak Savings" : "e.g. Ananya Rao"}
+            account={mode === "account" ? { kind, onKindChange: setKind } : undefined}
+          />
           {mode === "account" ? (
-            <div className="grid grid-cols-2 gap-4">
-              <Field label="Type" htmlFor={f("kind")}>
-                <Select id={f("kind")} value={kind} onValueChange={(value) => setKind(value as AccountKind)}>
-                  {(Object.keys(accountKindLabel) as AccountKind[]).map((k) => (
-                    <option key={k} value={k}>
-                      {accountKindLabel[k]}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Opening balance (₹)" htmlFor={f("open")} error={openErr}>
-                <Input
-                  id={f("open")}
-                  inputMode="decimal"
-                  value={opening}
-                  onChange={(e) => {
-                    setOpening(e.target.value);
-                    setOpenErr();
-                  }}
-                  className="tabular-nums"
-                  aria-invalid={!!openErr || undefined}
-                  aria-describedby={openErr ? `${f("open")}-err` : undefined}
-                />
-              </Field>
-            </div>
+            <OpeningBalanceFields
+              id={uid}
+              value={opening}
+              error={openErr}
+              onChange={(value) => {
+                setOpening(value);
+                setOpenErr();
+              }}
+            />
           ) : (
             <p className="text-[13px] text-sand-11">
               A person’s balance is derived from transfers: if it’s positive they owe you, if it’s negative

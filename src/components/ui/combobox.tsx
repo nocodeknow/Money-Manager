@@ -140,7 +140,7 @@ export function Combobox({
               tabTarget.current = null;
             }
           }}
-          className="glass-panel motion-popover z-[55] w-[var(--radix-popover-trigger-width)] min-w-64 rounded-xl border border-sand-6 bg-surface p-1 shadow-pop"
+          className="glass-panel motion-popover z-[55] w-[var(--radix-popover-trigger-width)] min-w-64 max-w-[calc(100vw-24px)] rounded-xl border border-sand-6 bg-surface p-1 shadow-pop"
         >
           <div className="relative border-b border-sand-5 p-2">
             <Search className="absolute top-1/2 left-4 size-4 -translate-y-1/2 text-sand-10" aria-hidden />

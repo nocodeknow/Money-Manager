@@ -6,7 +6,7 @@ import {
   type HistoryEntry,
   type HistoryPage,
 } from "../../../shared/history";
-import { Button, Modal, TypeBadge } from "../../components/ui";
+import { Button, EmptyState, Modal, TypeBadge } from "../../components/ui";
 import { fmtDate, inr } from "../../lib/format";
 import { useLedgerStore } from "../../store";
 import type { Transaction } from "../../types";
@@ -146,11 +146,11 @@ export function TransactionHistoryDialog({ onClose }: { onClose: () => void }) {
         </p>
       )}
       {page?.entries.length === 0 && (
-        <div className="py-10 text-center text-sand-11">
-          <History className="mx-auto mb-3 size-8" aria-hidden />
-          <p>No changes recorded yet.</p>
-          <p className="mt-1 text-sm">Your next transaction addition, edit or deletion will appear here.</p>
-        </div>
+        <EmptyState
+          icon={History}
+          title="No changes recorded yet."
+          body="Your next transaction addition, edit or deletion will appear here."
+        />
       )}
       <ul className="divide-y divide-sand-5">
         {page?.entries.map((entry) => {

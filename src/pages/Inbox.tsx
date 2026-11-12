@@ -203,7 +203,7 @@ export default function InboxPage() {
           subtitle="Balances and reports change only after you approve an entry."
         />
         <div className="flex flex-wrap items-center gap-3 border-y border-sand-4 px-5 py-3">
-          <div className="relative min-w-56 flex-1">
+          <div className="relative min-w-0 w-full sm:min-w-56 flex-1">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-sand-10"
               aria-hidden
@@ -219,7 +219,7 @@ export default function InboxPage() {
           <Combobox
             clearable={false}
             label="Filter Inbox by account"
-            className="w-52"
+            className="w-full sm:w-52"
             value={accountId}
             onChange={setAccountId}
             options={[
@@ -254,7 +254,7 @@ export default function InboxPage() {
         ) : !visible.length ? (
           <EmptyState icon={Search} title="No matching entries" body="Try another search or account." />
         ) : (
-          <div className="scroll-thin overflow-x-auto">
+          <div className="relative max-w-full scroll-thin overflow-x-auto">
             <table className="w-full min-w-[740px] text-sm">
               <caption className="sr-only">Pending imported transactions</caption>
               <thead>

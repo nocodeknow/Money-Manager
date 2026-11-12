@@ -13,7 +13,7 @@ import {
   Select,
   accountKindLabel,
 } from "../../components/ui";
-import { DatePicker } from "../../components/ui/date-picker";
+import { LedgerIdentityFields, OpeningBalanceFields } from "../../components/ledger-fields";
 import { TODAY } from "../../lib/format";
 import { accountDetail } from "../../lib/account-detail";
 import { balancesAsOf, categoryPath } from "../../lib/ledger";
@@ -398,41 +398,40 @@ function LedgerEditor({
           </p>
         )}
         <fieldset disabled={busy} className="space-y-4">
-          <Field label="Name" htmlFor={`${uid}-name`}>
-            <Input
-              id={`${uid}-name`}
-              data-autofocus
-              autoComplete="off"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={120}
+          {mode !== "category" ? (
+            <LedgerIdentityFields
+              id={uid}
+              name={name}
+              onNameChange={setName}
+              account={mode === "account" ? { kind: kind as AccountKind, onKindChange: setKind } : undefined}
             />
-          </Field>
-          {mode !== "person" && (
-            <Field label={mode === "account" ? "Account type" : "Type"} htmlFor={`${uid}-kind`}>
-              <Select
-                id={`${uid}-kind`}
-                value={kind}
-                disabled={mode === "category" && !!record}
-                onValueChange={(value) => {
-                  setKind(value as typeof kind);
-                  if (mode === "category") setParentId("");
-                }}
-              >
-                {mode === "category" ? (
-                  <>
-                    <option value="expense">Expense</option>
-                    <option value="income">Income</option>
-                  </>
-                ) : (
-                  (Object.keys(accountKindLabel) as AccountKind[]).map((value) => (
-                    <option key={value} value={value}>
-                      {accountKindLabel[value]}
-                    </option>
-                  ))
-                )}
-              </Select>
-            </Field>
+          ) : (
+            <>
+              <Field label="Name" htmlFor={`${uid}-name`}>
+                <Input
+                  id={`${uid}-name`}
+                  data-autofocus
+                  autoComplete="off"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  maxLength={120}
+                />
+              </Field>
+              <Field label="Type" htmlFor={`${uid}-kind`}>
+                <Select
+                  id={`${uid}-kind`}
+                  value={kind}
+                  disabled={!!record}
+                  onValueChange={(value) => {
+                    setKind(value as typeof kind);
+                    setParentId("");
+                  }}
+                >
+                  <option value="expense">Expense</option>
+                  <option value="income">Income</option>
+                </Select>
+              </Field>
+            </>
           )}
           {mode === "category" ? (
             <Field label="Parent category" htmlFor={`${uid}-parent`}>
@@ -447,24 +446,12 @@ function LedgerEditor({
             </Field>
           ) : (
             <>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Opening balance (₹)" htmlFor={`${uid}-opening`}>
-                  <Input
-                    id={`${uid}-opening`}
-                    inputMode="decimal"
-                    value={opening}
-                    onChange={(e) => setOpening(e.target.value)}
-                  />
-                </Field>
-                <Field label="Opening date" htmlFor={`${uid}-date`}>
-                  <DatePicker
-                    id={`${uid}-date`}
-                    label="Opening date"
-                    value={openedOn}
-                    onChange={setOpenedOn}
-                  />
-                </Field>
-              </div>
+              <OpeningBalanceFields
+                id={uid}
+                value={opening}
+                onChange={setOpening}
+                date={{ value: openedOn, onChange: setOpenedOn }}
+              />
               <p className="text-xs leading-5 text-sand-11">
                 Opening corrections change balances from this date. The date must be on or before the first
                 transaction.

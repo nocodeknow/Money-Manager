@@ -4,7 +4,7 @@ import { cn } from "../../utils/cn";
 import { FieldContext, useField } from "./field-context";
 
 export const inputCls =
-  "motion-field h-9 w-full rounded-lg border border-sand-7 bg-surface px-3 text-sm text-sand-12 placeholder:text-sand-10 hover:border-sand-8 focus:border-teal-9 focus:outline-2 focus:outline-teal-9/40 disabled:bg-sand-3 disabled:text-sand-10 disabled:cursor-not-allowed aria-[invalid=true]:border-red-9";
+  "motion-field h-9 min-w-0 w-full rounded-[var(--control-radius)] border border-sand-7 bg-surface px-3 text-sm text-sand-12 placeholder:text-sand-10 hover:border-sand-8 focus:border-teal-9 focus:outline-2 focus:outline-teal-9/40 disabled:bg-sand-3 disabled:text-sand-10 disabled:cursor-not-allowed aria-[invalid=true]:border-red-9";
 
 export function Input({ className, ...rest }: ComponentProps<"input">) {
   const field = useField();
@@ -58,7 +58,7 @@ export function Field({
         describedBy: error ? `${htmlFor}-err` : hint ? `${htmlFor}-hint` : undefined,
       }}
     >
-      <div className={className}>
+      <div className={cn("min-w-0", className)}>
         <label
           htmlFor={htmlFor}
           className={hideLabel ? "sr-only" : "mb-1.5 block text-[13px] font-medium text-sand-12"}
@@ -100,7 +100,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn("inline-flex rounded-lg bg-sand-4 p-0.5", className)}
+      className={cn("inline-flex max-w-full flex-wrap rounded-lg bg-sand-4 p-0.5", className)}
     >
       {options.map((o) => {
         const Icon = o.icon;
@@ -140,22 +140,35 @@ export function Switch({
   label,
   checked,
   onCheckedChange,
+  disabled = false,
+  id,
+  status,
 }: {
   label: string;
   checked: boolean;
   onCheckedChange: (value: boolean) => void;
+  disabled?: boolean;
+  id?: string;
+  status?: string;
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2.5 text-sm text-sand-11">
-      {label}
+    <label
+      className={cn(
+        "flex items-center gap-2.5 text-sm text-sand-11",
+        disabled ? "cursor-not-allowed" : "cursor-pointer",
+      )}
+    >
+      <span className={status ? "sr-only" : undefined}>{label}</span>
       <button
+        id={id}
+        disabled={disabled}
         type="button"
         role="switch"
         aria-label={label}
         aria-checked={checked}
         onClick={() => onCheckedChange(!checked)}
         className={cn(
-          "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full motion-interactive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-9",
+          "relative inline-flex h-5 w-9 shrink-0 disabled:cursor-not-allowed disabled:opacity-55 items-center rounded-full motion-interactive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-9",
           checked ? "bg-teal-9" : "bg-sand-7",
         )}
       >
@@ -167,6 +180,7 @@ export function Switch({
           )}
         />
       </button>
+      {status && <span>{status}</span>}
     </label>
   );
 }

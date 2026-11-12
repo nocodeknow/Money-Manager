@@ -8,11 +8,11 @@ case "$url" in
 esac
 for browser in brave-browser brave-browser-stable brave; do
   if command -v "$browser" >/dev/null 2>&1; then
-    exec "$browser" --app="$url" --start-fullscreen
+    exec "$browser" --new-tab "$url"
   fi
 done
 if command -v flatpak >/dev/null 2>&1 && flatpak info com.brave.Browser >/dev/null 2>&1; then
-  exec flatpak run com.brave.Browser --app="$url" --start-fullscreen
+  exec flatpak run com.brave.Browser --new-tab "$url"
 fi
-printf '%s\n' 'Brave is not installed. Install Brave to open the Money Manager app window.' >&2
+printf '%s\n' 'Brave is not installed. Install Brave to open Money Manager in a browser tab.' >&2
 exit 1

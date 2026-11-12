@@ -13,6 +13,17 @@ import { r2 } from "./format";
  * All balances and reports are derived from journal lines — nothing is stored twice.
  */
 
+/** Default to the latest month with entries, excluding future months. */
+export function defaultActivityMonth(txs: Pick<Transaction, "date">[], today: string): string {
+  const currentMonth = today.slice(0, 7);
+  let latest = "";
+  for (const tx of txs) {
+    const month = tx.date.slice(0, 7);
+    if (month <= currentMonth && month > latest) latest = month;
+  }
+  return latest || currentMonth;
+}
+
 export function buildLines(
   type: SimpleTxType,
   amount: number,

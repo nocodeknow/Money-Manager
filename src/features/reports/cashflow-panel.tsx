@@ -1,8 +1,7 @@
 import { CashflowChart } from "../../components/charts";
-import { Card, CardHeader, Th } from "../../components/ui";
+import { Card, CardHeader, MetricCard, Th } from "../../components/ui";
 import { TODAY, inr, monthLabel, pct, r2 } from "../../lib/format";
 import { monthlyFlows } from "../../lib/ledger";
-import { cn } from "../../utils/cn";
 
 export function CashflowTab({
   flows,
@@ -22,28 +21,28 @@ export function CashflowTab({
   return (
     <div className="space-y-5">
       <div className="grid gap-4 md:grid-cols-4">
-        <Kpi
+        <MetricCard
           label="Total income"
           value={inr(income)}
-          cls="text-jade-12"
+          tone="jade"
           hint={`${inr(income / flows.length)} / month avg`}
         />
-        <Kpi
+        <MetricCard
           label="Total expenses"
           value={inr(expense)}
-          cls="text-violet-12"
+          tone="violet"
           hint={`${inr(expense / flows.length)} / month avg`}
         />
-        <Kpi
+        <MetricCard
           label="Net savings"
           value={inr(net, { sign: true })}
-          cls="text-teal-12"
+          tone="teal"
           hint={`${inr(net / flows.length)} / month avg`}
         />
-        <Kpi
+        <MetricCard
           label="Savings rate"
           value={isFinite(rate) ? pct(rate, 1) : "—"}
-          cls="text-teal-12"
+          tone="teal"
           hint="Net savings ÷ income"
         />
       </div>
@@ -57,7 +56,7 @@ export function CashflowTab({
 
       <Card>
         <CardHeader title="Month by month" subtitle="All time" />
-        <div className="overflow-x-auto scroll-thin">
+        <div className="relative max-w-full overflow-x-auto scroll-thin">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr>
@@ -116,15 +115,5 @@ export function CashflowTab({
         </div>
       </Card>
     </div>
-  );
-}
-
-function Kpi({ label, value, hint, cls }: { label: string; value: string; hint: string; cls: string }) {
-  return (
-    <Card className="p-4">
-      <p className="text-[13px] font-medium text-sand-11">{label}</p>
-      <p className={cn("mt-1.5 text-2xl font-semibold tracking-tight tabular-nums", cls)}>{value}</p>
-      <p className="mt-1 text-xs text-sand-11">{hint}</p>
-    </Card>
   );
 }

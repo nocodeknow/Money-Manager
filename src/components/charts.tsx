@@ -70,7 +70,7 @@ export function CashflowChart({ data, height = 288 }: { data: MonthFlow[]; heigh
           <circle cx="7" cy="7" r="3.5" className="fill-surface stroke-teal-11" strokeWidth="2" />
         </LegendItem>
       </div>
-      <div ref={ref} className="relative w-full">
+      <div ref={ref} className="relative w-full min-w-0 overflow-x-auto scroll-thin">
         <svg
           width={w}
           height={height}
@@ -215,27 +215,29 @@ export function CashflowChart({ data, height = 288 }: { data: MonthFlow[]; heigh
           </div>
         )}
       </div>
-      <table className="sr-only">
-        <caption>Monthly cash flow</caption>
-        <thead>
-          <tr>
-            <th>Month</th>
-            <th>Income</th>
-            <th>Expenses</th>
-            <th>Net savings</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((d) => (
-            <tr key={d.month}>
-              <td>{monthLabel(d.month)}</td>
-              <td>{inr(d.income)}</td>
-              <td>{inr(d.expense)}</td>
-              <td>{inr(d.net)}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Monthly cash flow</caption>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Income</th>
+              <th>Expenses</th>
+              <th>Net savings</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.month}>
+                <td>{monthLabel(d.month)}</td>
+                <td>{inr(d.income)}</td>
+                <td>{inr(d.expense)}</td>
+                <td>{inr(d.net)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -296,7 +298,7 @@ export function LineChart({
   const area = `${path} L${x(data.length - 1)},${y(dmin)} L${x(0)},${y(dmin)} Z`;
 
   return (
-    <div ref={ref} className="relative w-full">
+    <div ref={ref} className="relative w-full min-w-0 overflow-x-auto scroll-thin">
       <svg width={w} height={height} role="img" aria-label={label} className="block overflow-visible">
         <defs>
           <linearGradient id={`${pid}-g`} x1="0" x2="0" y1="0" y2="1">

@@ -107,7 +107,7 @@ export function CompactTxList({
   const { state } = useLedgerStore();
   const label = useAccountLabel();
   return (
-    <div className="scroll-thin overflow-x-auto">
+    <div className="relative max-w-full scroll-thin overflow-x-auto">
       <table className="w-full min-w-[600px] table-fixed text-sm">
         <caption className="sr-only">Recent transactions</caption>
         <thead>

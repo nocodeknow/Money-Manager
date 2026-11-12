@@ -4,7 +4,7 @@ import { AccountsTab } from "../features/reports/accounts-panel";
 import { CashflowTab } from "../features/reports/cashflow-panel";
 import { CategoriesTab } from "../features/reports/categories-panel";
 import { TODAY, monthRange, monthLabel } from "../lib/format";
-import { ledgerStartDate, monthlyFlows } from "../lib/ledger";
+import { defaultActivityMonth, ledgerStartDate, monthlyFlows } from "../lib/ledger";
 import { usePageSearch } from "../navigation";
 import { useLedgerStore } from "../store";
 
@@ -25,12 +25,13 @@ export default function Reports() {
     () => monthRange(dataStart.slice(0, 7), through.slice(0, 7)),
     [dataStart, through],
   );
+  const defaultMonth = useMemo(() => defaultActivityMonth(state.transactions, TODAY), [state.transactions]);
   const period =
     params.month && allMonths.includes(params.month)
       ? params.month
       : params.range === "all"
         ? "all"
-        : TODAY.slice(0, 7);
+        : defaultMonth;
   const months = useMemo(() => (period === "all" ? allMonths : [period]), [period, allMonths]);
   const flows = useMemo(() => monthlyFlows(state.transactions, months), [state.transactions, months]);
 
@@ -56,6 +57,11 @@ export default function Reports() {
           </div>
         }
       />
+      {!params.month && params.range !== "all" && period !== TODAY.slice(0, 7) && (
+        <p className="mb-5 text-sm text-sand-11">
+          No entries this month. Showing {monthLabel(period)}, the latest month with entries.
+        </p>
+      )}
       <Tabs
         idPrefix="reports"
         label="Report sections"

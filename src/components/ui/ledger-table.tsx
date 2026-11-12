@@ -25,7 +25,7 @@ export function LedgerTable({
   onOpen: (id: string) => void;
 }) {
   return (
-    <div className="scroll-thin overflow-x-auto">
+    <div className="relative max-w-full scroll-thin overflow-x-auto">
       <table className="w-full min-w-[480px] table-fixed text-sm">
         <caption className="sr-only">{name} ledger</caption>
         <thead>

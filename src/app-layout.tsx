@@ -182,7 +182,10 @@ function Shell() {
       </aside>
 
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
-        <div key={route.page} className="anim-page mx-auto w-full max-w-[1280px] px-6 py-8 lg:px-10">
+        <div
+          key={route.page}
+          className="anim-page mx-auto w-full max-w-[1280px] px-3 py-6 sm:px-6 sm:py-8 lg:px-10"
+        >
           <Outlet />
         </div>
       </main>

@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   CardHeader,
+  MetricCard,
   EmptyState,
   PageHeader,
   accountKindLabel,
@@ -79,20 +80,20 @@ export default function Accounts() {
       <PageHeader title="Accounts & people" />
 
       <div className="mb-6 grid gap-4 md:grid-cols-4">
-        <Card className="border-teal-6 bg-teal-2 p-4">
-          <p className="text-[13px] font-medium text-teal-12">Net worth</p>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-teal-12 tabular-nums">
-            {inr(nw.net)}
-          </p>
-          <p className="mt-1 text-xs text-teal-12/80">accounts + owed to you − you owe</p>
-        </Card>
-        <Summary label="Accounts & cash" value={inr(nw.accounts)} cls="text-sand-12" />
-        <Summary label="Owed to you" value={`+${inr(nw.receivables)}`} cls="text-jade-11" sub="Receivables" />
-        <Summary label="You owe" value={`\u2212${inr(nw.payables)}`} cls="text-red-11" sub="Payables" />
+        <MetricCard
+          label="Net worth"
+          value={inr(nw.net)}
+          tone="teal"
+          className="border-teal-6 bg-teal-2"
+          hint="accounts + owed to you − you owe"
+        />
+        <MetricCard label="Accounts & cash" value={inr(nw.accounts)} />
+        <MetricCard label="Owed to you" value={`+${inr(nw.receivables)}`} tone="jade" hint="Receivables" />
+        <MetricCard label="You owe" value={`−${inr(nw.payables)}`} tone="red" hint="Payables" />
       </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
-        <div ref={listRef} className="space-y-5">
+        <div ref={listRef} className="min-w-0 space-y-5">
           <Card>
             <CardHeader
               title="Accounts"
@@ -220,16 +221,6 @@ export default function Accounts() {
         </Card>
       </div>
     </>
-  );
-}
-
-function Summary({ label, value, cls, sub }: { label: string; value: string; cls: string; sub?: string }) {
-  return (
-    <Card className="p-4">
-      <p className="text-[13px] font-medium text-sand-11">{label}</p>
-      <p className={cn("mt-1.5 text-2xl font-semibold tracking-tight tabular-nums", cls)}>{value}</p>
-      {sub && <p className="mt-1 text-xs text-sand-11">{sub}</p>}
-    </Card>
   );
 }
 

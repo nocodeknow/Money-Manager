@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Card, CardHeader, CategoryChip } from "../../components/ui";
+import { Button, Card, CardHeader, CategoryChip, EmptyState } from "../../components/ui";
 import { inr, pct } from "../../lib/format";
 import { categoryTotals, categoryReport, categoryPath } from "../../lib/ledger";
 import { useLedgerStore } from "../../store";
@@ -30,13 +30,13 @@ export function CategoriesTab({ months }: { months: string[] }) {
           title="Where your money went"
           action={
             expandable.length > 0 ? (
-              <button
-                type="button"
-                className="rounded-md px-2 py-1 text-[13px] font-medium text-teal-11 hover:bg-teal-3"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setOpen(Object.fromEntries(expandable.map((x) => [x.p.id, !allOpen])))}
               >
                 {allOpen ? "Collapse all" : "Expand all"}
-              </button>
+              </Button>
             ) : undefined
           }
         />
@@ -113,15 +113,22 @@ export function CategoriesTab({ months }: { months: string[] }) {
             );
           })}
           {E.parents.length === 0 && (
-            <li className="py-6 text-center text-sm text-sand-11">No expenses in this period.</li>
+            <li>
+              <EmptyState density="compact" title="No expenses in this period." />
+            </li>
           )}
         </ul>
       </Card>
 
-      <div className="space-y-5 xl:col-span-5">
+      <div className="min-w-0 space-y-5 xl:col-span-5">
         <Card>
           <CardHeader title="Biggest categories" />
           <ol className="space-y-3 px-5 pb-5">
+            {topLeaves.length === 0 && (
+              <li>
+                <EmptyState density="compact" title="No categories in this period." />
+              </li>
+            )}
             {topLeaves.map((l, i) => (
               <li key={l.path} className="flex items-center gap-3 text-sm">
                 <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-violet-3 text-xs font-semibold text-violet-12">
@@ -164,7 +171,11 @@ export function CategoriesTab({ months }: { months: string[] }) {
                 )}
               </li>
             ))}
-            {I.parents.length === 0 && <li className="text-sm text-sand-11">No income in this period.</li>}
+            {I.parents.length === 0 && (
+              <li>
+                <EmptyState density="compact" title="No income in this period." />
+              </li>
+            )}
           </ul>
         </Card>
       </div>
