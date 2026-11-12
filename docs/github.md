@@ -2,7 +2,7 @@
 
 Source stays in the private `nocodeknow/Money-Manager` repository. Test locally in T3 with `npm run check`, push a feature branch and open a pull request. Merge to `main` when ready; Cloudflare Workers Builds checks and deploys staging. GitHub Actions is disabled for this repository, and no Actions workflow is maintained.
 
-Setup status: repository scripts are ready; the Cloudflare GitHub App connection still needs account-owner authorization and the settings below. Automatic deployment is not active until that setup is completed and the first build passes.
+Setup status: the account owner has reported completing the Cloudflare GitHub App setup. The first native build and deployment still need verification; a successful existing staging URL alone does not prove the repository connection works.
 
 ## Connect the existing staging Worker
 
