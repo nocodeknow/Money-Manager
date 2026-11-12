@@ -4,7 +4,7 @@ The cloud target is Workers Static Assets + a Hono Worker + D1. Local Node/SQLit
 
 ## Current rollout state
 
-Better Auth now runs inside the existing Hono Worker, with Google verification, app-password enrollment, manual email/password sign-in and an exact email allowlist. See [private sign-in](auth.md). Staging is deployed on its protected `workers.dev` address with synthetic ledger data. Production's public route and preview URLs remain disabled, and its database remains empty until the live-ledger cutover.
+Better Auth now runs inside the existing Hono Worker, with Google verification, app-password enrollment, manual email/password sign-in and an exact email allowlist. See [private sign-in](auth.md). Staging is deployed through the Cloudflare GitHub App with synthetic ledger data. The complete local ledger has been imported into production D1 and verified against the final snapshot; production auth migrations are applied. Production Worker authentication, native delivery and public access are still pending. See the [cutover checklist and outstanding backup task](operations.md).
 
 Staging uses `money-manager-staging`, and production uses `money-manager-production`. Both databases were created with an APAC location hint. A hint is not a guaranteed country or data-residency restriction. The staging D1 import/export rehearsal matched every application table hash after offline restore.
 
@@ -90,7 +90,7 @@ Exports go to `private/backups/cloudflare/` with owner-only permissions, or `MON
 
 D1's raw SQL export can place child rows before parent tables exist. The offline verifier temporarily disables foreign keys only in the new verification database, then reenables enforcement and checks every reference. For reimport into D1, regenerate dependency-ordered SQL from the verified SQLite copy with `MONEY_MANAGER_DB=/absolute/path/backup.sql.sqlite npm run cloud:export:local`. Restore into a new empty D1 database and verify before repointing a Worker; do not import a full export on top of an active ledger.
 
-Daily independent backup scheduling and off-machine storage must be chosen before production cutover. No automatic backup schedule is claimed here. The existing local database's startup/daily backup process continues while using local hosting.
+The owner explicitly deferred independent backup storage and scheduling on 12 November 2026; this does not block the agreed cutover. The unresolved task and reminder trigger are recorded in [operations](operations.md). No automatic independent backup schedule is configured. Keep the original local database and migration artifacts as recovery copies, with Cloudflare as the sole writable ledger after access verification.
 
 The Worker schedules hourly edit-history retention and expired auth-record cleanup. Logs avoid request bodies, merchant names, notes and raw database errors; query strings are redacted and traces sampled. Check Worker failures, D1 rows read/written, CPU limits, database size and backup freshness. Free quotas are ceilings, not availability guarantees. Large restore/import CPU costs still need measurement in the deployed authenticated Worker.
 
