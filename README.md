@@ -149,7 +149,7 @@ Colours use Radix-style twelve-step scales in `src/index.css`: sand neutrals, te
 - Other open browsers receive changes on reload; live synchronization is not implemented.
 - Desktop is the target; there is no dedicated mobile design.
 
-GitHub Actions runs `npm run check` once the project is in a GitHub repository.
+Run `npm run check` locally before pushing. Cloudflare Workers Builds runs the checks and deploys staging from the private GitHub repository; see [GitHub delivery](docs/github.md).
 
 The local readiness review is recorded in [docs/readiness.md](docs/readiness.md).
 
