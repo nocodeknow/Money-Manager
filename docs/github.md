@@ -50,3 +50,9 @@ Production schema migrations are deliberate, separate operations. Verify a full 
 Inspect failed builds under **money-manager → Deployments / Builds**. Fix locally and push a correction, or revert an application change through a pull request. Never edit already-applied migration files. The independent-backup task remains open in [operations](operations.md) under the owner's explicit deferral.
 
 References: [Build configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/), [Branch control](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/), [Build watch paths](https://developers.cloudflare.com/workers/ci-cd/builds/build-watch-paths/).
+
+## Custom domain
+
+The live URL is `https://money-manager.meegonemad.qzz.io`. The custom domain and canonical auth origin are declared in `wrangler.jsonc`, so GitHub deployments retain them. Cloudflare manages DNS and HTTPS for the custom domain. The local simulation explicitly has no routes.
+
+The workers.dev address remains available for old browser bookmarks, which redirect to the new origin before auth or ledger loading. Static assets remain served directly from Cloudflare; API access requires the canonical origin and approved authentication. No database migration, account recreation or password reset is needed for the domain change.

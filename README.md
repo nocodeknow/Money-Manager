@@ -4,7 +4,7 @@ Production migration status and unresolved operations tasks, including the defer
 
 A desktop-first, light-theme, INR-only personal finance app for one user. The live app runs on Cloudflare Workers with D1 as the financial database, protected by approved-account Google sign-in and dedicated app passwords.
 
-Production: https://money-manager.sugusuganthan0000.workers.dev
+Production: https://money-manager.meegonemad.qzz.io
 
 The original ledger has been imported and verified in production D1. Development and tests use synthetic local records; there is one live cloud app. See [Cloudflare rollout and recovery](docs/cloudflare.md) and [GitHub delivery](docs/github.md). The owner confirmed the signed-in production records on 13 November 2026; keep the original local database as a recovery artifact.
 

@@ -11,12 +11,22 @@ import {
 } from "./lib/background";
 import { applyTheme, readTheme } from "./lib/theme";
 
-applyTheme(readTheme());
-applyBackground(readBackground());
-applyBackgroundOpacity(readBackgroundOpacity());
+// Redirect old bookmarks before mounting auth or loading any ledger data.
+if (
+  import.meta.env.PROD &&
+  window.location.origin === "https://money-manager.sugusuganthan0000.workers.dev"
+) {
+  window.location.replace(
+    `https://money-manager.meegonemad.qzz.io${window.location.pathname}${window.location.search}${window.location.hash}`,
+  );
+} else {
+  applyTheme(readTheme());
+  applyBackground(readBackground());
+  applyBackgroundOpacity(readBackgroundOpacity());
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}

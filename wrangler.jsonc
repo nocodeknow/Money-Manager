@@ -7,6 +7,13 @@
   // Financial APIs fail closed until all runtime auth secrets are configured.
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "money-manager.meegonemad.qzz.io",
+      "custom_domain": true,
+      "zone_id": "965a668781b8b418a10b13817c563b4a",
+    },
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -20,7 +27,7 @@
     "redact_query_string": true,
   },
   "vars": {
-    "BETTER_AUTH_URL": "https://money-manager.sugusuganthan0000.workers.dev",
+    "BETTER_AUTH_URL": "https://money-manager.meegonemad.qzz.io",
     "AUTH_ALLOWED_EMAILS": "sugusuganthan0000@gmail.com",
   },
   "triggers": { "crons": ["17 * * * *"] },
@@ -44,6 +51,7 @@
       "name": "money-manager-local",
       // Simulation only: this environment has no real Cloudflare database.
       "workers_dev": false,
+      "routes": [],
       "triggers": { "crons": [] },
       "vars": {
         "BETTER_AUTH_URL": "http://127.0.0.1:46384",
