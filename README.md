@@ -6,11 +6,11 @@ A desktop-first, light-theme, INR-only personal finance app for one user. The li
 
 Production: https://money-manager.sugusuganthan0000.workers.dev
 
-The original ledger has been imported and verified in production D1. Staging is a separate test app with synthetic records. See [Cloudflare rollout and recovery](docs/cloudflare.md) and [GitHub delivery](docs/github.md). The owner must confirm signed-in production records before resuming financial edits; keep the original local database as a recovery artifact.
+The original ledger has been imported and verified in production D1. Staging is a separate test app with synthetic records. See [Cloudflare rollout and recovery](docs/cloudflare.md) and [GitHub delivery](docs/github.md). The owner confirmed the signed-in production records on 13 November 2026; keep the original local database as a recovery artifact.
 
 ## Everyday use
 
-Use the production URL above. Register through the approved Google account and set the production app password; staging registration is separate. After the owner confirms the ledger, Cloudflare is the sole writable source of truth.
+Use the production URL above. Register through the approved Google account and set the production app password; staging registration is separate. Cloudflare is the sole writable source of truth for live financial records.
 
 ## Local development and legacy hosting
 

@@ -20,8 +20,8 @@ D1 Time Travel remains available, but an independent off-device backup schedule 
 - [x] Configure production Worker authentication secrets; Google accepted the production callback and proceeded to sign-in.
 - [x] Connect and verify production delivery through the Cloudflare GitHub App (build `7d5588f1-7a51-4aae-8ff9-ac5694888e38`, commit `0be56a7`).
 - [x] Enable the production route; verify configured session status, denied anonymous ledger access, Google flow and production D1 bindings.
-- [ ] Owner registers on production, sets the app password and confirms the signed-in ledger before resuming financial edits.
+- [x] Owner confirmed that real ledger records appear after production registration on 13 November 2026. Production cutover is complete.
 
-Production database: `money-manager-production`. Private migration artifacts are in the ignored `private/cloudflare/2026-11-12T18-13-20.485Z/` directory. Do not commit financial exports. Production is live at `https://money-manager.sugusuganthan0000.workers.dev`. The staging URL still intentionally shows synthetic data. Keep local financial edits paused; after confirming production records, make all new live edits in production.
+Production database: `money-manager-production`. Private migration artifacts are in the ignored `private/cloudflare/2026-11-12T18-13-20.485Z/` directory. Do not commit financial exports. Production is live at `https://money-manager.sugusuganthan0000.workers.dev`. The staging URL still intentionally shows synthetic data. Make all new live financial edits in production. Keep the local host inactive and retain its database as a recovery artifact.
 
 Future code deployments must preserve D1 data. Never rerun the initial full SQL import on the active production database.
