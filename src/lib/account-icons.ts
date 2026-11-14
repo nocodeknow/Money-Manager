@@ -1,3 +1,5 @@
+import kotakDark from "../../SVG/kotak_811_icon_dark.svg?url";
+import amazonDark from "../../SVG/amazon_icon_dark.svg?url";
 import amazon from "../../SVG/amazon_icon.svg?url";
 import cash from "../../SVG/cash_icon.svg?url";
 import flipkart from "../../SVG/flipkart_icon.svg?url";
@@ -37,4 +39,11 @@ const namedArtwork: Record<string, string> = {
 
 export function accountIconSource(account: Pick<Account, "id" | "name">): string | undefined {
   return accountArtwork[account.id] ?? namedArtwork[account.name.toLowerCase().replace(/[^a-z0-9]/g, "")];
+}
+
+/** Dark variants retain the original brand colors except for dark details. */
+export function accountDarkIconSource(artwork: string): string | undefined {
+  if (artwork === amazon) return amazonDark;
+  if (artwork === kotak) return kotakDark;
+  return undefined;
 }

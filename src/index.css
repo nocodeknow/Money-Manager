@@ -568,3 +568,15 @@ textarea:focus-visible {
   background: var(--color-sand-6);
   border-radius: 8px;
 }
+
+.account-artwork-dark {
+  display: none;
+}
+
+:root[data-theme="dark"] .account-artwork-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .account-artwork-dark {
+  display: block;
+}
