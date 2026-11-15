@@ -17,11 +17,18 @@ const fmtPaise = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 });
 
-/** Currency amounts always show two decimal places. Optional explicit sign. */
+const fmtRupees = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
+/** Currency defaults to two decimals; paise: false displays rounded whole rupees. */
 export function inr(n: number, opts: { sign?: boolean; paise?: boolean } = {}): string {
   const v = r2(n);
   const abs = Math.abs(v);
-  const body = fmtPaise.format(abs);
+  const body = (opts.paise === false ? fmtRupees : fmtPaise).format(abs);
   if (v < 0) return `${MINUS}${body}`;
   if (opts.sign && v > 0) return `+${body}`;
   return body;
@@ -61,6 +68,16 @@ export function fmtDate(d: string): string {
   const [year, month, day] = d.split("-");
   return `${day}-${month}-${year}`;
 }
+/** Human-readable statement dates, for example 16th Oct 2026. */
+export function statementDate(value: string): string {
+  const date = parseDate(value);
+  const day = date.getDate();
+  const suffix =
+    day % 100 >= 11 && day % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[day % 10] ?? "th");
+  const month = new Intl.DateTimeFormat("en-GB", { month: "short" }).format(date);
+  return `${day}${suffix} ${month} ${date.getFullYear()}`;
+}
+
 export function dateFromDisplay(text: string): string | undefined {
   if (!/^\d{2}-\d{2}-\d{4}$/.test(text)) return undefined;
   const [day, month, year] = text.split("-");

@@ -1,8 +1,13 @@
+import { ArrowDownLeft, ArrowUpRight, Check, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { ThemeProvider } from "../providers/theme";
+import { useTheme } from "../theme-context";
+import logo from "../assets/logo.svg";
+import { inr } from "../lib/format";
+import { ClientLedgerStatement } from "../components/client-ledger-statement";
 import { useEffect, useState } from "react";
 import type { PortalStatement } from "../../shared/portal";
 import { useAuth } from "../auth-context";
-import { Button, Card, Field, Input, PageHeader, Th } from "../components/ui";
-import { fmtDate, inr } from "../lib/format";
+import { Button, Card, Field, Input, MetricCard, PageHeader } from "../components/ui";
 import { portalRequest } from "../lib/portal-client";
 import { SignInFrame } from "./SignIn";
 
@@ -88,6 +93,18 @@ export function ClientInvitation({ token, onComplete }: { token: string; onCompl
   );
 }
 export default function ClientPortal() {
+  return (
+    <ThemeProvider>
+      <ClientPortalContent />
+    </ThemeProvider>
+  );
+}
+
+function ClientPortalContent() {
+  const { preference, setPreference } = useTheme();
+  const theme = preference === "glass" ? "system" : preference;
+  const nextTheme = theme === "system" ? "dark" : theme === "dark" ? "light" : "system";
+  const ThemeIcon = theme === "system" ? Monitor : theme === "dark" ? Moon : Sun;
   const auth = useAuth();
   const [statements, setStatements] = useState<PortalStatement[] | null>(null);
   const [error, setError] = useState("");
@@ -121,33 +138,33 @@ export default function ClientPortal() {
     };
   }, [attempt]);
   return (
-    <main className="mx-auto min-w-[800px] max-w-6xl px-10 py-10">
-      <div className="mb-8 flex items-start justify-between gap-6">
-        <PageHeader
-          title="Your ledger"
-          subtitle={auth?.status.mode === "cloud" ? auth.status.user?.email : ""}
-        />
+    <main className="client-portal mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+      <div className="mb-6 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2 [&_h1]:text-base [&_h1]:whitespace-nowrap [&>div]:mb-0 sm:gap-3 sm:[&_h1]:text-2xl">
+          <img src={logo} alt="Money Manager" className="size-9 shrink-0 sm:size-12" />
+          <PageHeader title="Money Manager" subtitle="Client Statement" />
+        </div>
         <div className="flex gap-2">
           <Button
-            onClick={() => {
-              setStatements(null);
-              setAttempt((v) => v + 1);
-            }}
-          >
-            Refresh
-          </Button>
+            size="icon"
+            icon={ThemeIcon}
+            className="size-11"
+            aria-label={`Theme: ${theme}. Switch to ${nextTheme}`}
+            title={`Theme: ${theme}. Switch to ${nextTheme}`}
+            onClick={() => setPreference(nextTheme)}
+          />
           <Button
+            size="icon"
+            icon={LogOut}
+            className="size-11"
+            aria-label="Sign out"
+            title="Sign out"
             onClick={() =>
               void auth?.signOut().catch(() => setError("Could not sign out. Please try again."))
             }
-          >
-            Sign out
-          </Button>
+          />
         </div>
       </div>
-      <p className="mb-6 text-sm text-sand-11">
-        A read-only statement shared by your admin. Contact them if an entry needs correcting.
-      </p>
       {error && (
         <p role="alert" className="mb-6 text-sm text-red-11">
           {error}
@@ -168,53 +185,30 @@ export default function ClientPortal() {
       )}
       <div className="space-y-6">
         {statements?.map((statement) => (
-          <Card key={statement.id} className="overflow-hidden">
-            <div className="border-b border-sand-5 p-5">
-              <h2 className="text-lg font-semibold text-sand-12">{statement.name}</h2>
-              <p className="mt-2 text-sm text-sand-11">
-                {statement.closingBalance > 0
-                  ? `You owe ${inr(statement.closingBalance)}.`
+          <section key={statement.id} className="space-y-6" aria-label="Client statement">
+            <MetricCard
+              label={
+                statement.closingBalance > 0
+                  ? "You owe"
                   : statement.closingBalance < 0
-                    ? `You are owed ${inr(-statement.closingBalance)}.`
-                    : "Settled up."}
-              </p>
-              <p className="mt-2 text-xs text-sand-11">
-                Opening balance on {fmtDate(statement.openedOn)}: {inr(statement.openingBalance)} ·{" "}
-                {statement.entries.length} entries
-              </p>
-            </div>
-            <table className="w-full text-sm">
-              <caption className="sr-only">
-                {statement.name} statement, oldest first. Positive balance: you owe. Negative balance: you are
-                owed.
-              </caption>
-              <thead>
-                <tr>
-                  <Th>Date</Th>
-                  <Th align="right">Added to what you owe</Th>
-                  <Th align="right">Reduced from what you owe</Th>
-                  <Th align="right">Running balance</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-sand-4">
-                {statement.entries.map((entry) => (
-                  <tr key={entry.id}>
-                    <td className="px-4 py-3 text-sand-11">{fmtDate(entry.date)}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">
-                      {entry.debit ? inr(entry.debit) : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums">
-                      {entry.credit ? inr(entry.credit) : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-right font-semibold tabular-nums">{inr(entry.balance)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!statement.entries.length && (
-              <p className="p-5 text-sm text-sand-11">No entries yet. Your opening balance is shown above.</p>
-            )}
-          </Card>
+                    ? "You are owed"
+                    : "Settled up"
+              }
+              value={inr(Math.abs(statement.closingBalance), { paise: false })}
+              variant="balance"
+              icon={
+                statement.closingBalance > 0
+                  ? ArrowUpRight
+                  : statement.closingBalance < 0
+                    ? ArrowDownLeft
+                    : Check
+              }
+              tone={statement.closingBalance > 0 ? "red" : statement.closingBalance < 0 ? "jade" : "sand"}
+              prominent
+              className="w-full sm:max-w-md"
+            />
+            <ClientLedgerStatement statement={statement} />
+          </section>
         ))}
       </div>
     </main>

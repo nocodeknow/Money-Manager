@@ -580,3 +580,45 @@ textarea:focus-visible {
 :root[data-theme="dark"] .account-artwork-dark {
   display: block;
 }
+
+/* Compact client statement columns keep each entry on one line on phones. */
+@media (width < 640px) {
+  .client-portal button,
+  .client-portal input {
+    min-height: 44px;
+  }
+  .client-ledger table {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .client-ledger table th,
+  .client-ledger table td {
+    padding-inline: 8px;
+  }
+  .client-ledger table th:first-child,
+  .client-ledger table td:first-child {
+    padding-left: 12px;
+  }
+  .client-ledger table th:last-child,
+  .client-ledger table td:last-child {
+    padding-right: 12px;
+  }
+  .client-ledger table td {
+    padding-block: 14px;
+  }
+  .client-ledger table th[scope="rowgroup"] {
+    padding-block: 10px;
+    font-size: 12px;
+    background: var(--color-sand-3);
+  }
+  .client-ledger table th {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  .client-ledger table th button {
+    gap: 4px;
+  }
+  .client-ledger table td[colspan] {
+    font-size: 12px;
+  }
+}
