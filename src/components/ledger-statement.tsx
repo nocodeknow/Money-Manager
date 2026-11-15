@@ -148,17 +148,7 @@ export function LedgerStatement({
       <div ref={tableRef}>
         <LedgerTable name={ledger.name} rows={rows} onOpen={onOpen} />
       </div>
-      {entries.length === 0 && (
-        <EmptyState
-          icon={BookOpen}
-          title="No ledger entries yet"
-          body={
-            preview
-              ? "Entries for this account or person will appear here."
-              : "The opening balance is shown above. Entries for this account or person will appear here."
-          }
-        />
-      )}
+      {entries.length === 0 && <EmptyState icon={BookOpen} title="No ledger entries yet" />}
     </>
   );
 }

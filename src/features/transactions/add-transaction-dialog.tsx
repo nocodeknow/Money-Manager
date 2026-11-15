@@ -457,15 +457,11 @@ function SimpleTransactionForm({
               label={type === "expense" ? "Merchant / description" : "Received from / description"}
               htmlFor={f("description")}
               error={err("description")}
-              hint={review ? "Reference only. Add your own description if needed." : "Optional."}
             >
               <Input
                 id={f("description")}
                 autoComplete="off"
-                placeholder={
-                  review?.item.narrationHint ||
-                  (type === "expense" ? "e.g. Greenleaf Grocers" : "e.g. Northwind Studio – Salary")
-                }
+                placeholder={review?.item.narrationHint}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 aria-invalid={!!err("description") || undefined}
@@ -507,16 +503,11 @@ function SimpleTransactionForm({
               </Field>
             </div>
             {amountField}
-            <Field
-              label="Description (optional)"
-              htmlFor={f("description")}
-              error={err("description")}
-              hint={review ? "Reference only. Add your own description if needed." : "Optional."}
-            >
+            <Field label="Description (optional)" htmlFor={f("description")} error={err("description")}>
               <Input
                 id={f("description")}
                 autoComplete="off"
-                placeholder={review?.item.narrationHint || "e.g. Move to savings"}
+                placeholder={review?.item.narrationHint}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />

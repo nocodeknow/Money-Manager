@@ -6,7 +6,8 @@ import type { CheckpointPage } from "../../../shared/checkpoints";
 import { Button, Modal } from "../../components/ui";
 import { DatePicker } from "../../components/ui/date-picker";
 import { SettingsSection } from "../settings/settings-section";
-import { useLedgerStore } from "../../store";
+import { CheckpointBalanceChecklist } from "./checkpoint-balance-checklist";
+import { useLedgerStore, type AppState } from "../../store";
 import { fmtDate } from "../../lib/format";
 import {
   CHECKPOINT_CHANGED_EVENT,
@@ -118,15 +119,22 @@ export function CheckpointStatus({ collapsed = false }: { collapsed?: boolean })
 }
 export function CheckpointsCard() {
   const { page, error: loadError, refresh } = useCheckpoints();
-  const { createCheckpoint } = useLedgerStore();
+  const { createCheckpoint, state } = useLedgerStore();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
   const [date, setDate] = useState(today);
-  const [acknowledged, setAcknowledged] = useState(false);
+  const [acknowledgement, setAcknowledgement] = useState<{ snapshot: AppState; revision: number } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [showRollbacks, setShowRollbacks] = useState(false);
+  const [reviewReset, setReviewReset] = useState(0);
   const requestId = useRef(crypto.randomUUID());
-  const current = page?.checkpoints.find((c) => !c.invalidatedAt);
+  const validCheckpoints = page?.checkpoints.filter((c) => !c.invalidatedAt) ?? [];
+  const rolledBackCheckpoints = page?.checkpoints.filter((c) => c.invalidatedAt) ?? [];
+  const current = validCheckpoints[0];
+  const acknowledged = acknowledgement?.snapshot === state && acknowledgement.revision === page?.revision;
   const save = async () => {
     if (!page || busy || !acknowledged) return;
     setBusy(true);
@@ -135,22 +143,21 @@ export function CheckpointsCard() {
     try {
       await createCheckpoint({ id: requestId.current, date, expectedRevision: page.revision });
       requestId.current = crypto.randomUUID();
-      setAcknowledged(false);
+      setAcknowledgement(null);
+      setReviewReset((value) => value + 1);
       await refresh();
       setNotice(`Books reconciled through ${fmtDate(date)}.`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not mark checkpoint.");
-      setAcknowledged(false);
+      setAcknowledgement(null);
+      setReviewReset((value) => value + 1);
       await refresh();
     } finally {
       setBusy(false);
     }
   };
   return (
-    <SettingsSection
-      title="Checkpoints"
-      description="Mark a date when all accounts, people and transactions have been reconciled."
-    >
+    <SettingsSection title="Checkpoints">
       <div className="space-y-4 py-4">
         <p className="font-medium text-sand-12">
           {!page
@@ -158,10 +165,6 @@ export function CheckpointsCard() {
             : current
               ? `Reconciled through ${fmtDate(current.date)}`
               : "Your books have no active checkpoint."}
-        </p>
-        <p className="text-sm text-sand-11">
-          Changes on or before the checkpoint need your confirmation. Proceeding rolls back to the last
-          checkpoint before the affected date. If none remains, the books become unreconciled.
         </p>
         {(error || loadError) && (
           <p role="alert" className="text-sm text-red-11">
@@ -185,18 +188,33 @@ export function CheckpointsCard() {
             disabled={busy}
             onChange={(value) => {
               setDate(value);
-              setAcknowledged(false);
+              setAcknowledgement(null);
               setNotice("");
               requestId.current = crypto.randomUUID();
             }}
           />
         </div>
+        {date && date <= today && (
+          <CheckpointBalanceChecklist
+            key={`${date}:${page?.revision}:${reviewReset}`}
+            date={date}
+            disabled={busy || !page || !!loadError}
+            onChange={() => {
+              setAcknowledgement(null);
+              setNotice("");
+            }}
+          />
+        )}
         <label className="flex items-start gap-2 text-sm text-sand-12">
           <input
             type="checkbox"
             checked={acknowledged}
-            disabled={busy}
-            onChange={(e) => setAcknowledged(e.target.checked)}
+            disabled={busy || !page || !!loadError}
+            onChange={(e) =>
+              setAcknowledgement(
+                e.target.checked && page ? { snapshot: state, revision: page.revision } : null,
+              )
+            }
             className="mt-1 accent-teal-9"
           />
           I have reviewed the books and reconciled all entries through this date.
@@ -220,7 +238,8 @@ export function CheckpointsCard() {
           <Button
             disabled={busy}
             onClick={() => {
-              setAcknowledged(false);
+              setAcknowledgement(null);
+              setReviewReset((value) => value + 1);
               void refresh();
             }}
           >
@@ -228,32 +247,70 @@ export function CheckpointsCard() {
           </Button>
         </div>
         <div className="border-t border-sand-5 pt-4">
-          <h3 className="mb-2 text-sm font-medium">Checkpoint history</h3>
-          {!page?.checkpoints.length ? (
-            <p className="text-sm text-sand-11">No checkpoints yet.</p>
-          ) : (
-            <ul className="divide-y divide-sand-4">
-              {page.checkpoints.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                  <span className={c.invalidatedAt ? "text-sand-11" : "font-medium text-sand-12"}>
-                    {fmtDate(c.date)}
-                  </span>
-                  <span className={c.invalidatedAt ? "text-amber-11" : "text-jade-11"}>
-                    {c.invalidatedAt
-                      ? `Invalidated by a change affecting ${fmtDate(c.invalidatedFrom!)}`
-                      : current?.id === c.id
-                        ? "Current checkpoint"
-                        : "Valid checkpoint"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="mb-2 flex items-center justify-between gap-4">
+            <h3 className="text-sm font-medium">Checkpoint history</h3>
+            <Button
+              size="sm"
+              disabled={!page || !rolledBackCheckpoints.length}
+              aria-haspopup="dialog"
+              aria-expanded={showRollbacks}
+              onClick={() => setShowRollbacks((shown) => !shown)}
+            >
+              Show rolled-back checkpoints
+            </Button>
+          </div>
+          <CheckpointHistory
+            checkpoints={validCheckpoints}
+            currentId={current?.id}
+            emptyMessage={page?.checkpoints.length ? "No valid checkpoints." : "No checkpoints yet."}
+          />
         </div>
       </div>
+      {showRollbacks && (
+        <Modal
+          title="Rolled-back checkpoints"
+          width="max-w-3xl"
+          scrollBody
+          onClose={() => setShowRollbacks(false)}
+          footer={<Button onClick={() => setShowRollbacks(false)}>Hide rolled-back checkpoints</Button>}
+        >
+          <CheckpointHistory checkpoints={rolledBackCheckpoints} emptyMessage="No rolled-back checkpoints." />
+        </Modal>
+      )}
     </SettingsSection>
   );
 }
+
+function CheckpointHistory({
+  checkpoints,
+  currentId,
+  emptyMessage,
+}: {
+  checkpoints: CheckpointPage["checkpoints"];
+  currentId?: string;
+  emptyMessage: string;
+}) {
+  if (!checkpoints.length) return <p className="text-sm text-sand-11">{emptyMessage}</p>;
+  return (
+    <ul className="divide-y divide-sand-4">
+      {checkpoints.map((c) => (
+        <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+          <span className={c.invalidatedAt ? "text-sand-11" : "font-medium text-sand-12"}>
+            {fmtDate(c.date)}
+          </span>
+          <span className={c.invalidatedAt ? "text-amber-11" : "text-jade-11"}>
+            {c.invalidatedAt
+              ? `Invalidated by a change affecting ${fmtDate(c.invalidatedFrom!)}`
+              : currentId === c.id
+                ? "Current checkpoint"
+                : "Valid checkpoint"}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function CheckpointConfirmationDialog() {
   const [request, setRequest] = useState<CheckpointConfirmationRequest | null>(null);
   const pending = useRef<CheckpointConfirmationRequest | null>(null);
@@ -310,7 +367,6 @@ function CheckpointConfirmationDialog() {
             ? `The active checkpoint will move back to ${fmtDate(warning.rollbackDate)}.`
             : "No earlier checkpoint remains. Your books will become unreconciled."}
         </p>
-        <p className="text-sand-11">Cancel keeps both your books and checkpoints unchanged.</p>
       </div>
     </Modal>
   );

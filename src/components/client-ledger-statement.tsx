@@ -201,7 +201,6 @@ export function ClientLedgerStatement({ statement }: { statement: PortalStatemen
           <EmptyState
             icon={SearchX}
             title={statement.entries.length ? "No transactions match these filters" : "No ledger entries yet"}
-            body="The opening balance is shown above."
             action={
               active ? (
                 <Button size="sm" onClick={reset}>

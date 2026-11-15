@@ -26,9 +26,7 @@ export function ClientInvitation({ token, onComplete }: { token: string; onCompl
         {done ? "Your password is ready" : "Set your portal password"}
       </h1>
       <p className="my-4 text-sm leading-6 text-sand-11">
-        {done
-          ? "Sign in with the email address your admin invited and your new password."
-          : "This private invitation sets or resets the password for the email address your admin assigned. Use 12–128 characters."}
+        {done ? "Sign in with your invited email address and new password." : "Use 12–128 characters."}
       </p>
       {done ? (
         <Button variant="primary" onClick={onComplete}>

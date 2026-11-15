@@ -10,7 +10,7 @@ export function AccountSession() {
   const [error, setError] = useState("");
   if (!auth || auth.status.mode !== "cloud" || !auth.status.user) return null;
   return (
-    <SettingRow label="Sign out" description="End your session in this browser.">
+    <SettingRow label="Sign out">
       <div>
         <Button
           variant="secondary"

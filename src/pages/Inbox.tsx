@@ -149,7 +149,6 @@ export default function InboxPage() {
     <>
       <PageHeader
         title="Review inbox"
-        subtitle="Review entries delivered by your agent or imported manually before they become transactions."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -227,7 +226,7 @@ export default function InboxPage() {
       )}
       {importSettings && !importSettings.enabledMethods.length && (
         <p className="mb-4 text-sm text-sand-11">
-          Manual imports are turned off. Agent delivery is managed separately in Settings → Import methods.
+          Manual imports are off. Enable them in Settings → Import methods.
         </p>
       )}
       <Card>
@@ -237,7 +236,6 @@ export default function InboxPage() {
               Pending entries <Badge tone="amber">{items.length}</Badge>
             </span>
           }
-          subtitle="Balances and reports change only after you approve an entry."
         />
         <div className="flex flex-wrap items-center gap-3 border-y border-sand-4 px-5 py-3">
           <div className="relative min-w-0 w-full sm:min-w-56 flex-1">
@@ -283,13 +281,9 @@ export default function InboxPage() {
             Loading Inbox…
           </p>
         ) : !items.length ? (
-          <EmptyState
-            icon={Inbox}
-            title="Nothing to review"
-            body="Imported entries will appear here, ready for you to classify and approve."
-          />
+          <EmptyState icon={Inbox} title="Nothing to review" />
         ) : !visible.length ? (
-          <EmptyState icon={Search} title="No matching entries" body="Try another search or account." />
+          <EmptyState icon={Search} title="No matching entries" />
         ) : (
           <div className="relative max-w-full scroll-thin overflow-x-auto">
             <table className="w-full min-w-[740px] text-sm">
@@ -394,9 +388,8 @@ export default function InboxPage() {
           }
         >
           <p className="text-sm text-sand-11">
-            Remove all pending entries? Approved transactions stay in your ledger. Sheet import history is
-            reset. Agent delivery receipts are kept to prevent duplicates. JSON upload imports every entry in
-            the file; remove old entries after a successful import. This cannot be undone.
+            Remove all pending entries and reset Sheet import history? Approved transactions stay in your
+            ledger. This cannot be undone.
           </p>
           {discardError && (
             <p role="alert" className="mt-3 text-sm text-red-11">
@@ -422,8 +415,8 @@ export default function InboxPage() {
           }
         >
           <p className="text-sm text-sand-11">
-            Remove the {inr(discarding.amount)} entry dated {fmtDate(discarding.date)} from Inbox? No
-            transaction will be created. This cannot be undone.
+            Remove the {inr(discarding.amount)} entry dated {fmtDate(discarding.date)} from Inbox? This cannot
+            be undone.
           </p>
           {discardError && (
             <p role="alert" className="mt-3 text-sm text-red-11">

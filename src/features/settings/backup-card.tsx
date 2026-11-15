@@ -140,10 +140,7 @@ export function BackupCard() {
     }
   };
   return (
-    <SettingsSection
-      title="Backup and restore"
-      description="Keep a complete copy of your ledger and restore it when needed."
-    >
+    <SettingsSection title="Backup and restore">
       {!review && error && (
         <p role="alert" className="pt-4 text-sm text-red-11">
           {error}
@@ -154,10 +151,7 @@ export function BackupCard() {
           {status}
         </p>
       )}
-      <SettingRow
-        label="Download full backup"
-        description="Fetches the latest saved accounts, people, nested categories, opening balances, archive flags, notes and transactions from your database."
-      >
+      <SettingRow label="Download full backup">
         <Button
           icon={Download}
           loading={busy === "export"}
@@ -170,7 +164,7 @@ export function BackupCard() {
       <div className="border-t border-sand-5">
         <SettingRow
           label="Restore full backup"
-          description="Replaces your entire ledger. Choose a Money Manager JSON backup (up to 8 MiB), review its contents, then confirm."
+          description="Replaces your entire ledger. JSON backups up to 8 MiB."
         >
           <input
             ref={fileInput}

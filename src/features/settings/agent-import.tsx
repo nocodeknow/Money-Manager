@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import type { AgentSettings } from "../../../shared/agent-import";
-import { Badge, Button, Input, Modal } from "../../components/ui";
+import { Button, Input, Modal } from "../../components/ui";
 import { useStoreActions } from "../../store";
 import { SettingRow } from "./settings-section";
 
@@ -64,12 +64,8 @@ export function AgentImportControls() {
         <p className="py-4 text-sm text-sand-11">Loading agent imports…</p>
       ) : (
         <>
-          <SettingRow
-            label="Agent import"
-            description="The default way to receive transactions. Your scheduled agent sends entries directly to Inbox for your review."
-          >
+          <SettingRow label="Agent import">
             <div className="flex items-center gap-3">
-              <Badge tone="teal">Default</Badge>
               <Button
                 role="switch"
                 aria-label="Agent import"
@@ -81,13 +77,11 @@ export function AgentImportControls() {
               </Button>
             </div>
           </SettingRow>
-          <p className="text-sm text-sand-11">
-            {!settings.enabled
-              ? "Agent delivery is paused. Existing entries are ready for review."
-              : settings.credentials.length
-                ? "Ready to receive entries. Set the schedule in your agent service."
-                : "Add this MCP URL in Gemini. Leave Client ID and Client secret blank, then sign in and approve Inbox delivery."}
-          </p>
+          {settings.enabled && !settings.credentials.length && (
+            <p className="text-sm text-sand-11">
+              In Gemini, add this MCP URL, leave Client ID and secret blank, then sign in.
+            </p>
+          )}
           <dl className="my-4 grid grid-cols-2 gap-4 text-sm">
             <div>
               <dt className="text-sand-11">Last successful check</dt>
@@ -114,9 +108,7 @@ export function AgentImportControls() {
             onFocus={(event) => event.currentTarget.select()}
           />
           <p className="mt-4 text-sm font-medium text-sand-12">Manual agent tokens (optional)</p>
-          <p className="mt-1 text-sm text-sand-11">
-            For clients that accept a token header. Gemini connects through sign-in instead.
-          </p>
+          <p className="mt-1 text-sm text-sand-11">Token-header clients only. For Gemini, use sign-in.</p>
           <div className="mt-4 flex items-end gap-3">
             <div className="min-w-0 flex-1">
               <label htmlFor="agent-name" className="text-sm font-medium text-sand-12">
@@ -160,9 +152,8 @@ export function AgentImportControls() {
                 Save your agent token
               </label>
               <p className="mt-1 text-sm text-sand-11">
-                Shown once. Store it as a secret in your agent service. It can submit Inbox entries, but can
-                read instructions, the reconciliation checkpoint date and account names. It cannot approve
-                entries or read balances or transactions.
+                Shown once. Store securely. Allows Inbox delivery and access to instructions, checkpoint date
+                and account names. Cannot approve entries or read balances or transactions.
               </p>
               <Input
                 id="agent-token"

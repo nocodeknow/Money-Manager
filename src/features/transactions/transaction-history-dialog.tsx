@@ -85,7 +85,7 @@ export function TransactionHistoryDialog({ onClose }: { onClose: () => void }) {
       await undoTransactionChange(id);
       setConfirming(null);
       setSelected(null);
-      setNotice("Change undone. Your balances and reports are updated. The undo is recorded below.");
+      setNotice("Change undone.");
       await load();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not undo this change.");
@@ -97,7 +97,6 @@ export function TransactionHistoryDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       title="Transaction edit log"
-      description="Additions, edits, deletions and undo history. Times are in India time."
       width="max-w-5xl"
       scrollBody
       busy={busy}
@@ -110,7 +109,7 @@ export function TransactionHistoryDialog({ onClose }: { onClose: () => void }) {
     >
       <p className="mb-3 text-sm text-sand-11">
         Keeps the last {HISTORY_RETENTION_DAYS} days, up to {HISTORY_MAX_ENTRIES.toLocaleString("en-IN")}{" "}
-        changes. Older history and its undo option expire automatically. Your transactions stay unchanged.
+        changes.
       </p>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-sand-11">
@@ -145,13 +144,7 @@ export function TransactionHistoryDialog({ onClose }: { onClose: () => void }) {
           Loading edit log…
         </p>
       )}
-      {page?.entries.length === 0 && (
-        <EmptyState
-          icon={History}
-          title="No changes recorded yet."
-          body="Your next transaction addition, edit or deletion will appear here."
-        />
-      )}
+      {page?.entries.length === 0 && <EmptyState icon={History} title="No changes recorded yet." />}
       <ul className="divide-y divide-sand-5">
         {page?.entries.map((entry) => {
           const tx = entry.after ?? entry.before!;
@@ -201,8 +194,7 @@ export function TransactionHistoryDialog({ onClose }: { onClose: () => void }) {
                   {confirming === entry.id ? (
                     <div className="rounded-lg border border-amber-6 bg-amber-2 p-4">
                       <p className="text-sm text-sand-12">
-                        {undoDescription} Balances and reports will change. The original log entry will
-                        remain.
+                        {undoDescription} Balances and reports will change.
                       </p>
                       <div className="mt-3 flex justify-end gap-2">
                         <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(null)}>
@@ -215,12 +207,15 @@ export function TransactionHistoryDialog({ onClose }: { onClose: () => void }) {
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-xs text-sand-11">
-                        {entry.undoReason ?? "Only the latest change to a transaction can be undone."}
-                      </p>
+                      {!entry.canUndo && (
+                        <p className="text-xs text-sand-11">
+                          {entry.undoReason ?? "Only the latest change to a transaction can be undone."}
+                        </p>
+                      )}
                       <Button
                         size="sm"
                         icon={Undo2}
+                        className="ml-auto"
                         disabled={!entry.canUndo || busy || loading}
                         onClick={() => {
                           setConfirming(entry.id);

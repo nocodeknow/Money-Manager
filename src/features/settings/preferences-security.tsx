@@ -13,7 +13,7 @@ export function PreferencesCard() {
   return (
     <SettingsSection title="General">
       <div className="divide-y divide-sand-5">
-        <SettingsGroup title="Currency" description="Amounts are displayed in Indian rupees.">
+        <SettingsGroup title="Currency">
           <div className="max-w-xs">
             <Select
               id="pref-currency"
@@ -26,10 +26,7 @@ export function PreferencesCard() {
             </Select>
           </div>
         </SettingsGroup>
-        <SettingsGroup
-          title="Appearance"
-          description="Choose a theme and background. System default follows your device’s appearance. Liquid Glass is an optional light theme with frosted surfaces. Your choice is saved in this browser."
-        >
+        <SettingsGroup title="Appearance">
           <div className="grid gap-6 md:grid-cols-2">
             <div>
               <label htmlFor="pref-theme" className="mb-2 block text-sm font-medium text-sand-12">
@@ -93,18 +90,19 @@ export function PreferencesCard() {
                   value={backgroundOpacity}
                   disabled={background === "plain"}
                   onChange={(event) => setBackgroundOpacity(Number(event.target.value))}
-                  aria-describedby="background-opacity-help"
+                  aria-describedby={background === "plain" ? "background-opacity-help" : undefined}
                   className="h-6 w-full cursor-pointer accent-teal-9 disabled:cursor-not-allowed disabled:opacity-40"
                 />
                 <div className="flex items-start justify-between gap-3">
-                  <p id="background-opacity-help" className="text-xs text-sand-11">
-                    {background === "plain"
-                      ? "Choose a pattern to try the live preview."
-                      : "Adjust live: 0% hides the pattern, 100% shows its full colour."}
-                  </p>
+                  {background === "plain" && (
+                    <p id="background-opacity-help" className="text-xs text-sand-11">
+                      Select a pattern to adjust opacity.
+                    </p>
+                  )}
                   <Button
                     size="sm"
                     variant="ghost"
+                    className="ml-auto"
                     disabled={background === "plain" || backgroundOpacity === DEFAULT_BACKGROUND_OPACITY}
                     onClick={() => setBackgroundOpacity(DEFAULT_BACKGROUND_OPACITY)}
                   >
@@ -122,7 +120,7 @@ export function PreferencesCard() {
 
 export function SecurityCard() {
   return (
-    <SettingsSection title="Security" description="Manage access to Money Manager in this browser.">
+    <SettingsSection title="Security">
       <AccountSession />
     </SettingsSection>
   );

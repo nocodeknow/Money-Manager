@@ -32,13 +32,13 @@ export function SettingsGroup({
   children,
 }: {
   title: string;
-  description: string;
+  description?: string;
   children: ReactNode;
 }) {
   return (
     <div className="py-4">
       <h3 className="text-base font-medium text-sand-12">{title}</h3>
-      <p className="mt-1 text-sm leading-5 text-sand-11">{description}</p>
+      {description && <p className="mt-1 text-sm leading-5 text-sand-11">{description}</p>}
       <div className="mt-3">{children}</div>
     </div>
   );
@@ -52,7 +52,7 @@ export function SettingRow({
   className,
 }: {
   label: string;
-  description: string;
+  description?: string;
   htmlFor?: string;
   children: ReactNode;
   className?: string;
@@ -67,7 +67,7 @@ export function SettingRow({
         ) : (
           <p className="text-[15px] font-medium text-sand-12">{label}</p>
         )}
-        <p className="mt-1 text-sm leading-5 text-sand-11">{description}</p>
+        {description && <p className="mt-1 text-sm leading-5 text-sand-11">{description}</p>}
       </div>
       <div className="w-full min-w-0 sm:w-auto sm:max-w-[45%]">{children}</div>
     </div>

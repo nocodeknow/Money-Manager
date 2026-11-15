@@ -17,7 +17,6 @@ it("enables agent imports by default without changing the manual method", async 
   const { repository, user } = setup();
   const toggle = await screen.findByRole("switch", { name: "Agent import" });
   expect(toggle).toHaveAttribute("aria-checked", "true");
-  expect(screen.getByText("Default")).toBeInTheDocument();
   await user.click(toggle);
   await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
   expect((await repository.loadImportSettings()).enabledMethods).toEqual(["local-json"]);

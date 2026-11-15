@@ -91,28 +91,15 @@ export default function Accounts() {
 
       <div className="mb-5">
         <MetricGrid>
-          <MetricCard
-            label="Net worth"
-            value={inr(nw.net)}
-            tone="teal"
-            icon={PiggyBank}
-            hint="accounts + owed to you − you owe"
-          />
+          <MetricCard label="Net worth" value={inr(nw.net)} tone="teal" icon={PiggyBank} />
           <MetricCard label="Accounts & cash" value={inr(nw.accounts)} icon={Wallet} />
           <MetricCard
             label="Owed to you"
             value={`+${inr(nw.receivables)}`}
             tone="jade"
             icon={ArrowDownLeft}
-            hint="Receivables"
           />
-          <MetricCard
-            label="You owe"
-            value={`−${inr(nw.payables)}`}
-            tone="red"
-            icon={ArrowUpRight}
-            hint="Payables"
-          />
+          <MetricCard label="You owe" value={`−${inr(nw.payables)}`} tone="red" icon={ArrowUpRight} />
         </MetricGrid>
       </div>
 
@@ -236,11 +223,7 @@ export default function Accounts() {
               />
             </>
           ) : (
-            <EmptyState
-              icon={Info}
-              title="Select an account or person"
-              body="Their balance and ledger preview will appear here."
-            />
+            <EmptyState icon={Info} title="Select an account or person" />
           )}
         </Card>
       </div>

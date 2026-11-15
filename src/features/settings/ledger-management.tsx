@@ -362,7 +362,6 @@ function LedgerEditor({
   return (
     <Modal
       title={`${record ? "Edit" : "Add"} ${mode}`}
-      description="Changes are saved to your ledger."
       onClose={onClose}
       busy={busy}
       footer={
@@ -453,10 +452,8 @@ function LedgerEditor({
                 date={{ value: openedOn, onChange: setOpenedOn }}
               />
               <p className="text-xs leading-5 text-sand-11">
-                Opening corrections change balances from this date. The date must be on or before the first
-                transaction.
-                {mode === "person" &&
-                  " A positive balance means they owe you; a negative balance means you owe them."}
+                Opening date must be on or before the first transaction.
+                {mode === "person" && " Positive: they owe you. Negative: you owe them."}
               </p>
               {mode === "account" && (
                 <Field label="Details (optional)" htmlFor={`${uid}-detail`}>

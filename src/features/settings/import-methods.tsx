@@ -46,13 +46,10 @@ export function ImportMethodsCard() {
   return (
     <SettingsSection
       title="Import methods"
-      description="Receive entries from your agent, or import them manually. Every entry goes to Inbox for review before it becomes a transaction."
+      description="Imported entries need Inbox approval before affecting balances."
     >
       <AgentImportControls />
       <p className="pt-4 text-sm font-medium text-sand-12">Manual imports</p>
-      <p className="mt-1 text-sm text-sand-11">
-        Choose JSON upload or Google Sheets as a fallback. This does not change agent delivery.
-      </p>
       {error && (
         <div role="alert" className="py-3 text-sm text-red-11">
           {error}{" "}
@@ -65,10 +62,7 @@ export function ImportMethodsCard() {
         <p className="py-4 text-sm text-sand-11">Loading import methods…</p>
       ) : (
         <>
-          <SettingRow
-            label="JSON upload"
-            description="Choose your agent’s JSON file in Inbox. Every entry is imported each time."
-          >
+          <SettingRow label="JSON upload" description="Every upload imports all entries again.">
             <Button
               role="switch"
               aria-label="JSON upload"
@@ -84,8 +78,8 @@ export function ImportMethodsCard() {
             label="Google Sheets"
             description={
               settings.sheetsConfigured
-                ? "Your existing Sheets connection is configured and ready to use."
-                : "Configure the Sheets connection on the server to enable syncing."
+                ? undefined
+                : "Set up the Sheets connection on the server to enable syncing."
             }
           >
             <Button
@@ -99,10 +93,6 @@ export function ImportMethodsCard() {
               {settings.enabledMethods.includes("google-sheets") ? "On" : "Off"}
             </Button>
           </SettingRow>
-          <p className="pb-4 text-sm text-sand-11">
-            Switching methods keeps pending entries and import history. The app never changes or deletes your
-            agent’s file.
-          </p>
         </>
       )}
     </SettingsSection>

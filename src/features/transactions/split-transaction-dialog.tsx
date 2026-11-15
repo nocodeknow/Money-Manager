@@ -329,8 +329,8 @@ export function SplitTransactionForm({
             {preset === "gift"
               ? giftWithoutDiscount
                 ? "No discount: this entry will be saved as a transfer."
-                : "Choose the destination wallet. Its credit rounds up to the nearest ₹100; the difference is discount income."
-              : "Enter your expense share and choose its category and the group. The group gets the remaining amount."}
+                : "Wallet credit rounds up to the nearest ₹100. The difference is discount income."
+              : "The group share is calculated automatically."}
           </p>
         )}
         <div className="grid gap-4 md:grid-cols-2">
@@ -424,12 +424,11 @@ export function SplitTransactionForm({
           label="Description"
           htmlFor={`${uid}-description`}
           error={formState.errors.description?.message}
-          hint={review ? "Reference only. Add your own description if needed." : "Optional."}
         >
           <Input
             id={`${uid}-description`}
             data-autofocus
-            placeholder={review?.item.narrationHint || "e.g. Shared dinner or wallet top-up"}
+            placeholder={review?.item.narrationHint}
             {...control.register("description")}
           />
         </Field>

@@ -343,19 +343,13 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
           <EmptyState
             icon={ReceiptText}
             title={params.ledgerId ? "Account or person not found" : "Choose an account or person"}
-            body="Select one account or person to view its entries and running balances."
           />
         ) : transactions.length === 0 ? (
-          <EmptyState
-            icon={ReceiptText}
-            title="No transactions yet"
-            body="Add one manually or approve entries from your review inbox."
-          />
+          <EmptyState icon={ReceiptText} title="No transactions yet" />
         ) : rows.length === 0 ? (
           <EmptyState
             icon={SearchX}
             title="No transactions match these filters"
-            body="Try changing the search or selected filters."
             action={
               ledger ? (
                 <Button size="sm" onClick={reset}>

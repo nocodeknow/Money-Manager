@@ -70,9 +70,7 @@ export function ClientAccessCard() {
   return (
     <section className="p-6">
       <h2 className="text-lg font-semibold text-sand-12">Client access</h2>
-      <p className="mt-2 text-sm leading-6 text-sand-11">
-        Assign one person ledger to each client email address. Clients can read only their own statement.
-      </p>
+      <p className="mt-2 text-sm leading-6 text-sand-11">Clients can view only their assigned ledger.</p>
       {!cloud ? (
         <p className="mt-6 text-sm text-sand-11">Client access is available on the signed-in cloud app.</p>
       ) : (
@@ -176,7 +174,13 @@ export function ClientAccessCard() {
                   <Field
                     label="Email address"
                     htmlFor="client-email"
-                    hint="Google sign-in must use this exact verified email. For another address, create a new client."
+                    hint={
+                      editId
+                        ? "To change the email, add a new client."
+                        : draft.googleEnabled
+                          ? "Use the client’s verified Google email."
+                          : undefined
+                    }
                   >
                     <Input
                       type="email"
@@ -241,19 +245,17 @@ export function ClientAccessCard() {
                       <p className="mt-2 text-sm text-sand-11">Add a person ledger first.</p>
                     )}
                   </Field>
-                  <p className="text-xs leading-5 text-sand-11">
-                    Saving revokes existing sessions and invitation links.
-                  </p>
+                  {editId && (
+                    <p className="text-xs leading-5 text-sand-11">
+                      Saving revokes existing sessions and invitation links.
+                    </p>
+                  )}
                   <Button variant="primary" type="submit" loading={busy}>
                     Save access
                   </Button>
                 </fieldset>
                 {editId && (
                   <div className="space-y-3 border-t border-sand-5 pt-4">
-                    <p className="text-xs leading-5 text-sand-11">
-                      Registration links also reset an existing password. They expire after 24 hours and can
-                      be used once. Share the link privately with this client's email address.
-                    </p>
                     <div className="flex flex-wrap gap-2">
                       <Button
                         disabled={busy}
@@ -298,7 +300,11 @@ export function ClientAccessCard() {
                       </Button>
                     </div>
                     {invite && (
-                      <Field label="Private registration link" htmlFor="client-invite">
+                      <Field
+                        label="Private registration link"
+                        htmlFor="client-invite"
+                        hint="Share privately. Expires in 24 hours; one use. Also resets an existing password."
+                      >
                         <Input readOnly value={invite} onFocus={(e) => e.target.select()} />
                         <Button
                           className="mt-2"

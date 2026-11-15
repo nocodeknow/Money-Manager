@@ -78,7 +78,6 @@ export function AddLedgerDialog({
   return (
     <Modal
       title={mode === "account" ? "Add account" : "Add person"}
-      description="Saved to your ledger and available after reloading."
       onClose={onClose}
       busy={isSubmitting}
       footer={
@@ -107,10 +106,9 @@ export function AddLedgerDialog({
               setName(value);
               setError();
             }}
-            placeholder={mode === "account" ? "e.g. Kotak Savings" : "e.g. Ananya Rao"}
             account={mode === "account" ? { kind, onKindChange: setKind } : undefined}
           />
-          {mode === "account" ? (
+          {mode === "account" && (
             <OpeningBalanceFields
               id={uid}
               value={opening}
@@ -120,11 +118,6 @@ export function AddLedgerDialog({
                 setOpenErr();
               }}
             />
-          ) : (
-            <p className="text-[13px] text-sand-11">
-              A person’s balance is derived from transfers: if it’s positive they owe you, if it’s negative
-              you owe them.
-            </p>
           )}
         </fieldset>
       </form>

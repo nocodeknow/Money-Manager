@@ -128,7 +128,7 @@ export default function SignIn({
       </Button>
       {registering && (
         <p className="mt-4 text-sm leading-6 text-sand-11">
-          Clients using email and password: open the private registration link provided by your admin.
+          For email registration, use your admin’s invitation link.
         </p>
       )}
       {error && (

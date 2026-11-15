@@ -49,7 +49,6 @@ export function CashflowTab({
           icon={Percent}
           value={isFinite(rate) ? pct(rate, 1) : "—"}
           tone="teal"
-          hint="Net savings ÷ income"
         />
       </MetricGrid>
 

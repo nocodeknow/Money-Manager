@@ -60,7 +60,7 @@ export function SettingsWorkspace() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Make Money Manager work for you." />
+      <PageHeader title="Settings" />
       <div className="grid items-start gap-4 lg:grid-cols-[210px_minmax(0,1fr)]">
         <Card className="rounded-2xl p-3 shadow-none lg:sticky lg:top-8">
           <div

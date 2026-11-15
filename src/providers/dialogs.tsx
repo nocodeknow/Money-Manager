@@ -95,7 +95,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
       <ModalFocusContext.Provider value={origin}>
         <Suspense
           fallback={
-            <Modal title="Loading…" description="Preparing this dialog." onClose={closeDialog}>
+            <Modal title="Loading…" onClose={closeDialog}>
               <p role="status">Loading…</p>
             </Modal>
           }

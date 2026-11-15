@@ -16,10 +16,7 @@ export default function Components() {
   const [dialog, setDialog] = useState(false);
   return (
     <>
-      <PageHeader
-        title="Component preview"
-        subtitle="Reusable controls and form states. Check keyboard behavior, long labels, errors, and narrow layouts."
-      />
+      <PageHeader title="Component preview" />
       <div className="grid gap-5 md:grid-cols-2">
         <Card>
           <CardHeader title="Shared controls" />
@@ -83,7 +80,6 @@ export default function Components() {
       {dialog && (
         <Modal
           title="Dialog preview"
-          description="Check focus, Escape, and the controls together."
           onClose={() => setDialog(false)}
           footer={<Button onClick={() => setDialog(false)}>Close</Button>}
         >
