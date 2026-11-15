@@ -89,7 +89,12 @@ it("runs DCR, owner consent, PKCE exchange, refresh and scoped MCP delivery with
   });
   expect(authorize.status, await authorize.clone().text()).toBe(302);
   const location = new URL(authorize.headers.get("Location")!, origin);
-  expect(location.pathname).toBe("/api/agent/oauth/consent");
+  expect(location.pathname).toBe("/connect/agent");
+  const legacy = await request("/api/agent/oauth/consent" + location.search);
+  expect(legacy.status).toBe(302);
+  const legacyTarget = new URL(legacy.headers.get("Location")!, origin);
+  expect(legacyTarget.pathname).toBe("/connect/agent");
+  expect(legacyTarget.search).toBe(location.search);
   const details = await request(
     "/api/agent/oauth/details?query=" + encodeURIComponent(location.search.slice(1)),
     "GET",

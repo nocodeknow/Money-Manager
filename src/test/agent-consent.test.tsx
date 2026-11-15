@@ -7,7 +7,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 it("shows scope and callback before approval and preserves the signed request on submission", async () => {
-  window.history.replaceState(null, "", "/api/agent/oauth/consent?client_id=gemini&sig=signed");
+  window.history.replaceState(null, "", "/connect/agent?client_id=gemini&sig=signed");
   const fetcher = vi
     .fn()
     .mockResolvedValueOnce(
@@ -56,5 +56,6 @@ it("offers cancellation and restricts sign-in return paths to the specific conse
     expect.objectContaining({ body: expect.stringContaining('"accept":false') }),
   );
   expect(safeReturnTo("/api/agent/oauth/consent?sig=test")).toBe("/api/agent/oauth/consent?sig=test");
+  expect(safeReturnTo("/connect/agent?sig=test")).toBe("/connect/agent?sig=test");
   expect(safeReturnTo("/api/agent/mcp")).toBe("/");
 });

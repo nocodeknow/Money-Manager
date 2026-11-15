@@ -262,9 +262,7 @@ cloud.delete("/api/agent-import/credentials/:id", async (c) => {
   return c.body(null, 204);
 });
 
-cloud.get(CONSENT_PATH, (c) =>
-  c.env.ASSETS.fetch(new Request(`${c.get("authSettings").baseURL}/index.html`)),
-);
+cloud.get("/api/agent/oauth/consent", (c) => c.redirect(`${CONSENT_PATH}${new URL(c.req.url).search}`));
 cloud.get("/api/agent/oauth/details", async (c) => {
   if (!(await sessionFor(c, true))) return c.json({ error: "Sign in to review this connection." }, 401);
   const query = await verifiedConsent(c.req.query("query") ?? "", c.get("auth"));

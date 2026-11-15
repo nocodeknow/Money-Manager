@@ -3,7 +3,7 @@ import { createAuthEndpoint } from "better-auth/api";
 import { z } from "zod/v4";
 
 export const INBOX_SCOPE = "inbox:submit";
-export const CONSENT_PATH = "/api/agent/oauth/consent";
+export const CONSENT_PATH = "/connect/agent";
 export const googleRedirect = (value: string) => {
   try {
     const url = new URL(value);

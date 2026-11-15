@@ -21,6 +21,7 @@ const appPaths = new Set([
   "/checkpoints",
   "/components",
   "/api/agent/oauth/consent",
+  "/connect/agent",
 ]);
 export function safeReturnTo(value: string | null | undefined) {
   if (

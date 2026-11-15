@@ -5,7 +5,7 @@ import { router } from "./router";
 export default function App() {
   return (
     <AuthBoundary>
-      {window.location.pathname === "/api/agent/oauth/consent" ? (
+      {["/connect/agent", "/api/agent/oauth/consent"].includes(window.location.pathname) ? (
         <AgentConsent />
       ) : (
         <RouterProvider router={router} />
