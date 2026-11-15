@@ -23,7 +23,7 @@ const settings = {
   ],
 };
 afterEach(() => vi.unstubAllGlobals());
-it("lets the owner assign ledgers, control login methods, and obtain an invitation", async () => {
+it("lets the owner select one ledger, control login methods, and obtain an invitation", async () => {
   const fetcher = vi
     .fn<(path: string, options?: RequestInit) => Promise<Response>>()
     .mockImplementation((path) =>
@@ -51,7 +51,8 @@ it("lets the owner assign ledgers, control login methods, and obtain an invitati
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: /alex@example.test/ }));
   expect(screen.getByLabelText("Email address")).toHaveAttribute("readonly");
-  await user.click(screen.getByLabelText("Other ledger"));
+  await user.click(screen.getByRole("button", { name: "Assigned ledger" }));
+  await user.click(screen.getByRole("option", { name: "Other ledger" }));
   await user.click(screen.getByLabelText("Google", { exact: true }));
   await user.click(screen.getByRole("button", { name: "Save access" }));
   await waitFor(() =>
@@ -64,7 +65,7 @@ it("lets the owner assign ledgers, control login methods, and obtain an invitati
     enabled: true,
     googleEnabled: false,
     passwordEnabled: true,
-    ledgerIds: ["per_alex", "per_other"],
+    ledgerIds: ["per_other"],
   });
   await user.click(screen.getByRole("button", { name: "Create registration / reset link" }));
   expect(await screen.findByLabelText("Private registration link")).toHaveValue(

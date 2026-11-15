@@ -13,8 +13,7 @@ export const clientWriteSchema = z
     passwordEnabled: z.boolean(),
     ledgerIds: z
       .array(z.string().min(1).max(120))
-      .max(100)
-      .refine((v) => new Set(v).size === v.length),
+      .length(1, "Assign exactly one person ledger to this client."),
   })
   .refine((v) => !v.enabled || v.googleEnabled || v.passwordEnabled, "Enable at least one sign-in method.");
 export type ClientWrite = z.infer<typeof clientWriteSchema>;

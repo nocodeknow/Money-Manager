@@ -146,7 +146,7 @@ export default function ClientPortal() {
         </div>
       </div>
       <p className="mb-6 text-sm text-sand-11">
-        Read-only statements shared by your admin. Contact them if an entry needs correcting.
+        A read-only statement shared by your admin. Contact them if an entry needs correcting.
       </p>
       {error && (
         <p role="alert" className="mb-6 text-sm text-red-11">
@@ -155,12 +155,12 @@ export default function ClientPortal() {
       )}
       {!statements && !error && (
         <p role="status" className="text-sm text-sand-11">
-          Loading your statements…
+          Loading your ledger…
         </p>
       )}
       {statements?.length === 0 && (
         <Card className="p-8">
-          <h2 className="font-semibold">No ledgers assigned</h2>
+          <h2 className="font-semibold">No ledger assigned</h2>
           <p className="mt-2 text-sm text-sand-11">
             Ask your admin to assign your ledger to this email address.
           </p>

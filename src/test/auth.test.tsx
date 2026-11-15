@@ -221,7 +221,7 @@ it("renders only the client portal for a client session, even at an admin URL", 
       <p>Admin ledger data</p>
     </AuthBoundary>,
   );
-  expect(await screen.findByRole("heading", { name: "No ledgers assigned" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "No ledger assigned" })).toBeInTheDocument();
   expect(screen.queryByText("Admin ledger data")).toBeNull();
   expect(screen.queryByText("Create your app password")).toBeNull();
   expect(fetcher.mock.calls.map((call) => call[0])).toEqual(["/api/session", "/api/portal/statements"]);

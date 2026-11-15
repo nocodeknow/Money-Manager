@@ -2,10 +2,10 @@ import { AccountSession } from "../../components/account-session";
 import { Check } from "lucide-react";
 import { backgrounds, DEFAULT_BACKGROUND_OPACITY } from "../../lib/background";
 import { cn } from "../../utils/cn";
-import { Button, Select, Switch } from "../../components/ui";
+import { Button, Select } from "../../components/ui";
 import { useTheme } from "../../theme-context";
 import { parseTheme } from "../../lib/theme";
-import { SettingRow, SettingsGroup, SettingsSection } from "./settings-section";
+import { SettingsGroup, SettingsSection } from "./settings-section";
 
 export function PreferencesCard() {
   const { preference, setPreference, background, setBackground, backgroundOpacity, setBackgroundOpacity } =
@@ -123,39 +123,7 @@ export function PreferencesCard() {
 export function SecurityCard() {
   return (
     <SettingsSection title="Security" description="Manage access to Money Manager in this browser.">
-      <div className="divide-y divide-sand-5">
-        <AccountSession />
-        <SettingRow
-          label="Passcode lock"
-          htmlFor="pref-passcode"
-          description="Require a passcode when opening the app on a new browser."
-        >
-          <Switch
-            id="pref-passcode"
-            label="Passcode lock"
-            checked={false}
-            disabled
-            onCheckedChange={() => undefined}
-            status="Not active"
-          />
-        </SettingRow>
-        <SettingRow
-          label="Browser session"
-          htmlFor="pref-session"
-          description="How long this browser stays signed in."
-        >
-          <Select
-            id="pref-session"
-            aria-label="Browser session"
-            value="90"
-            disabled
-            onValueChange={() => undefined}
-            className="w-full sm:w-48"
-          >
-            <option value="90">90 days</option>
-          </Select>
-        </SettingRow>
-      </div>
+      <AccountSession />
     </SettingsSection>
   );
 }

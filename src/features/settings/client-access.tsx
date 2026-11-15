@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ClientSettings, ClientWrite, PortalClient } from "../../../shared/portal";
 import { useAuth } from "../../auth-context";
-import { Button, Field, Input } from "../../components/ui";
+import { Button, Field, Input, Select } from "../../components/ui";
 import { portalRequest } from "../../lib/portal-client";
 
 const blank: ClientWrite = {
@@ -71,8 +71,7 @@ export function ClientAccessCard() {
     <section className="p-6">
       <h2 className="text-lg font-semibold text-sand-12">Client access</h2>
       <p className="mt-2 text-sm leading-6 text-sand-11">
-        Assign people ledgers to an email address. Clients can read only their assigned statements. Positive
-        balances mean the client owes you; negative balances mean you owe them.
+        Assign one person ledger to each client email address. Clients can read only their own statement.
       </p>
       {!cloud ? (
         <p className="mt-6 text-sm text-sand-11">Client access is available on the signed-in cloud app.</p>
@@ -132,7 +131,13 @@ export function ClientAccessCard() {
                         : client.registered
                           ? "Registered"
                           : "Awaiting registration"}{" "}
-                      · {client.ledgerIds.length} ledgers
+                      ·{" "}
+                      {client.ledgerIds.length === 1
+                        ? (data.ledgers.find((ledger) => ledger.id === client.ledgerIds[0])?.name ??
+                          "Ledger unavailable")
+                        : client.ledgerIds.length === 0
+                          ? "No ledger assigned"
+                          : "Choose one ledger"}
                     </span>
                   </button>
                 ))}
@@ -141,6 +146,10 @@ export function ClientAccessCard() {
                 className="min-w-0 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (draft.ledgerIds.length !== 1) {
+                    setError("Choose one person ledger for this client.");
+                    return;
+                  }
                   void perform(async () => {
                     const next = await portalRequest<ClientSettings>(
                       editId ? `/api/clients/${editId}` : "/api/clients",
@@ -205,32 +214,35 @@ export function ClientAccessCard() {
                       Email and password
                     </label>
                   </fieldset>
-                  <fieldset className="max-h-60 space-y-2 overflow-y-auto rounded-lg border border-sand-5 p-3">
-                    <legend className="px-1 text-sm font-medium">Assigned people ledgers</legend>
-                    {data.ledgers.map((ledger) => (
-                      <label key={ledger.id} className="flex items-center gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          checked={draft.ledgerIds.includes(ledger.id)}
-                          onChange={(e) =>
-                            setDraft({
-                              ...draft,
-                              ledgerIds: e.target.checked
-                                ? [...draft.ledgerIds, ledger.id]
-                                : draft.ledgerIds.filter((id) => id !== ledger.id),
-                            })
-                          }
-                        />
-                        {ledger.name}
-                      </label>
-                    ))}
+                  <Field
+                    label="Assigned ledger"
+                    htmlFor="client-ledger"
+                    hint={
+                      draft.ledgerIds.length > 1
+                        ? "Choose one ledger to replace this client's existing assignments."
+                        : undefined
+                    }
+                  >
+                    <Select
+                      value={draft.ledgerIds.length === 1 ? draft.ledgerIds[0] : ""}
+                      onValueChange={(id) => setDraft({ ...draft, ledgerIds: id ? [id] : [] })}
+                      disabled={busy || data.ledgers.length === 0}
+                    >
+                      <option value="" disabled>
+                        Choose a person ledger
+                      </option>
+                      {data.ledgers.map((ledger) => (
+                        <option key={ledger.id} value={ledger.id}>
+                          {ledger.name}
+                        </option>
+                      ))}
+                    </Select>
                     {!data.ledgers.length && (
-                      <p className="text-sm text-sand-11">Add a person ledger first.</p>
+                      <p className="mt-2 text-sm text-sand-11">Add a person ledger first.</p>
                     )}
-                  </fieldset>
+                  </Field>
                   <p className="text-xs leading-5 text-sand-11">
-                    Saving revokes existing sessions and invitation links. No assigned ledgers means the
-                    client sees an empty portal.
+                    Saving revokes existing sessions and invitation links.
                   </p>
                   <Button variant="primary" type="submit" loading={busy}>
                     Save access

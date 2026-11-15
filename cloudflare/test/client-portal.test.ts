@@ -183,7 +183,9 @@ it("supports single-use password enrollment/reset without Google, expires old in
 });
 it("revokes all devices, invalidates invites when removed and returns no grants for unassigned clients", async () => {
   const email = "empty@example.test";
-  const id = await create(email, []);
+  const id = await create(email);
+  // Ledger deletion or restore can remove a saved assignment.
+  await bindings.DB.prepare("DELETE FROM portal_grants WHERE client_id=?").bind(id).run();
   const client = await seedSession(bindings.DB, email);
   expect(await (await req("/api/portal/statements", client.cookie)).json()).toEqual({ statements: [] });
   expect((await req(`/api/clients/${id}/sign-out`, owner, "POST", {})).status).toBe(200);
@@ -260,4 +262,22 @@ it("allows only one concurrent redemption of an invitation", async () => {
     .bind(email)
     .all();
   expect(credentials.results).toHaveLength(1);
+});
+
+it("requires exactly one people ledger on create and update without changing grants on rejection", async () => {
+  for (const ids of [[], ["per_friends", "per_alex"]]) {
+    expect((await req("/api/clients", owner, "POST", grant("invalid-count@example.test", ids))).status).toBe(
+      400,
+    );
+  }
+  const email = "single-ledger@example.test";
+  const id = await create(email);
+  const client = await seedSession(bindings.DB, email);
+  for (const ids of [[], ["per_friends", "per_alex"]]) {
+    expect((await req(`/api/clients/${id}`, owner, "PUT", grant(email, ids))).status).toBe(400);
+    const response = await req("/api/portal/statements", client.cookie);
+    expect(response.status).toBe(200);
+    const result = await response.json<{ statements: { id: string }[] }>();
+    expect(result.statements.map((s) => s.id)).toEqual(["per_friends"]);
+  }
 });
