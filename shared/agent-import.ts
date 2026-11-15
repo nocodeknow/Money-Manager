@@ -1,7 +1,17 @@
 import { z } from "zod/v4";
-import { inboxJsonSchema } from "./inbox";
+import { inboxSubmissionSchema } from "./inbox";
+const agentEntriesSchema = z.strictObject({
+  version: z.literal(1),
+  entries: z
+    .array(
+      inboxSubmissionSchema.shape.entries.element.extend({
+        id: z.string().trim().min(1).max(200),
+      }),
+    )
+    .max(100),
+});
 
-export const agentSubmissionSchema = inboxJsonSchema
+export const agentSubmissionSchema = agentEntriesSchema
   .extend({
     source: z.string().trim().min(1).max(120),
   })

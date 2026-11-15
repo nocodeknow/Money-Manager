@@ -4,14 +4,14 @@ Use these instructions for the cloud Gemini agent that can read the owner's tran
 
 ## One-time setup
 
-1. After this feature is deployed, open **Settings → Import methods → Agent import** in the hosted app.
+1. After this feature is deployed, open **Settings → Agent imports** in the hosted app.
 2. Leave Agent import on (the default). In Gemini's **Connect to an MCP server** form, enter `https://money-manager.meegonemad.qzz.io/api/agent/mcp`.
 3. Leave **Client ID** and **Client secret** blank. Money Manager supports OAuth Dynamic Client Registration, so Gemini obtains its own credentials automatically. Do not paste the app's Google sign-in client credentials or an agent token into those fields.
 4. Continue the connection flow. Sign in to Money Manager if asked, then approve **Allow Inbox delivery** on the consent page. The grant is limited to submitting pending Inbox entries and maintaining that connection.
 5. Verify that **`how_to_instructions`**, **`get_checkpoint`** and **`submit_inbox_entries`** appear. Allow these tools for the scheduled job using Gemini's tool-permission settings. Give Gemini the instructions below. No shell access or general HTTP request tool is needed. OAuth handles access/refresh tokens; do not put those tokens in prompts or ordinary task memory.
 6. Configure your runner's schedule and persistent mailbox cursor storage. Start with a small real batch; confirm the receipt and that it appears in Inbox before enabling regular runs. The agent must not approve or discard entries.
 
-JSON upload and Sheets remain available as manual fallbacks, independent of Agent import. Avoid importing the same alerts through multiple methods: manual imports do not share agent deduplication.
+Agent delivery is the only import method. Manual JSON uploads and Google Sheets sync are no longer available.
 
 ## Schedule instruction
 

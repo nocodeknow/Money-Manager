@@ -199,12 +199,6 @@ export const inboxEntries = sqliteTable(
   ],
 );
 
-// Hashes only; imported sheet contents are not retained here.
-export const inboxSheetReceipts = sqliteTable("inbox_sheet_receipts", {
-  hash: text("hash").primaryKey(),
-  owner: text("owner").notNull(),
-});
-
 // History survives transaction/ledger deletion and full-ledger restores.
 export const transactionHistory = sqliteTable(
   "transaction_history",
@@ -238,21 +232,6 @@ export const transactionHistoryState = sqliteTable(
   },
   (t) => [check("history_state_singleton", sql`${t.id} = 1`)],
 );
-
-// Installation preferences and durable local source receipts are separate from ledger backups.
-export const importPreferences = sqliteTable(
-  "import_preferences",
-  {
-    id: integer("id").primaryKey(),
-    enabledMethods: text("enabled_methods").notNull().default('["local-json"]'),
-  },
-  (t) => [check("import_preferences_singleton", sql`${t.id} = 1`)],
-);
-export const inboxLocalReceipts = sqliteTable("inbox_local_receipts", {
-  id: text("id").primaryKey(),
-  hash: text("hash").notNull(),
-  owner: text("owner").notNull(),
-});
 
 export const reconciliationCheckpoints = sqliteTable(
   "reconciliation_checkpoints",

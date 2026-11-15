@@ -6,10 +6,6 @@ import type { FrontendRepository } from "../../data/repository";
 import { fixture } from "./ledger";
 
 export function memoryRepository(pending: InboxItem[] = []): FrontendRepository {
-  let importSettings: import("../../../shared/inbox").ImportSettings = {
-    enabledMethods: ["local-json"],
-    sheetsConfigured: true,
-  };
   let agentSettings: AgentSettings = {
     enabled: true,
     credentials: [],
@@ -58,7 +54,6 @@ export function memoryRepository(pending: InboxItem[] = []): FrontendRepository 
       Object.assign(snapshot, structuredClone(input.backup.data));
       return structuredClone(snapshot);
     },
-    loadImportSettings: async () => structuredClone(importSettings),
     loadAgentSettings: async () => structuredClone(agentSettings),
     setAgentEnabled: async (enabled) => {
       agentSettings = { ...agentSettings, enabled };
@@ -77,11 +72,6 @@ export function memoryRepository(pending: InboxItem[] = []): FrontendRepository 
     revokeAgentCredential: async (id) => {
       agentSettings.credentials = agentSettings.credentials.filter((credential) => credential.id !== id);
     },
-    saveImportSettings: async (preferences) => {
-      importSettings = { ...importSettings, ...preferences };
-      return structuredClone(importSettings);
-    },
-    syncInbox: async () => ({ imported: 0, alreadyImported: false }),
     loadInbox: async () => structuredClone(inbox),
     approveInbox: async (id, tx) => {
       if (!inbox.some((item) => item.id === id)) throw new Error("Inbox item no longer exists.");

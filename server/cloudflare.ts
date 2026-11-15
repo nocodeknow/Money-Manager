@@ -393,7 +393,6 @@ cloud.all("/api/*", async (c) => {
   if (!session) return c.json({ error: "Sign in with an approved Google account." }, 401);
   return api.fetch(c.req.raw, {
     DB: new D1LedgerDatabase(c.env.DB),
-    INBOX_SHEET_URL: c.env.INBOX_SHEET_URL,
   });
 });
 // Public OAuth discovery must be served by the Worker, rather than the SPA fallback.

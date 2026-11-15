@@ -1,8 +1,7 @@
 import type { AgentSettings, AgentCredentialCreated } from "../shared/agent-import";
-import type { InboxJson } from "../shared/inbox";
 import type { CheckpointPage, CheckpointWrite } from "../shared/checkpoints";
 import type { HistoryPage } from "../shared/history";
-import type { ImportSettings, ImportPreferences, InboxItem, InboxSyncResult } from "../shared/inbox";
+import type { InboxItem } from "../shared/inbox";
 import type { LedgerBackup, RestorePreview, RestoreRequest } from "../shared/backup";
 import {
   createContext,
@@ -35,13 +34,10 @@ interface StoreApi {
   loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
   undoTransactionChange: (id: number) => Promise<void>;
   loadInbox: () => Promise<InboxItem[]>;
-  syncInbox: (input?: InboxJson) => Promise<InboxSyncResult>;
-  loadImportSettings: () => Promise<ImportSettings>;
   loadAgentSettings: () => Promise<AgentSettings>;
   setAgentEnabled: (enabled: boolean) => Promise<AgentSettings>;
   createAgentCredential: (name: string) => Promise<AgentCredentialCreated>;
   revokeAgentCredential: (id: string) => Promise<void>;
-  saveImportSettings: (preferences: ImportPreferences) => Promise<ImportSettings>;
   approveInbox: (id: string, input: NewTransactionInput) => Promise<Transaction>;
   discardInbox: (id: string) => Promise<void>;
   clearInbox: () => Promise<void>;
@@ -128,7 +124,6 @@ export function StoreProvider({
     [repository],
   );
   const clearInbox = useCallback(() => repository.clearInbox(), [repository]);
-  const loadImportSettings = useCallback(() => repository.loadImportSettings(), [repository]);
   const loadAgentSettings = useCallback(() => repository.loadAgentSettings(), [repository]);
   const setAgentEnabled = useCallback(
     (enabled: boolean) => repository.setAgentEnabled(enabled),
@@ -142,11 +137,6 @@ export function StoreProvider({
     (id: string) => repository.revokeAgentCredential(id),
     [repository],
   );
-  const saveImportSettings = useCallback(
-    (preferences: ImportPreferences) => repository.saveImportSettings(preferences),
-    [repository],
-  );
-  const syncInbox = useCallback((input?: InboxJson) => repository.syncInbox(input), [repository]);
   const loadInbox = useCallback(() => repository.loadInbox(), [repository]);
   const discardInbox = useCallback((id: string) => repository.discardInbox(id), [repository]);
   const approveInbox = useCallback(
@@ -253,13 +243,10 @@ export function StoreProvider({
       loadTransactionHistory,
       undoTransactionChange,
       loadInbox,
-      syncInbox,
-      loadImportSettings,
       loadAgentSettings,
       setAgentEnabled,
       createAgentCredential,
       revokeAgentCredential,
-      saveImportSettings,
       approveInbox,
       discardInbox,
       clearInbox,
@@ -283,13 +270,10 @@ export function StoreProvider({
       loadTransactionHistory,
       undoTransactionChange,
       loadInbox,
-      syncInbox,
-      loadImportSettings,
       loadAgentSettings,
       setAgentEnabled,
       createAgentCredential,
       revokeAgentCredential,
-      saveImportSettings,
       approveInbox,
       discardInbox,
       clearInbox,

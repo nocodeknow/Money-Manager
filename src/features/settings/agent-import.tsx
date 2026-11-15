@@ -1,8 +1,8 @@
 import { useEffect, useState, useRef } from "react";
 import type { AgentSettings } from "../../../shared/agent-import";
-import { Button, Input, Modal } from "../../components/ui";
+import { Badge, Button, Input, Modal, Switch } from "../../components/ui";
 import { useStoreActions } from "../../store";
-import { SettingRow } from "./settings-section";
+import { SettingsGroup, SettingRow } from "./settings-section";
 
 const dateTime = (value: string | null) =>
   value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "Not yet";
@@ -51,7 +51,7 @@ export function AgentImportControls() {
     }
   };
   return (
-    <div className="border-b border-sand-5 pb-4">
+    <div className="divide-y divide-sand-5">
       {error && (
         <div role="alert" className="py-3 text-sm text-red-11">
           {error}{" "}
@@ -64,145 +64,160 @@ export function AgentImportControls() {
         <p className="py-4 text-sm text-sand-11">Loading agent imports…</p>
       ) : (
         <>
-          <SettingRow label="Agent import">
-            <div className="flex items-center gap-3">
-              <Button
-                role="switch"
-                aria-label="Agent import"
-                aria-checked={settings.enabled}
-                disabled={busy}
-                onClick={() => void run(async () => setSettings(await setAgentEnabled(!settings.enabled)))}
-              >
-                {settings.enabled ? "On" : "Off"}
-              </Button>
-            </div>
+          <SettingRow
+            label="Agent import"
+            description="Allow connected agents to deliver entries to your review inbox."
+          >
+            <Switch
+              label="Agent import"
+              checked={settings.enabled}
+              disabled={busy}
+              status={settings.enabled ? "Enabled" : "Paused"}
+              onCheckedChange={(enabled) => void run(async () => setSettings(await setAgentEnabled(enabled)))}
+            />
           </SettingRow>
-          {settings.enabled && !settings.credentials.length && (
-            <p className="text-sm text-sand-11">
-              In Gemini, add this MCP URL, leave Client ID and secret blank, then sign in.
-            </p>
-          )}
-          <dl className="my-4 grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <dt className="text-sand-11">Last successful check</dt>
-              <dd className="mt-1 text-sand-12">{dateTime(settings.lastCheckedAt)}</dd>
-            </div>
-            <div>
-              <dt className="text-sand-11">Last new entries</dt>
-              <dd className="mt-1 text-sand-12">{dateTime(settings.lastImportAt)}</dd>
-            </div>
-          </dl>
-          {settings.lastError && (
-            <p role="alert" className="mb-4 text-sm text-red-11">
-              Last delivery failed: {settings.lastError}
-            </p>
-          )}
-          <label htmlFor="agent-endpoint" className="text-sm font-medium text-sand-12">
-            MCP server URL
-          </label>
-          <Input
-            id="agent-endpoint"
-            readOnly
-            value={`${window.location.origin}/api/agent/mcp`}
-            className="mt-2"
-            onFocus={(event) => event.currentTarget.select()}
-          />
-          <p className="mt-4 text-sm font-medium text-sand-12">Manual agent tokens (optional)</p>
-          <p className="mt-1 text-sm text-sand-11">Token-header clients only. For Gemini, use sign-in.</p>
-          <div className="mt-4 flex items-end gap-3">
-            <div className="min-w-0 flex-1">
-              <label htmlFor="agent-name" className="text-sm font-medium text-sand-12">
-                Agent name
-              </label>
-              <Input
-                id="agent-name"
-                value={name}
-                maxLength={80}
-                onChange={(event) => setName(event.target.value)}
-                className="mt-2"
-              />
-            </div>
-            <Button
-              disabled={busy || !name.trim() || token !== null || settings.credentials.length >= 10}
-              onClick={() =>
-                void run(async () => {
-                  const result = await createAgentCredential(name.trim());
-                  setToken(result.token);
-                  setTokenCredentialId(result.credential.id);
-                  setCopied(false);
-                  setSettings((previous) =>
-                    previous
-                      ? { ...previous, credentials: [...previous.credentials, result.credential] }
-                      : previous,
-                  );
-                })
-              }
+          <div className="grid grid-cols-[minmax(0,3fr)_minmax(240px,2fr)] gap-8 border-t border-sand-5">
+            <SettingsGroup
+              title="Connect your agent"
+              description="Use this address when adding an MCP server in your agent app."
             >
-              Create credential
-            </Button>
-          </div>
-          {settings.credentials.length >= 10 && (
-            <p className="mt-2 text-sm text-sand-11">
-              Revoke an unused credential to create another. Up to 10 can be active.
-            </p>
-          )}
-          {token && (
-            <div className="mt-4 rounded-lg border border-teal-6 bg-teal-2 p-4">
-              <label htmlFor="agent-token" className="text-sm font-medium text-sand-12">
-                Save your agent token
+              <label htmlFor="agent-endpoint" className="text-sm font-medium text-sand-12">
+                MCP server URL
               </label>
-              <p className="mt-1 text-sm text-sand-11">
-                Shown once. Store securely. Allows Inbox delivery and access to instructions, checkpoint date
-                and account names. Cannot approve entries or read balances or transactions.
-              </p>
               <Input
-                id="agent-token"
+                id="agent-endpoint"
                 readOnly
-                value={token}
-                className="mt-3 font-mono text-xs"
+                value={`${window.location.origin}/api/agent/mcp`}
+                className="mt-2"
                 onFocus={(event) => event.currentTarget.select()}
               />
-              <div className="mt-3 flex gap-2">
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    void Promise.resolve()
-                      .then(() => navigator.clipboard.writeText(token))
-                      .then(() => setCopied(true))
-                      .catch(() => setError("Select the token and copy it manually."));
-                  }}
-                >
-                  {copied ? "Copied" : "Copy token"}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setToken(null)}>
-                  Done
-                </Button>
+              <p className="mt-3 text-sm leading-6 text-sand-11">
+                For Gemini, leave Client ID and secret blank, then sign in with your Money Manager account.
+              </p>
+            </SettingsGroup>
+            <SettingsGroup title="Delivery activity">
+              <Badge tone={settings.enabled ? "jade" : "sand"}>
+                {settings.enabled ? "Accepting entries" : "Imports paused"}
+              </Badge>
+              <dl className="mt-4 grid gap-4 text-sm">
+                <div>
+                  <dt className="text-sand-11">Last successful check</dt>
+                  <dd className="mt-1 text-sand-12">{dateTime(settings.lastCheckedAt)}</dd>
+                </div>
+                <div>
+                  <dt className="text-sand-11">Last new entries</dt>
+                  <dd className="mt-1 text-sand-12">{dateTime(settings.lastImportAt)}</dd>
+                </div>
+              </dl>
+              {settings.lastError && (
+                <p role="alert" className="mb-4 text-sm text-red-11">
+                  Last delivery failed: {settings.lastError}
+                </p>
+              )}
+            </SettingsGroup>
+          </div>
+          <SettingsGroup
+            title="Agent credentials"
+            description="Optional tokens for clients that use token headers. Gemini connects through sign-in."
+          >
+            <div className="flex max-w-2xl items-end gap-3">
+              <div className="min-w-0 flex-1">
+                <label htmlFor="agent-name" className="text-sm font-medium text-sand-12">
+                  Agent name
+                </label>
+                <Input
+                  id="agent-name"
+                  value={name}
+                  maxLength={80}
+                  onChange={(event) => setName(event.target.value)}
+                  className="mt-2"
+                />
               </div>
+              <Button
+                disabled={busy || !name.trim() || token !== null || settings.credentials.length >= 10}
+                onClick={() =>
+                  void run(async () => {
+                    const result = await createAgentCredential(name.trim());
+                    setToken(result.token);
+                    setTokenCredentialId(result.credential.id);
+                    setCopied(false);
+                    setSettings((previous) =>
+                      previous
+                        ? { ...previous, credentials: [...previous.credentials, result.credential] }
+                        : previous,
+                    );
+                  })
+                }
+              >
+                Create credential
+              </Button>
             </div>
-          )}
-          {settings.credentials.length > 0 && (
-            <ul className="mt-4 divide-y divide-sand-5" aria-label="Agent credentials">
-              {settings.credentials.map((credential) => (
-                <li key={credential.id} className="flex items-center justify-between gap-4 py-3">
-                  <div className="min-w-0">
-                    <p className="break-words text-sm font-medium text-sand-12">{credential.name}</p>
-                    <p className="mt-1 text-xs text-sand-11">
-                      Last delivery: {dateTime(credential.lastUsedAt)}
-                    </p>
-                  </div>
+            {settings.credentials.length >= 10 && (
+              <p className="mt-2 text-sm text-sand-11">
+                Revoke an unused credential to create another. Up to 10 can be active.
+              </p>
+            )}
+            {token && (
+              <div className="mt-4 rounded-lg border border-teal-6 bg-teal-2 p-4">
+                <label htmlFor="agent-token" className="text-sm font-medium text-sand-12">
+                  Save your agent token
+                </label>
+                <p className="mt-1 text-sm text-sand-11">
+                  Shown once. Store securely. Allows Inbox delivery and access to instructions, checkpoint
+                  date and account names. Cannot approve entries or read balances or transactions.
+                </p>
+                <Input
+                  id="agent-token"
+                  readOnly
+                  value={token}
+                  className="mt-3 font-mono text-xs"
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+                <div className="mt-3 flex gap-2">
                   <Button
                     size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    aria-label={`Revoke ${credential.name}`}
-                    onClick={() => setRevoking(credential)}
+                    onClick={() => {
+                      void Promise.resolve()
+                        .then(() => navigator.clipboard.writeText(token))
+                        .then(() => setCopied(true))
+                        .catch(() => setError("Select the token and copy it manually."));
+                    }}
                   >
-                    Revoke
+                    {copied ? "Copied" : "Copy token"}
                   </Button>
-                </li>
-              ))}
-            </ul>
-          )}
+                  <Button size="sm" variant="ghost" onClick={() => setToken(null)}>
+                    Done
+                  </Button>
+                </div>
+              </div>
+            )}
+            {!settings.credentials.length && (
+              <p className="mt-4 text-sm text-sand-11">No token credentials yet.</p>
+            )}
+            {settings.credentials.length > 0 && (
+              <ul className="mt-4 divide-y divide-sand-5" aria-label="Agent credentials">
+                {settings.credentials.map((credential) => (
+                  <li key={credential.id} className="flex items-center justify-between gap-4 py-3">
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-medium text-sand-12">{credential.name}</p>
+                      <p className="mt-1 text-xs text-sand-11">
+                        Last delivery: {dateTime(credential.lastUsedAt)}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      aria-label={`Revoke ${credential.name}`}
+                      onClick={() => setRevoking(credential)}
+                    >
+                      Revoke
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SettingsGroup>
         </>
       )}
       {revoking && (

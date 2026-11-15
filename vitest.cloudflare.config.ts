@@ -29,7 +29,6 @@ export default defineConfig(async () => {
             TEST_MIGRATIONS: await readD1Migrations("./server/db/migrations"),
             TEST_AUTH_MIGRATIONS: await readD1Migrations("./server/auth/migrations"),
             TEST_EXPORT: unstable_splitSqlQuery(exported.sql),
-            INBOX_SHEET_URL: "",
             ...testAuthEnvironment,
           },
         },

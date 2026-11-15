@@ -6,7 +6,7 @@ Agent import is the default automated delivery method for the hosted app. A clou
 
 ## Settings and permissions
 
-**Settings → Import methods** puts Agent import first and enables it by default. It is inactive until the owner creates a credential and configures their runner. The existing manual JSON/Sheets preference is preserved. Pausing agent delivery or changing a manual method does not change the other.
+**Settings → Agent imports** puts Agent import first and enables it by default. It is inactive until the owner creates a credential and configures their runner. Agent delivery is the only import method. Pausing it preserves pending entries and credentials.
 
 The owner can create named credentials (maximum 10 active), pause/resume delivery and revoke individual credentials. Manual tokens contain 256 random secret bits, are shown only on creation and are stored only as SHA-256 digests. Authentication compares fixed-size digests in constant time and checks the credential owner's current approved-email allowlist membership. Signing out of the browser does not stop scheduled agents. Revocation and pause are rechecked inside the atomic import batch.
 
@@ -39,9 +39,9 @@ The MCP envelope is bounded to 72 KiB, with normalized tool arguments still limi
 
 Agent receipts are keyed by stable `(source, source ID)` across all credentials. A canonical fingerprint covers the submitted transaction fields. Exact retries return durable per-entry receipts; changed content against the same identity returns a conflict (HTTP 409 or an MCP tool error with status 409). A batch containing invalid entries or a conflict is rejected as a whole. A database trigger catches conflicting concurrent requests, and receipt creation plus Inbox insertion commit in one D1 batch. The import uses JSON-bound set operations to avoid per-entry query/parameter-limit growth for 100-entry batches.
 
-Retries of known entries do not revalidate current account state: an account may have been archived after a successful delivery. New entries use the existing account/date/amount validation. Approval/discard, Inbox clearing and ledger restore do not delete agent receipts. Inbox IDs retained by receipts have no foreign keys to deletable Inbox or ledger rows. Agent source IDs are never synthesized from amount/date. Separate email/SMS alerts and manual imports can still describe the same financial event; this phase does not reconcile those automatically.
+Retries of known entries do not revalidate current account state: an account may have been archived after a successful delivery. New entries use the existing account/date/amount validation. Approval/discard, Inbox clearing and ledger restore do not delete agent receipts. Inbox IDs retained by receipts have no foreign keys to deletable Inbox or ledger rows. Agent source IDs are never synthesized from amount/date. Separate email/SMS alerts can still describe the same financial event; this phase does not reconcile those automatically.
 
-The legacy `local-json` preference identifier continues to mean manual JSON upload. The old filesystem import is not reintroduced. Existing Sheets snapshot receipts and manual JSON behavior remain unchanged. A ledger JSON backup omits agent settings, credentials and receipts, as it already omits pending Inbox data. A full database backup includes the new tables. Restoring a full older database can rewind receipt history; coordinate the runner's checkpoint if disaster recovery requires that.
+Manual JSON upload and Google Sheets imports have been removed. Migration `0016_stormy_khan.sql` drops their unused preferences and receipt tables while preserving pending entries, agent state, credentials, agent receipts and the ledger. Ledger JSON backups omit agent configuration and pending entries; full database backups include them.
 
 ## Release
 

@@ -41,7 +41,7 @@ npm run check             # types, lint, formatting, tests and build
 npm run db:backup         # verified full SQLite backup
 ```
 
-Configuration is in `.env`; see `.env.example`. The current laptop has `HOST=0.0.0.0`, port 46381 and the existing Sheets URL. Open `http://127.0.0.1:46381` on the host, or `http://<host-home-network-IP>:46381` on another device. Allow this port only on the trusted home network; do not forward it through the router. There is no login, so reachable devices can access the ledger.
+Configuration is in `.env`; see `.env.example`. The current laptop has `HOST=0.0.0.0`, port 46381. Open `http://127.0.0.1:46381` on the host, or `http://<host-home-network-IP>:46381` on another device. Allow this port only on the trusted home network; do not forward it through the router. There is no login, so reachable devices can access the ledger.
 
 For frontend hot reload, run `npm run dev:api` and `npm run dev` in separate terminals. Vite serves hot reload at `http://127.0.0.1:46382` and forwards API calls to port 46381. `npm run preview` uses `http://127.0.0.1:46383` with the same API proxy. Both frontend servers require their configured port to be free. Use a separate `MONEY_MANAGER_DB` for development. A new installation needs explicit database initialization (`npm run db:migrate:local`) or verified import (`npm run db:import -- /path/backup.sqlite`); startup refuses a missing database. Do not seed the active ledger.
 
@@ -51,15 +51,15 @@ The optional `build:demo` single-file build still requires the API. Open `/compo
 
 ## Screens
 
-| Screen            | Features                                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Overview          | Net worth as of a date, monthly flows, account balances, recent entries, owed/owing                              |
-| Transactions      | Daybook across all accounts; search/type filters, sorting, create/edit all four types, confirmed deletion        |
-| Ledger            | Transactions layout for one selected account/person, with a running balance column                               |
-| Reports           | Cash flow, nested category totals, month-end account balances and net worth                                      |
-| Accounts & people | Balances, ledger preview and Open Ledger, persistent creation of accounts and people                             |
-| Settings          | Persistent ledger management, nested categories, opening corrections, archiving, full JSON backup/restore        |
-| Review inbox      | Local JSON import, optional Sheets CSV sync, editable review, expense/income/transfer/split approval and discard |
+| Screen            | Features                                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| Overview          | Net worth as of a date, monthly flows, account balances, recent entries, owed/owing                       |
+| Transactions      | Daybook across all accounts; search/type filters, sorting, create/edit all four types, confirmed deletion |
+| Ledger            | Transactions layout for one selected account/person, with a running balance column                        |
+| Reports           | Cash flow, nested category totals, month-end account balances and net worth                               |
+| Accounts & people | Balances, ledger preview and Open Ledger, persistent creation of accounts and people                      |
+| Settings          | Persistent ledger management, nested categories, opening corrections, archiving, full JSON backup/restore |
+| Review inbox      | Agent delivery, editable review, expense/income/transfer/split approval and discard                       |
 
 Press **N** when not typing to open Add transaction.
 
@@ -67,7 +67,7 @@ Ledger reuses the Transactions layout and controls, adding a required single acc
 
 ## Review inbox
 
-The Inbox imports a local agent JSON file by default. Settings → Import methods lets you switch to the existing Google Sheets connection or turn imports off. Review and approve each entry using the existing transaction form; imported references are temporary hints, and descriptions are optional. See [setup and sync behavior](docs/inbox.md).
+Agents deliver entries to Inbox. Settings → Agent imports contains connection details, delivery status and credentials. Review and approve each entry before it affects balances. See [agent import setup](docs/agent-import.md).
 
 ## Finance model
 
@@ -94,7 +94,7 @@ Open `/settings?section=backup`. **Download backup** fetches the latest saved le
 
 **Choose backup** validates the complete file and shows current/backup record counts without writing anything. Earlier `money-manager-local-ledger` JSON exports are also supported. Download a current backup, acknowledge replacement, and type `REPLACE` to enable **Replace ledger**. Restore replaces everything atomically: an invalid file or failed database statement leaves the previous ledger intact. If another edit lands during review, restore refuses it; **Review again** fetches fresh counts and requires confirmation again. A failed response can be retried with the same operation ID without replaying over newer edits.
 
-Backup files support up to 8 MiB, 2,000 accounts, 2,000 people, 2,000 categories, 20,000 transactions and 100,000 journal allocations. File and record limits are validated before replacement. An empty backup is allowed after explicit confirmation. Local agent JSON imports and manual Google Sheets CSV sync are supported through the [Inbox](docs/inbox.md). Other general CSV/file imports remain v2. Pending Inbox entries are excluded from backups and cleared on full ledger restore.
+Backup files support up to 8 MiB, 2,000 accounts, 2,000 people, 2,000 categories, 20,000 transactions and 100,000 journal allocations. File and record limits are validated before replacement. An empty backup is allowed after explicit confirmation. Only agent imports are supported through the [Inbox](docs/inbox.md). Pending Inbox entries are excluded from backups and cleared on full ledger restore.
 
 ## Reconciliation checkpoints
 
@@ -112,7 +112,7 @@ Transactions have one internal `modified_at` timestamp. New additions, real edit
 
 In Transactions, open **Edit log** to view additions, edits, deletions and undo operations. Expand a change to compare its complete before/after values and journal allocations, with timestamps in India time, sorted newest first by each change's timestamp (with ID as a tie-breaker). Inbox approvals are recorded as additions. History starts when migration 0009 is applied; earlier edits cannot be reconstructed. Unchanged saves and request retries do not create duplicate entries.
 
-**Undo change** asks for confirmation and reverses the latest change to that transaction. Undoing an addition removes it; undoing a deletion restores the same transaction ID, source and allocations. Undo is itself recorded, and its log entry can be undone to reapply the change. Older changes cannot overwrite newer ones. Missing ledgers, incompatible opening dates or category structure can prevent restoration. Undo of an Inbox approval removes the posted transaction but does not recreate the pending Inbox entry or reset sheet sync receipts.
+**Undo change** asks for confirmation and reverses the latest change to that transaction. Undoing an addition removes it; undoing a deletion restores the same transaction ID, source and allocations. Undo is itself recorded, and its log entry can be undone to reapply the change. Older changes cannot overwrite newer ones. Missing ledgers, incompatible opening dates or category structure can prevent restoration. Undo of an Inbox approval removes the posted transaction but does not recreate the pending Inbox entry or reset agent delivery receipts.
 
 History keeps **the last 30 days, capped at the latest 1,000 changes**. Cleanup runs at startup, hourly while the server is running, on each logged change, and before history is read or undone. Expired history and its undo ability are removed; transactions and balances stay unchanged. Retained log entries cannot be edited or manually deleted. Freed SQLite pages are reused, so the database file may not immediately shrink.
 
@@ -120,7 +120,7 @@ History is stored in SQLite, including the historical ledger names needed to rea
 
 ## Personal migration input
 
-The original CSV-derived snapshot is preserved in `private/initial-ledger.json`, ignored by version control and excluded from frontend assets. It has 13 accounts, 12 people, 11 categories, 18 nonzero opening balances, and 737 transactions including 74 splits. Local SQLite contains the complete migration. The optional Sheets integration runs only when you request a sync.
+The original CSV-derived snapshot is preserved in `private/initial-ledger.json`, ignored by version control and excluded from frontend assets. It has 13 accounts, 12 people, 11 categories, 18 nonzero opening balances, and 737 transactions including 74 splits. Local SQLite contains the complete migration.
 
 The seed is first-install tooling and refuses to overwrite an existing or changed ledger. Run migrations alone after normal use. Tests use synthetic fixtures and do not require the private source. Preserve `data/ledger.sqlite`, full database backups and the private migration input before cleaning local data.
 

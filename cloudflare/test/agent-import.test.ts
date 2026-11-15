@@ -160,19 +160,12 @@ it("handles 100-entry batches and conflicting concurrent deliveries on D1", asyn
   ).toBe(1);
 });
 
-it("pauses independently of manual methods and revokes access immediately", async () => {
+it("pauses agent imports and revokes access immediately", async () => {
   const session = { Cookie: cookie };
   expect((await request("/api/agent-import/settings", "PUT", { enabled: false }, session)).status).toBe(200);
   expect(
     (await request("/api/agent/inbox", "POST", input, { Authorization: `Bearer ${token}` })).status,
   ).toBe(403);
-  expect(
-    (
-      (await (await request("/api/import-settings", "GET", undefined, session)).json()) as {
-        enabledMethods: string[];
-      }
-    ).enabledMethods,
-  ).toEqual(["local-json"]);
   await request("/api/agent-import/settings", "PUT", { enabled: true }, session);
   expect(
     (await request(`/api/agent-import/credentials/${credentialId}`, "DELETE", undefined, session)).status,
