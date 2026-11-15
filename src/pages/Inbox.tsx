@@ -224,11 +224,6 @@ export default function InboxPage() {
           {settingsError}
         </p>
       )}
-      {importSettings && !importSettings.enabledMethods.length && (
-        <p className="mb-4 text-sm text-sand-11">
-          Manual imports are off. Enable them in Settings → Import methods.
-        </p>
-      )}
       <Card>
         <CardHeader
           title={
