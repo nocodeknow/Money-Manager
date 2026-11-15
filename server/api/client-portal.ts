@@ -176,8 +176,9 @@ export async function redeemClientInvite(
     throw new ApiError(400, "This invitation is invalid or expired. Ask the admin for a new link.");
 }
 export async function clientStatements(db: D1Database, email: string): Promise<PortalStatement[]> {
-  // Only assigned person rows and their own journal lines are selected. No snapshot, counterparties,
-  // transaction descriptions, internal notes, bank names, or other parties' split amounts are loaded.
+  // Only assigned person rows and their own journal lines are selected. The owner has authorized
+  // clients to see descriptions on those transactions. Notes, counterparties, account metadata,
+  // and other parties' split amounts remain excluded.
   const results = await db.batch<Record<string, unknown>>([
     db
       .prepare(
@@ -188,7 +189,7 @@ export async function clientStatements(db: D1Database, email: string): Promise<P
       .bind(email),
     db
       .prepare(
-        `SELECT j.ledger_id,t.id,t.date,j.debit_paise,j.credit_paise FROM journal_lines j
+        `SELECT j.ledger_id,t.id,t.date,t.description,j.debit_paise,j.credit_paise FROM journal_lines j
       JOIN transactions t ON t.id=j.transaction_id JOIN portal_grants g ON g.ledger_id=j.ledger_id
       JOIN portal_clients p ON p.id=g.client_id JOIN ledgers l ON l.id=j.ledger_id
       WHERE p.email=? AND p.enabled=1 AND l.kind='person' AND t.posted=1 ORDER BY t.date,t.id`,
@@ -204,6 +205,7 @@ export async function clientStatements(db: D1Database, email: string): Promise<P
         return {
           id: String(r.id),
           date: String(r.date),
+          description: String(r.description),
           debit: Number(r.debit_paise) / 100,
           credit: Number(r.credit_paise) / 100,
           balance: balance / 100,

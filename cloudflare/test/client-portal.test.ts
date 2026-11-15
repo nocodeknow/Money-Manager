@@ -74,25 +74,18 @@ it("isolates clients from all owner APIs and other parties, including shared spl
     a.cookie,
   );
   const data = await response.json<{
-    statements: { id: string; entries: { id: string; debit: number }[] }[];
+    statements: { id: string; entries: { id: string; debit: number; description: string }[] }[];
   }>();
   expect(data.statements.map((s) => s.id)).toEqual(["per_friends"]);
   expect(data.statements[0].entries.find((e) => e.id === "tx_split")?.debit).toBe(770);
+  expect(data.statements[0].entries.find((e) => e.id === "tx_split")?.description).toBe("Shared dinner");
   const text = JSON.stringify(data);
-  for (const secret of [
-    "per_alex",
-    "acc_kotak",
-    "exp_others",
-    "Shared dinner",
-    "description",
-    "note",
-    "1000",
-    "230",
-  ])
+  for (const secret of ["per_alex", "acc_kotak", "exp_others", "note", "1000", "230"])
     expect(text).not.toContain(secret);
   const other = await (await req("/api/portal/statements", b.cookie)).text();
   expect(other).toContain("per_alex");
   expect(other).not.toContain("per_friends");
+  expect(other).not.toContain("Shared dinner");
   expect((await req("/api/portal/statements")).status).toBe(401);
 });
 it("suspends access and revokes cached sessions immediately, and cannot grant admin or bank access", async () => {

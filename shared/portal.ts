@@ -29,6 +29,13 @@ export type PortalStatement = {
   openedOn: string;
   openingBalance: number;
   closingBalance: number;
-  entries: { id: string; date: string; debit: number; credit: number; balance: number }[];
+  entries: {
+    id: string;
+    date: string;
+    description: string;
+    debit: number;
+    credit: number;
+    balance: number;
+  }[];
 };
 export type ClientSettings = { clients: PortalClient[]; ledgers: { id: string; name: string }[] };
