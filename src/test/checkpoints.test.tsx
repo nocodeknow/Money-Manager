@@ -262,7 +262,7 @@ it("fails closed if no checkpoint confirmation UI is mounted", async () => {
   expect(await confirmCheckpoint(warning)).toBe(false);
 });
 
-it("hides rolled-back checkpoints until opened and hides them again when closed", async () => {
+it("toggles rolled-back checkpoints inline while preserving valid history and row order", async () => {
   const repository = memoryRepository();
   repository.loadCheckpoints = async () => ({
     checkpoints: [
@@ -286,28 +286,34 @@ it("hides rolled-back checkpoints until opened and hides them again when closed"
   expect(screen.queryByText("30-09-2026")).not.toBeInTheDocument();
   expect(screen.queryByText(/Invalidated by a change/)).not.toBeInTheDocument();
 
-  const toggle = screen.getByRole("button", { name: "Show rolled-back checkpoints" });
-  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const history = screen.getByRole("region", { name: "Checkpoint history" });
+  const toggle = screen.getByRole("switch", { name: "Show rolled-back checkpoints" });
+  expect(toggle).toHaveAttribute("aria-checked", "false");
+  expect(within(history).getAllByRole("listitem")).toHaveLength(2);
   await user.click(toggle);
-  const dialog = screen.getByRole("dialog", { name: "Rolled-back checkpoints" });
-  expect(toggle).toHaveAttribute("aria-expanded", "true");
-  expect(within(dialog).getByText("30-09-2026")).toBeInTheDocument();
-  expect(within(dialog).getByText("Invalidated by a change affecting 26-09-2026")).toBeInTheDocument();
-  expect(within(dialog).queryByText("Current checkpoint")).not.toBeInTheDocument();
-  expect(within(dialog).queryByText("Valid checkpoint")).not.toBeInTheDocument();
-
-  await user.click(within(dialog).getByRole("button", { name: "Hide rolled-back checkpoints" }));
+  expect(toggle).toHaveAttribute("aria-checked", "true");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(within(history).getByText("Invalidated by a change affecting 26-09-2026")).toBeInTheDocument();
+  expect(within(history).getByText("Current checkpoint")).toBeInTheDocument();
+  expect(within(history).getByText("Valid checkpoint")).toBeInTheDocument();
+  const rows = within(history).getAllByRole("listitem");
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toHaveTextContent("30-09-2026");
+  expect(rows[1]).toHaveTextContent("20-09-2026");
+  expect(rows[2]).toHaveTextContent("10-09-2026");
+
+  await user.keyboard(" ");
   expect(screen.queryByText("30-09-2026")).not.toBeInTheDocument();
-  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(toggle).toHaveAttribute("aria-checked", "false");
   expect(toggle).toHaveFocus();
-  expect(screen.getByText("Current checkpoint")).toBeInTheDocument();
+  expect(within(history).getAllByRole("listitem")).toHaveLength(2);
+  expect(within(history).getByText("Current checkpoint")).toBeInTheDocument();
 
   await user.click(toggle);
-  expect(screen.getByRole("dialog", { name: "Rolled-back checkpoints" })).toBeInTheDocument();
-  await user.keyboard("{Escape}");
+  expect(within(history).getByText("30-09-2026")).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(toggle).toHaveFocus();
+  await user.click(toggle);
+  expect(within(history).queryByText("30-09-2026")).not.toBeInTheDocument();
 });
 
 it("shows an empty valid history when all checkpoints have been rolled back", async () => {
@@ -326,6 +332,12 @@ it("shows an empty valid history when all checkpoints have been rolled back", as
   expect(await screen.findByText("No valid checkpoints.")).toBeInTheDocument();
   expect(screen.getByText("Your books have no active checkpoint.")).toBeInTheDocument();
   expect(screen.queryByText("30-09-2026")).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Show rolled-back checkpoints" }));
-  expect(screen.getByRole("dialog", { name: "Rolled-back checkpoints" })).toHaveTextContent("30-09-2026");
+  const toggle = screen.getByRole("switch", { name: "Show rolled-back checkpoints" });
+  await userEvent.click(toggle);
+  expect(screen.getByRole("region", { name: "Checkpoint history" })).toHaveTextContent("30-09-2026");
+  expect(screen.queryByText("No valid checkpoints.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await userEvent.click(toggle);
+  expect(screen.getByText("No valid checkpoints.")).toBeInTheDocument();
+  expect(screen.queryByText("30-09-2026")).not.toBeInTheDocument();
 });
