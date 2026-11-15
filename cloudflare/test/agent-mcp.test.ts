@@ -9,6 +9,7 @@ import { bootstrapLocalDatabase } from "../../server/db/bootstrap";
 import { loadSnapshot } from "../../server/db/repository";
 import { createAgentCredential, revokeAgentCredential, setAgentEnabled } from "../../server/api/agent-import";
 import { agentReceiptSchema } from "../../shared/agent-import";
+import { agentCheckpointSchema, agentInstructionsSchema } from "../../server/api/agent-instructions";
 import { fixture } from "../../src/test/fixtures/ledger";
 import { seedSession } from "./auth-fixture";
 
@@ -68,7 +69,11 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await setAgentEnabled(db, true);
-  await db.batch([db.prepare("DELETE FROM inbox_entries"), db.prepare("DELETE FROM agent_inbox_receipts")]);
+  await db.batch([
+    db.prepare("DELETE FROM inbox_entries"),
+    db.prepare("DELETE FROM agent_inbox_receipts"),
+    db.prepare("DELETE FROM reconciliation_checkpoints"),
+  ]);
   const credential = await createAgentCredential(db, { name: "Gemini MCP" }, "owner@example.test");
   token = credential.token;
   credentialId = credential.credential.id;
@@ -79,7 +84,11 @@ it("connects with the official MCP client, discovers scoped tools and delivers d
   const client = await connect();
   try {
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["how_to_instructions", "submit_inbox_entries"]);
+    expect(tools.map((tool) => tool.name)).toEqual([
+      "how_to_instructions",
+      "get_checkpoint",
+      "submit_inbox_entries",
+    ]);
     expect(tools.find((tool) => tool.name === "submit_inbox_entries")?.annotations).toMatchObject({
       readOnlyHint: false,
       idempotentHint: true,
@@ -105,6 +114,62 @@ it("connects with the official MCP client, discovers scoped tools and delivers d
     expect(await httpRetry.json()).toMatchObject({ imported: 0, alreadyReceived: 1 });
     expect(await loadSnapshot(db)).toEqual(before);
   } finally {
+    await client.close();
+  }
+});
+
+it("exposes only the latest valid reconciliation date and refreshes the strict cutoff after rollback", async () => {
+  const client = await connect();
+  const checkpoint = async () => {
+    const response = await client.callTool({ name: "get_checkpoint", arguments: {} });
+    expect(response.isError).not.toBe(true);
+    return agentCheckpointSchema.parse(response.structuredContent);
+  };
+  const instructions = async () => {
+    const response = await client.callTool({ name: "how_to_instructions", arguments: {} });
+    expect(response.isError).not.toBe(true);
+    return agentInstructionsSchema.parse(response.structuredContent);
+  };
+  try {
+    const { tools } = await client.listTools();
+    expect(tools.find((tool) => tool.name === "get_checkpoint")?.annotations?.readOnlyHint).toBe(true);
+    expect(await checkpoint()).toEqual({ date: null });
+    const empty = await instructions();
+    expect(empty.checkpointDate).toBeNull();
+    expect(empty.instructions).toContain("Ask the owner for a transaction start date");
+    for (const date of ["2026-09-30", "2026-10-31", "2026-11-01"]) {
+      await db
+        .prepare("INSERT INTO reconciliation_checkpoints(id,date,created_at) VALUES(?,?,?)")
+        .bind(crypto.randomUUID(), date, new Date().toISOString())
+        .run();
+    }
+    await db
+      .prepare("UPDATE reconciliation_checkpoints SET invalidated_at=?,invalidated_from=? WHERE date=?")
+      .bind(new Date().toISOString(), "2026-11-01", "2026-11-01")
+      .run();
+    const before = await db.prepare("SELECT * FROM reconciliation_checkpoints ORDER BY date").all();
+    expect(await checkpoint()).toEqual({ date: "2026-10-31" });
+    const current = await instructions();
+    expect(current.checkpointDate).toBe("2026-10-31");
+    expect(current.instructions).toContain("strictly after 2026-10-31");
+    expect(current.instructions).toContain("exclude that date and earlier");
+    expect(current.instructions).toContain("Filter by transaction date, not email arrival date");
+    expect(current.instructions).toContain("separate mailbox cursor");
+    expect(current.instructions).toContain("recheck it before submitting");
+    expect(current.revision).not.toBe(empty.revision);
+    expect(await db.prepare("SELECT * FROM reconciliation_checkpoints ORDER BY date").all()).toEqual(before);
+    expect(await db.prepare("SELECT count(*) AS n FROM inbox_entries").first("n")).toBe(0);
+    await db
+      .prepare("UPDATE reconciliation_checkpoints SET invalidated_at=?,invalidated_from=? WHERE date=?")
+      .bind(new Date().toISOString(), "2026-10-01", "2026-10-31")
+      .run();
+    expect(await checkpoint()).toEqual({ date: "2026-09-30" });
+    const rolledBack = await instructions();
+    expect(rolledBack.checkpointDate).toBe("2026-09-30");
+    expect(rolledBack.instructions).toContain("strictly after 2026-09-30");
+    expect(rolledBack.revision).not.toBe(current.revision);
+  } finally {
+    await db.prepare("DELETE FROM reconciliation_checkpoints").run();
     await client.close();
   }
 });

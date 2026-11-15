@@ -8,6 +8,13 @@ export class CheckpointWarningError extends ApiError {
     super(409, "This change affects reconciled books. Confirm checkpoint rollback to continue.");
   }
 }
+/** Reconciled-through date only; invalidated checkpoints never set the ingestion cutoff. */
+export async function getCurrentCheckpointDate(db: LedgerDatabase): Promise<string | null> {
+  const row = await db
+    .prepare("SELECT MAX(date) AS date FROM reconciliation_checkpoints WHERE invalidated_at IS NULL")
+    .first<{ date: string | null }>();
+  return row?.date ?? null;
+}
 export async function listCheckpoints(db: LedgerDatabase): Promise<CheckpointPage> {
   const [rows, state] = await db.batch([
     db.prepare(`SELECT id,date,created_at AS createdAt,invalidated_at AS invalidatedAt,

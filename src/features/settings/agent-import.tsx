@@ -161,8 +161,8 @@ export function AgentImportControls() {
               </label>
               <p className="mt-1 text-sm text-sand-11">
                 Shown once. Store it as a secret in your agent service. It can submit Inbox entries, but can
-                read instructions and account names. It cannot approve entries or read balances or
-                transactions.
+                read instructions, the reconciliation checkpoint date and account names. It cannot approve
+                entries or read balances or transactions.
               </p>
               <Input
                 id="agent-token"

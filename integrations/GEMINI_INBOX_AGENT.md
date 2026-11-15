@@ -8,8 +8,8 @@ Use these instructions for the cloud Gemini agent that can read the owner's tran
 2. Leave Agent import on (the default). In Gemini's **Connect to an MCP server** form, enter `https://money-manager.meegonemad.qzz.io/api/agent/mcp`.
 3. Leave **Client ID** and **Client secret** blank. Money Manager supports OAuth Dynamic Client Registration, so Gemini obtains its own credentials automatically. Do not paste the app's Google sign-in client credentials or an agent token into those fields.
 4. Continue the connection flow. Sign in to Money Manager if asked, then approve **Allow Inbox delivery** on the consent page. The grant is limited to submitting pending Inbox entries and maintaining that connection.
-5. Verify that the tool **`submit_inbox_entries`** appears. Allow this tool for the scheduled job using Gemini's tool-permission settings. Give Gemini the instructions below. No shell access or general HTTP request tool is needed. OAuth handles access/refresh tokens; do not put those tokens in prompts or ordinary task memory.
-6. Configure your runner's schedule and persistent checkpoint storage. Start with a small real batch; confirm the receipt and that it appears in Inbox before enabling regular runs. The agent must not approve or discard entries.
+5. Verify that **`how_to_instructions`**, **`get_checkpoint`** and **`submit_inbox_entries`** appear. Allow these tools for the scheduled job using Gemini's tool-permission settings. Give Gemini the instructions below. No shell access or general HTTP request tool is needed. OAuth handles access/refresh tokens; do not put those tokens in prompts or ordinary task memory.
+6. Configure your runner's schedule and persistent mailbox cursor storage. Start with a small real batch; confirm the receipt and that it appears in Inbox before enabling regular runs. The agent must not approve or discard entries.
 
 JSON upload and Sheets remain available as manual fallbacks, independent of Agent import. Avoid importing the same alerts through multiple methods: manual imports do not share agent deduplication.
 
@@ -17,7 +17,9 @@ JSON upload and Sheets remain available as manual fallbacks, independent of Agen
 
 > At the beginning of every run, call Money Manager's `how_to_instructions` tool, then follow its current instructions to read Gmail and deliver entries with `submit_inbox_entries`.
 
-The MCP tool returns the maintained brief rules, a submission example and live footnotes listing exact active bank, wallet and gift-card ledger names. Fetch it once per run; no per-agent skill copy is needed. The `revision` identifies the returned content. Rules are maintained centrally in `server/api/agent-instructions.ts`; bank/wallet names are read from the live database on every call. The agent still needs its own Gmail connection, schedule and durable checkpoint.
+The MCP tool returns the maintained brief rules, a submission example and live footnotes listing exact active bank, wallet and gift-card ledger names. Fetch it once per run; no per-agent skill copy is needed. The `revision` identifies the returned content. Rules are maintained centrally in `server/api/agent-instructions.ts`; the reconciliation checkpoint and bank/wallet names are read from the live database on every call. The agent still needs its own Gmail connection, schedule and durable mailbox cursor.
+
+`get_checkpoint` returns `{ "date": "2026-10-31" }`, or `{ "date": null }` if no valid reconciliation checkpoint exists. `how_to_instructions` also includes this date as `checkpointDate` and in its rules. Only parse and push transactions dated **strictly after** the cutoff (1 November onward in this example), even if an older alert arrives later. Invalidated checkpoints are ignored; both tools refresh immediately after a new checkpoint or rollback. Recheck the cutoff before submission. If none exists, ask the owner for a start date. This app checkpoint is separate from the agent's mailbox cursor: only the owner reconciles the books, while the cursor tracks processed emails and confirmed deliveries.
 
 ## MCP tool contract
 

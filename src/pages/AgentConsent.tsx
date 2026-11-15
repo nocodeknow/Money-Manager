@@ -60,8 +60,8 @@ export default function AgentConsent() {
           </p>
           <p className="mt-3 text-sm text-sand-11">
             You will review each entry before it becomes a transaction. This connection can read ingestion
-            instructions and account names. It cannot read balances or transactions, approve entries or change
-            balances.
+            instructions, the reconciliation checkpoint date and account names. It cannot read balances or
+            transactions, approve entries or change balances.
           </p>
           <p className="mt-3 text-xs text-sand-11">Return address: {details.callbackHost}</p>
           <div className="mt-6 flex gap-3">
