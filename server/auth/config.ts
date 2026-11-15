@@ -1,3 +1,4 @@
+import { agentOAuthPlugins } from "./agent-oauth";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { APIError } from "better-auth/api";
 
@@ -56,9 +57,14 @@ export function approvedIdentity(settings: AuthSettings, user: { email: string; 
 }
 
 /** Request-local auth instance; native D1 queries, without a separate auth service. */
-export function createMoneyManagerAuth(database: BetterAuthOptions["database"], settings: AuthSettings) {
+export function createMoneyManagerAuth(
+  database: BetterAuthOptions["database"],
+  settings: AuthSettings,
+  agentOAuthEnabled = true,
+) {
   return betterAuth({
     appName: "Money Manager",
+    plugins: [...(agentOAuthEnabled ? agentOAuthPlugins(settings.baseURL) : [])],
     baseURL: settings.baseURL,
     basePath: "/api/auth",
     secret: settings.secret,

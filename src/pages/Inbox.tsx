@@ -1,7 +1,7 @@
 import { Combobox } from "../components/ui/combobox";
 import { Inbox, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { localInboxSchema, type LocalInbox, type ImportSettings, type InboxItem } from "../../shared/inbox";
+import { inboxJsonSchema, type InboxJson, type ImportSettings, type InboxItem } from "../../shared/inbox";
 import type { TxType } from "../types";
 import {
   AccountChip,
@@ -77,7 +77,7 @@ export default function InboxPage() {
     setLoading(true);
     setAttempt((value) => value + 1);
   };
-  const sync = async (input?: LocalInbox) => {
+  const sync = async (input?: InboxJson) => {
     if (syncRef.current || submitting.current) return;
     syncRef.current = true;
     setSyncing(true);
@@ -149,7 +149,7 @@ export default function InboxPage() {
     <>
       <PageHeader
         title="Review inbox"
-        subtitle="Review imported entries before they become transactions."
+        subtitle="Review entries delivered by your agent or imported manually before they become transactions."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -176,16 +176,13 @@ export default function InboxPage() {
               loading={syncing}
               disabled={busy || clearingAll || !importSettings?.enabledMethods.length}
               onClick={() => {
-                if (importSettings?.localJsonUpload && importSettings.enabledMethods[0] === "local-json")
-                  fileRef.current?.click();
+                if (importSettings?.enabledMethods[0] === "local-json") fileRef.current?.click();
                 else void sync();
               }}
             >
               {importSettings?.enabledMethods[0] === "google-sheets"
                 ? "Sync from Sheets"
-                : importSettings?.localJsonUpload
-                  ? "Choose JSON file"
-                  : "Import local JSON"}
+                : "Choose JSON file"}
             </Button>
           </div>
         }
@@ -213,7 +210,7 @@ export default function InboxPage() {
               } catch {
                 throw new Error("Choose a valid JSON file. Nothing was imported.");
               }
-              const parsed = localInboxSchema.safeParse(input);
+              const parsed = inboxJsonSchema.safeParse(input);
               if (!parsed.success)
                 throw new Error("Choose a supported Inbox JSON file. Nothing was imported.");
               return sync(parsed.data);
@@ -230,7 +227,7 @@ export default function InboxPage() {
       )}
       {importSettings && !importSettings.enabledMethods.length && (
         <p className="mb-4 text-sm text-sand-11">
-          Import methods are turned off. Enable one in Settings → Import methods.
+          Manual imports are turned off. Agent delivery is managed separately in Settings → Import methods.
         </p>
       )}
       <Card>
@@ -398,8 +395,8 @@ export default function InboxPage() {
         >
           <p className="text-sm text-sand-11">
             Remove all pending entries? Approved transactions stay in your ledger. Sheet import history is
-            reset. Local JSON always imports every entry in the file; ask your agent to remove old entries
-            after a successful import. This cannot be undone.
+            reset. Agent delivery receipts are kept to prevent duplicates. JSON upload imports every entry in
+            the file; remove old entries after a successful import. This cannot be undone.
           </p>
           {discardError && (
             <p role="alert" className="mt-3 text-sm text-red-11">

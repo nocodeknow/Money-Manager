@@ -37,7 +37,7 @@ export const inboxSyncResponseSchema = z.strictObject({
 export type InboxSyncResult = z.infer<typeof inboxSyncResponseSchema>;
 
 // Source IDs are agent metadata; the app imports every row without deduplication.
-export const localInboxSchema = z.strictObject({
+export const inboxJsonSchema = z.strictObject({
   version: z.literal(1),
   entries: z
     .array(
@@ -47,14 +47,12 @@ export const localInboxSchema = z.strictObject({
     )
     .max(100),
 });
-export type LocalInbox = z.infer<typeof localInboxSchema>;
+export type InboxJson = z.infer<typeof inboxJsonSchema>;
 export const importMethodSchema = z.enum(["local-json", "google-sheets"]);
 export const importPreferencesSchema = z.strictObject({
   enabledMethods: z.array(importMethodSchema).max(1),
 });
 export const importSettingsSchema = importPreferencesSchema.extend({
-  localPath: z.string(),
-  localJsonUpload: z.boolean().optional(),
   sheetsConfigured: z.boolean(),
 });
 export type ImportSettings = z.infer<typeof importSettingsSchema>;

@@ -11,7 +11,7 @@ it("switches exclusively between imports and allows turning all methods off", as
       <ImportMethodsCard />
     </StoreProvider>,
   );
-  const local = await screen.findByRole("switch", { name: "Local JSON" });
+  const local = await screen.findByRole("switch", { name: "JSON upload" });
   const sheets = screen.getByRole("switch", { name: "Google Sheets" });
   expect(local).toHaveAttribute("aria-checked", "true");
   expect(sheets).toHaveAttribute("aria-checked", "false");
@@ -31,5 +31,5 @@ it("retains the selected method when saving fails", async () => {
   );
   await userEvent.click(await screen.findByRole("switch", { name: "Google Sheets" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Save failed");
-  expect(screen.getByRole("switch", { name: "Local JSON" })).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByRole("switch", { name: "JSON upload" })).toHaveAttribute("aria-checked", "true");
 });

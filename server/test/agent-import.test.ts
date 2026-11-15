@@ -1,0 +1,232 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { SqliteDatabase } from "../db/sqlite";
+import { ingestInbox } from "../api/inbox";
+import { beforeEach, expect, it, vi } from "vitest";
+import { env } from "./runtime";
+import { bootstrapLocalDatabase } from "../db/bootstrap";
+import { fixture } from "../../src/test/fixtures/ledger";
+import { loadSnapshot } from "../db/repository";
+import { clearInbox, listInbox } from "../api/inbox";
+import {
+  createAgentCredential,
+  authenticateAgent,
+  importAgentInbox,
+  revokeAgentCredential,
+  setAgentEnabled,
+  getAgentSettings,
+} from "../api/agent-import";
+import { saveTransaction } from "../api/ledger";
+import { previewRestore, restoreBackup } from "../api/backup";
+import { createBackup } from "../../shared/backup";
+
+const emails = new Set(["owner@example.test"]);
+const entry = {
+  id: "message-1:transaction-1",
+  date: "2026-10-03",
+  amount: 125.5,
+  account: "HDFC",
+  direction: "debit",
+  narration: "Shop",
+};
+const batch = (entries: unknown[] = [entry]) => ({ version: 1, source: "gmail:personal", entries });
+let credential: Awaited<ReturnType<typeof createAgentCredential>>;
+beforeEach(async () => {
+  await bootstrapLocalDatabase(env.DB, fixture);
+  credential = await createAgentCredential(env.DB, { name: "Gemini" }, "owner@example.test");
+});
+const deliver = (body: unknown = batch()) => importAgentInbox(env.DB, credential.credential.id, body);
+
+it("stores only a token digest, permits scoped authentication and rejects forged/revoked/removed-owner tokens", async () => {
+  const row = await env.DB.prepare("SELECT token_hash FROM agent_import_credentials").first();
+  expect(JSON.stringify(row)).not.toContain(credential.token);
+  expect(await authenticateAgent(env.DB, `Bearer ${credential.token}`, emails)).toBe(
+    credential.credential.id,
+  );
+  await expect(authenticateAgent(env.DB, undefined, emails)).rejects.toMatchObject({ status: 401 });
+  await expect(
+    authenticateAgent(env.DB, `Bearer ${credential.token.slice(0, -1)}z`, emails),
+  ).rejects.toMatchObject({ status: 401 });
+  await expect(authenticateAgent(env.DB, `Bearer ${credential.token}`, new Set())).rejects.toMatchObject({
+    status: 401,
+  });
+  await revokeAgentCredential(env.DB, credential.credential.id);
+  await expect(authenticateAgent(env.DB, `Bearer ${credential.token}`, emails)).rejects.toMatchObject({
+    status: 401,
+  });
+  await expect(deliver()).rejects.toMatchObject({ status: 403 });
+  expect(await listInbox(env.DB)).toEqual([]);
+});
+
+it("stages entries without changing the ledger, reports duplicates and preserves identities after clear/discard", async () => {
+  const before = await loadSnapshot(env.DB);
+  const result = await deliver();
+  expect(result).toMatchObject({
+    imported: 1,
+    alreadyReceived: 0,
+    entries: [{ id: entry.id, status: "accepted" }],
+  });
+  expect(await loadSnapshot(env.DB)).toEqual(before);
+  const retried = await deliver();
+  expect(retried).toMatchObject({
+    imported: 0,
+    alreadyReceived: 1,
+    entries: [{ inboxId: result.entries[0].inboxId, status: "already_received" }],
+  });
+  await env.DB.prepare("DELETE FROM inbox_entries WHERE id = ?").bind(result.entries[0].inboxId).run();
+  expect((await deliver()).imported).toBe(0);
+  await deliver(batch([{ ...entry, id: "message-2:transaction-1" }]));
+  await clearInbox(env.DB);
+  expect((await deliver(batch([entry, { ...entry, id: "message-2:transaction-1" }]))).alreadyReceived).toBe(
+    2,
+  );
+  expect(await listInbox(env.DB)).toEqual([]);
+});
+
+it("keeps retry protection after approval, credential rotation and ledger restore", async () => {
+  const { entries } = await deliver();
+  const template = fixture.transactions.find((tx) => tx.type === "expense")!;
+  await saveTransaction(
+    env.DB,
+    { ...template, id: `tx_${entries[0].inboxId}` },
+    "create",
+    entries[0].inboxId,
+  );
+  await revokeAgentCredential(env.DB, credential.credential.id);
+  credential = await createAgentCredential(env.DB, { name: "Replacement" }, "owner@example.test");
+  expect((await deliver()).alreadyReceived).toBe(1);
+  const backup = createBackup(fixture);
+  const preview = await previewRestore(env.DB, backup);
+  await restoreBackup(env.DB, {
+    backup,
+    confirm: "REPLACE",
+    expectedRevision: preview.revision,
+    requestId: crypto.randomUUID(),
+  });
+  expect((await deliver()).alreadyReceived).toBe(1);
+  expect(await listInbox(env.DB)).toEqual([]);
+});
+
+it("rejects conflicts and invalid rows atomically, without overwriting existing entries", async () => {
+  await deliver();
+  await expect(
+    deliver(
+      batch([
+        { ...entry, id: "new" },
+        { ...entry, amount: 200 },
+      ]),
+    ),
+  ).rejects.toMatchObject({ status: 409 });
+  expect(await listInbox(env.DB)).toHaveLength(1);
+  await expect(
+    deliver(
+      batch([
+        { ...entry, id: "new" },
+        { ...entry, id: "bad", account: "Unknown" },
+      ]),
+    ),
+  ).rejects.toMatchObject({ status: 400 });
+  await expect(deliver(batch([entry, entry]))).rejects.toMatchObject({ status: 400 });
+  await expect(deliver({ ...batch(), arbitrary: "extra" })).rejects.toMatchObject({ status: 400 });
+  expect(await listInbox(env.DB)).toHaveLength(1);
+});
+
+it("allows empty successful checks, pauses agent imports independently and bounds requests", async () => {
+  const before = await getAgentSettings(env.DB);
+  expect(before).toMatchObject({ enabled: true, lastCheckedAt: null, lastImportAt: null });
+  expect(await deliver(batch([]))).toMatchObject({ imported: 0, entries: [] });
+  expect(await getAgentSettings(env.DB)).toMatchObject({
+    lastCheckedAt: expect.any(String),
+    lastImportAt: null,
+  });
+  await setAgentEnabled(env.DB, false);
+  await expect(deliver()).rejects.toMatchObject({ status: 403 });
+  await expect(authenticateAgent(env.DB, `Bearer ${credential.token}`, emails)).rejects.toMatchObject({
+    status: 403,
+  });
+  expect(
+    (await env.DB.prepare("SELECT enabled_methods FROM import_preferences").first())?.enabled_methods,
+  ).toBe('["local-json"]');
+  await setAgentEnabled(env.DB, true);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(1794700800000);
+  try {
+    for (let i = 0; i < 30; i++) await authenticateAgent(env.DB, `Bearer ${credential.token}`, emails);
+    await expect(authenticateAgent(env.DB, `Bearer ${credential.token}`, emails)).rejects.toMatchObject({
+      status: 429,
+    });
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("handles simultaneous retries and preserves all-or-nothing writes on database failures", async () => {
+  const results = await Promise.all([deliver(), deliver()]);
+  expect(results.reduce((sum, result) => sum + result.imported, 0)).toBe(1);
+  expect(await listInbox(env.DB)).toHaveLength(1);
+  await env.DB.exec(
+    "CREATE TRIGGER reject_agent BEFORE INSERT ON inbox_entries BEGIN SELECT RAISE(ABORT, 'Test rejection'); END",
+  );
+  await expect(deliver(batch([{ ...entry, id: "another" }]))).rejects.toThrow();
+  expect((await env.DB.prepare("SELECT count(*) AS n FROM agent_inbox_receipts").first())?.n).toBe(1);
+});
+
+it("rejects concurrent conflicting IDs atomically using the database identity guard", async () => {
+  const results = await Promise.allSettled([deliver(), deliver(batch([{ ...entry, amount: 999 }]))]);
+  expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  const failure = results.find((result) => result.status === "rejected");
+  expect(failure?.status === "rejected" && failure.reason).toMatchObject({ status: 409 });
+  expect(await listInbox(env.DB)).toHaveLength(1);
+});
+
+it("recognizes a duplicate without requiring an account that is still active", async () => {
+  await deliver();
+  await env.DB.prepare("UPDATE ledgers SET archived = 1 WHERE name = 'HDFC'").run();
+  expect((await deliver()).alreadyReceived).toBe(1);
+});
+
+it("enforces the full 100-entry limit in one bounded batch", async () => {
+  const entries = Array.from({ length: 100 }, (_, index) => ({
+    ...entry,
+    id: `message-${index}:transaction-1`,
+  }));
+  expect((await deliver(batch(entries))).imported).toBe(100);
+  expect((await deliver(batch(entries))).alreadyReceived).toBe(100);
+  await expect(deliver(batch([...entries, { ...entry, id: "overflow" }]))).rejects.toMatchObject({
+    status: 400,
+  });
+});
+
+it("does not expose token digests in settings", async () => {
+  expect(JSON.stringify(await getAgentSettings(env.DB))).not.toMatch(/token|hash|owner_email/);
+});
+
+it("adds agent imports to the previous schema without changing manual settings, pending entries or the ledger", async () => {
+  const prior = new SqliteDatabase(":memory:");
+  try {
+    const directory = fileURLToPath(new URL("../db/migrations/", import.meta.url));
+    for (const name of readdirSync(directory)
+      .filter((name) => name.endsWith(".sql") && name < "0015")
+      .sort())
+      prior.connection.exec(readFileSync(directory + name, "utf8"));
+    await bootstrapLocalDatabase(prior, fixture);
+    await prior
+      .prepare("UPDATE import_preferences SET enabled_methods = ? WHERE id = 1")
+      .bind('["google-sheets"]')
+      .run();
+    const { id: _id, ...hint } = entry;
+    void _id;
+    await ingestInbox(prior, { version: 1, entries: [hint] });
+    const before = await loadSnapshot(prior);
+    const pending = await listInbox(prior);
+    prior.connection.exec(readFileSync(directory + "0015_agent_inbox_imports.sql", "utf8"));
+    expect(await loadSnapshot(prior)).toEqual(before);
+    expect(await listInbox(prior)).toEqual(pending);
+    expect(
+      await prior.prepare("SELECT enabled_methods FROM import_preferences").first("enabled_methods"),
+    ).toBe('["google-sheets"]');
+    expect(await getAgentSettings(prior)).toMatchObject({ enabled: true, credentials: [] });
+    expect(prior.connection.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    prior.close();
+  }
+});

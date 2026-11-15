@@ -1,15 +1,12 @@
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { env, SELF } from "./runtime";
 import { bootstrapLocalDatabase } from "../db/bootstrap";
 import { fixture } from "../../src/test/fixtures/ledger";
-import { getImportSettings, syncLocalInbox } from "../api/import-methods";
+import { getImportSettings, importInboxJson } from "../api/import-methods";
 import { clearInbox } from "../api/inbox";
 import type { AppBindings } from "../index";
-let directory: string;
 let local: AppBindings;
+let payload: unknown;
 const entry = {
   id: "email-1:txn-1",
   date: "2026-10-03",
@@ -19,18 +16,17 @@ const entry = {
   narration: "Shop",
 };
 async function file(entries: unknown[]) {
-  await writeFile(local.INBOX_LOCAL_PATH!, JSON.stringify({ version: 1, entries }));
+  payload = { version: 1, entries };
 }
+const syncInboxJson = (bindings: AppBindings) => importInboxJson(bindings, payload);
 beforeEach(async () => {
   await bootstrapLocalDatabase(env.DB, fixture);
-  directory = await mkdtemp(join(tmpdir(), "money-manager-import-"));
-  local = { ...env, INBOX_LOCAL_PATH: join(directory, "inbox.json") };
+  local = env;
 });
 afterEach(async () => {
-  await rm(directory, { recursive: true, force: true });
   vi.restoreAllMocks();
 });
-it("defaults to local JSON and persists exclusive method selection or all off", async () => {
+it("defaults to JSON upload and persists exclusive method selection or all off", async () => {
   expect((await getImportSettings(local)).enabledMethods).toEqual(["local-json"]);
   const save = (enabledMethods: string[]) =>
     SELF.fetch("http://localhost/api/import-settings", {
@@ -65,40 +61,36 @@ it("defaults to local JSON and persists exclusive method selection or all off", 
     ).status,
   ).toBe(400);
 });
-it("imports the entire file every time, including repeated IDs and changed entries", async () => {
+it("imports the entire upload every time, including repeated IDs and changed entries", async () => {
   await file([entry, entry]);
-  expect(await syncLocalInbox(local)).toEqual({ imported: 2, alreadyImported: false });
-  expect(await syncLocalInbox(local)).toEqual({ imported: 2, alreadyImported: false });
+  expect(await syncInboxJson(local)).toEqual({ imported: 2, alreadyImported: false });
+  expect(await syncInboxJson(local)).toEqual({ imported: 2, alreadyImported: false });
   await file([{ ...entry, amount: 999 }]);
-  expect(await syncLocalInbox(local)).toEqual({ imported: 1, alreadyImported: false });
+  expect(await syncInboxJson(local)).toEqual({ imported: 1, alreadyImported: false });
   expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM inbox_entries").first())?.n).toBe(5);
   await clearInbox(env.DB);
-  expect((await syncLocalInbox(local)).imported).toBe(1);
+  expect((await syncInboxJson(local)).imported).toBe(1);
   await file([]);
-  expect(await syncLocalInbox(local)).toEqual({ imported: 0, alreadyImported: false });
+  expect(await syncInboxJson(local)).toEqual({ imported: 0, alreadyImported: false });
 });
 it("rejects invalid batches without partial imports", async () => {
   await file([entry]);
-  await syncLocalInbox(local);
+  await syncInboxJson(local);
   await file([entry, { ...entry, account: "Unknown" }]);
-  await expect(syncLocalInbox(local)).rejects.toThrow("Account must exactly match");
+  await expect(syncInboxJson(local)).rejects.toThrow("Account must exactly match");
   expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM inbox_entries").first())?.n).toBe(1);
 });
-it("rejects missing, malformed, oversized files and rolls back failed writes", async () => {
-  await expect(syncLocalInbox(local)).rejects.toThrow("Could not read");
-  await writeFile(local.INBOX_LOCAL_PATH!, "{");
-  await expect(syncLocalInbox(local)).rejects.toThrow("valid JSON");
-  await writeFile(local.INBOX_LOCAL_PATH!, " ".repeat(65537));
-  await expect(syncLocalInbox(local)).rejects.toThrow("64 KiB");
+it("rejects invalid upload payloads and rolls back failed writes", async () => {
+  await expect(importInboxJson(local, {})).rejects.toThrow();
   await file([entry]);
   await env.DB.exec(
     "CREATE TRIGGER reject_local_import BEFORE INSERT ON inbox_entries BEGIN SELECT RAISE(ABORT, 'Test rejection'); END;",
   );
-  await expect(syncLocalInbox(local)).rejects.toThrow();
+  await expect(syncInboxJson(local)).rejects.toThrow();
   expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM inbox_entries").first())?.n).toBe(0);
 });
-it("independent imports each import the complete file", async () => {
+it("independent imports each import the complete upload", async () => {
   await file([entry]);
-  const results = await Promise.all([syncLocalInbox(local), syncLocalInbox(local)]);
+  const results = await Promise.all([syncInboxJson(local), syncInboxJson(local)]);
   expect(results.reduce((sum, result) => sum + result.imported, 0)).toBe(2);
 });

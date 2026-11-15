@@ -1,5 +1,11 @@
+import {
+  agentSettingsSchema,
+  agentCredentialCreatedSchema,
+  type AgentSettings,
+  type AgentCredentialCreated,
+} from "../../shared/agent-import";
 import { AUTH_REQUIRED_EVENT } from "../lib/auth-client";
-import type { LocalInbox } from "../../shared/inbox";
+import type { InboxJson } from "../../shared/inbox";
 import {
   checkpointPageSchema,
   checkpointWarningSchema,
@@ -54,8 +60,12 @@ export interface FrontendRepository {
   loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
   undoTransactionChange: (id: number) => Promise<AppState>;
   loadInbox: () => Promise<InboxItem[]>;
-  syncInbox: (input?: LocalInbox) => Promise<InboxSyncResult>;
+  syncInbox: (input?: InboxJson) => Promise<InboxSyncResult>;
   loadImportSettings: () => Promise<ImportSettings>;
+  loadAgentSettings: () => Promise<AgentSettings>;
+  setAgentEnabled: (enabled: boolean) => Promise<AgentSettings>;
+  createAgentCredential: (name: string) => Promise<AgentCredentialCreated>;
+  revokeAgentCredential: (id: string) => Promise<void>;
   saveImportSettings: (preferences: ImportPreferences) => Promise<ImportSettings>;
   approveInbox: (id: string, transaction: Transaction) => Promise<Transaction>;
   discardInbox: (id: string) => Promise<void>;
@@ -170,11 +180,19 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
       return parsed.data;
     },
     loadImportSettings: async () => importSettingsSchema.parse(await request("/import-settings")),
+    loadAgentSettings: async () => agentSettingsSchema.parse(await request("/agent-import/settings")),
+    setAgentEnabled: async (enabled) =>
+      agentSettingsSchema.parse(await request("/agent-import/settings", "PUT", { enabled })),
+    createAgentCredential: async (name) =>
+      agentCredentialCreatedSchema.parse(await request("/agent-import/credentials", "POST", { name })),
+    revokeAgentCredential: async (id) =>
+      request<void>(`/agent-import/credentials/${encodeURIComponent(id)}`, "DELETE"),
     saveImportSettings: async (preferences) =>
       importSettingsSchema.parse(
         await request("/import-settings", "PUT", importPreferencesSchema.parse(preferences)),
       ),
-    syncInbox: async (input) => inboxSyncResponseSchema.parse(await request("/inbox/sync", "POST", input ?? {})),
+    syncInbox: async (input) =>
+      inboxSyncResponseSchema.parse(await request("/inbox/sync", "POST", input ?? {})),
     loadInbox: async () => inboxResponseSchema.parse(await request("/inbox")),
     approveInbox: async (id, tx) =>
       transactionResponseSchema.parse(

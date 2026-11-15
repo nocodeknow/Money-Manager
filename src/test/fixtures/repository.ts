@@ -1,3 +1,4 @@
+import type { AgentSettings } from "../../../shared/agent-import";
 import type { InboxItem } from "../../../shared/inbox";
 import { backupCounts, createBackup } from "../../../shared/backup";
 import { categoryIsWithin } from "../../../shared/categories";
@@ -7,8 +8,14 @@ import { fixture } from "./ledger";
 export function memoryRepository(pending: InboxItem[] = []): FrontendRepository {
   let importSettings: import("../../../shared/inbox").ImportSettings = {
     enabledMethods: ["local-json"],
-    localPath: "/tmp/money-manager-inbox.json",
     sheetsConfigured: true,
+  };
+  let agentSettings: AgentSettings = {
+    enabled: true,
+    credentials: [],
+    lastCheckedAt: null,
+    lastImportAt: null,
+    lastError: null,
   };
   let inbox = structuredClone(pending);
   const snapshot = structuredClone(fixture);
@@ -52,6 +59,24 @@ export function memoryRepository(pending: InboxItem[] = []): FrontendRepository 
       return structuredClone(snapshot);
     },
     loadImportSettings: async () => structuredClone(importSettings),
+    loadAgentSettings: async () => structuredClone(agentSettings),
+    setAgentEnabled: async (enabled) => {
+      agentSettings = { ...agentSettings, enabled };
+      return structuredClone(agentSettings);
+    },
+    createAgentCredential: async (name) => {
+      const credential = {
+        id: crypto.randomUUID(),
+        name,
+        createdAt: new Date().toISOString(),
+        lastUsedAt: null,
+      };
+      agentSettings.credentials.push(credential);
+      return { credential, token: "synthetic-agent-token" };
+    },
+    revokeAgentCredential: async (id) => {
+      agentSettings.credentials = agentSettings.credentials.filter((credential) => credential.id !== id);
+    },
     saveImportSettings: async (preferences) => {
       importSettings = { ...importSettings, ...preferences };
       return structuredClone(importSettings);

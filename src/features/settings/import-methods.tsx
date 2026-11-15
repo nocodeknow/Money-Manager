@@ -1,3 +1,4 @@
+import { AgentImportControls } from "./agent-import";
 import { useEffect, useState } from "react";
 import type { ImportSettings, ImportPreferences } from "../../../shared/inbox";
 import { Button } from "../../components/ui";
@@ -45,8 +46,13 @@ export function ImportMethodsCard() {
   return (
     <SettingsSection
       title="Import methods"
-      description="Choose one import method at a time, or turn them all off. Turning one on turns the other off. Imported entries go to Inbox for review."
+      description="Receive entries from your agent, or import them manually. Every entry goes to Inbox for review before it becomes a transaction."
     >
+      <AgentImportControls />
+      <p className="pt-4 text-sm font-medium text-sand-12">Manual imports</p>
+      <p className="mt-1 text-sm text-sand-11">
+        Choose JSON upload or Google Sheets as a fallback. This does not change agent delivery.
+      </p>
       {error && (
         <div role="alert" className="py-3 text-sm text-red-11">
           {error}{" "}
@@ -60,16 +66,12 @@ export function ImportMethodsCard() {
       ) : (
         <>
           <SettingRow
-            label="Local JSON"
-            description={
-              settings.localJsonUpload
-                ? "Choose your agent’s JSON file from any device in Inbox. Every entry is imported each time."
-                : "Import every entry in your agent’s local file. Ask the agent to clear imported entries before importing again."
-            }
+            label="JSON upload"
+            description="Choose your agent’s JSON file in Inbox. Every entry is imported each time."
           >
             <Button
               role="switch"
-              aria-label="Local JSON"
+              aria-label="JSON upload"
               aria-checked={settings.enabledMethods.includes("local-json")}
               disabled={busy}
               variant="secondary"
@@ -78,11 +80,6 @@ export function ImportMethodsCard() {
               {settings.enabledMethods.includes("local-json") ? "On" : "Off"}
             </Button>
           </SettingRow>
-          {!settings.localJsonUpload && (
-            <p className="break-all pb-4 text-sm text-sand-11">
-              File path: <code className="select-all">{settings.localPath}</code>
-            </p>
-          )}
           <SettingRow
             label="Google Sheets"
             description={

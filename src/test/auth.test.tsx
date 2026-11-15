@@ -65,7 +65,7 @@ it("preserves local use without Google sign-in", async () => {
   render(
     <AuthBoundary>
       <p>Local ledger</p>
-      <AccountSession collapsed={false} />
+      <AccountSession />
     </AuthBoundary>,
   );
   await screen.findByText("Local ledger");
@@ -109,7 +109,7 @@ it("starts Google sign-in with a safe callback and permits retry after failure",
   );
 });
 
-it("signs out through the shared sidebar control and clears the ledger", async () => {
+it("signs out through the settings control and clears the ledger", async () => {
   const fetcher = vi
     .fn()
     .mockResolvedValueOnce(
@@ -124,7 +124,7 @@ it("signs out through the shared sidebar control and clears the ledger", async (
   render(
     <AuthBoundary>
       <p>Private ledger</p>
-      <AccountSession collapsed={false} />
+      <AccountSession />
     </AuthBoundary>,
   );
   await screen.findByText("Private ledger");

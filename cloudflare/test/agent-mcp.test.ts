@@ -1,0 +1,176 @@
+import { env } from "cloudflare:workers";
+import { applyD1Migrations, type D1Migration } from "cloudflare:test";
+import { beforeAll, beforeEach, expect, it } from "vitest";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { handleCloudRequest } from "../../server/cloudflare";
+import { D1LedgerDatabase } from "../../server/db/d1";
+import { bootstrapLocalDatabase } from "../../server/db/bootstrap";
+import { loadSnapshot } from "../../server/db/repository";
+import { createAgentCredential, revokeAgentCredential, setAgentEnabled } from "../../server/api/agent-import";
+import { agentReceiptSchema } from "../../shared/agent-import";
+import { fixture } from "../../src/test/fixtures/ledger";
+import { seedSession } from "./auth-fixture";
+
+const bindings = env as CloudflareBindings & {
+  TEST_MIGRATIONS: D1Migration[];
+  TEST_AUTH_MIGRATIONS: D1Migration[];
+};
+const db = new D1LedgerDatabase(bindings.DB);
+let cookie = "";
+let token = "";
+let credentialId = "";
+const endpoint = "https://money.test/api/agent/mcp";
+const input = {
+  version: 1,
+  source: "gmail:primary",
+  entries: [
+    {
+      id: "message-1:transaction-1",
+      date: "2026-10-03",
+      amount: 125.5,
+      account: "HDFC",
+      direction: "debit",
+      narration: "Shop",
+    },
+  ],
+};
+function rpc(body: unknown, headers: Record<string, string> = {}) {
+  return handleCloudRequest(
+    new Request(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        ...headers,
+      },
+      body: JSON.stringify(body),
+    }),
+    bindings,
+  );
+}
+async function connect() {
+  const client = new Client({ name: "gemini-compatible-test", version: "1.0.0" });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(endpoint), {
+      requestInit: { headers: { Authorization: `Bearer ${token}` } },
+      fetch: async (url, init) => handleCloudRequest(new Request(url, init), bindings),
+    }),
+  );
+  return client;
+}
+beforeAll(async () => {
+  await applyD1Migrations(bindings.DB, bindings.TEST_MIGRATIONS);
+  await applyD1Migrations(bindings.DB, bindings.TEST_AUTH_MIGRATIONS, "auth_migrations");
+  await bootstrapLocalDatabase(db, fixture);
+  cookie = (await seedSession(bindings.DB)).cookie;
+});
+beforeEach(async () => {
+  await setAgentEnabled(db, true);
+  await db.batch([db.prepare("DELETE FROM inbox_entries"), db.prepare("DELETE FROM agent_inbox_receipts")]);
+  const credential = await createAgentCredential(db, { name: "Gemini MCP" }, "owner@example.test");
+  token = credential.token;
+  credentialId = credential.credential.id;
+});
+
+it("connects with the official MCP client, discovers one scoped tool and delivers duplicate-safe entries", async () => {
+  const before = await loadSnapshot(db);
+  const client = await connect();
+  try {
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name)).toEqual(["submit_inbox_entries"]);
+    expect(tools[0].annotations).toMatchObject({ readOnlyHint: false, idempotentHint: true });
+    const first = await client.callTool({ name: "submit_inbox_entries", arguments: input });
+    expect(first.isError).not.toBe(true);
+    const receipt = agentReceiptSchema.parse(first.structuredContent);
+    expect(receipt.imported).toBe(1);
+    const retry = await client.callTool({ name: "submit_inbox_entries", arguments: input });
+    expect(agentReceiptSchema.parse(retry.structuredContent)).toMatchObject({
+      imported: 0,
+      alreadyReceived: 1,
+      entries: [{ inboxId: receipt.entries[0].inboxId }],
+    });
+    const httpRetry = await handleCloudRequest(
+      new Request("https://money.test/api/agent/inbox", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      }),
+      bindings,
+    );
+    expect(await httpRetry.json()).toMatchObject({ imported: 0, alreadyReceived: 1 });
+    expect(await loadSnapshot(db)).toEqual(before);
+  } finally {
+    await client.close();
+  }
+});
+it("returns actionable tool errors and rejects extra fields/unknown tools without partial writes", async () => {
+  const client = await connect();
+  try {
+    await client.callTool({ name: "submit_inbox_entries", arguments: input });
+    const conflict = await client.callTool({
+      name: "submit_inbox_entries",
+      arguments: { ...input, entries: [{ ...input.entries[0], amount: 999 }] },
+    });
+    expect(conflict.isError).toBe(true);
+    expect(JSON.stringify(conflict.content)).toContain("409");
+    const invalid = await client.callTool({
+      name: "submit_inbox_entries",
+      arguments: { ...input, extra: "no" },
+    });
+    expect(invalid.isError).toBe(true);
+    const large = {
+      ...input,
+      entries: Array.from({ length: 100 }, (_, index) => ({
+        ...input.entries[0],
+        id: `large-${index}`.padEnd(60, "x"),
+        narration: "x".repeat(500),
+      })),
+    };
+    expect(new TextEncoder().encode(JSON.stringify(large)).byteLength).toBeGreaterThan(64 * 1024);
+    const oversizedArguments = await client.callTool({ name: "submit_inbox_entries", arguments: large });
+    expect(oversizedArguments.isError).toBe(true);
+    expect(JSON.stringify(oversizedArguments.content)).toContain("64 KiB");
+    const unknown = await client.callTool({ name: "approve_transaction", arguments: {} });
+    expect(unknown.isError).toBe(true);
+    expect(await db.prepare("SELECT count(*) AS n FROM inbox_entries").first("n")).toBe(1);
+  } finally {
+    await client.close();
+  }
+});
+it("checks credentials on every request and never accepts a browser session as agent authorization", async () => {
+  const client = await connect();
+  try {
+    await revokeAgentCredential(db, credentialId);
+    await expect(client.callTool({ name: "submit_inbox_entries", arguments: input })).rejects.toThrow();
+    expect((await rpc({}, { Authorization: "", Cookie: cookie })).status).toBe(401);
+    expect(
+      (
+        await handleCloudRequest(
+          new Request("https://money.test/api/snapshot", { headers: { Authorization: `Bearer ${token}` } }),
+          bindings,
+        )
+      ).status,
+    ).toBe(401);
+    expect(await db.prepare("SELECT count(*) AS n FROM inbox_entries").first("n")).toBe(0);
+  } finally {
+    await client.close();
+  }
+});
+it("preserves canonical-host/origin protections and bounds the MCP envelope", async () => {
+  expect((await rpc({}, { Origin: "https://other.test" })).status).toBe(403);
+  expect((await rpc({ text: "x".repeat(74 * 1024) })).status).toBe(413);
+  expect((await rpc({}, { Accept: "text/plain" })).status).toBe(406);
+  expect((await handleCloudRequest(new Request(endpoint), bindings)).status).toBe(405);
+  expect(
+    (
+      await rpc(
+        { jsonrpc: "2.0", id: 1, method: "initialize", params: {} },
+        { Authorization: "Bearer invalid" },
+      )
+    ).status,
+  ).toBe(401);
+  await setAgentEnabled(db, false);
+  expect((await rpc({})).status).toBe(403);
+});

@@ -161,8 +161,6 @@ it("uploads a cloud Inbox file and rejects malformed or oversized files before s
   const repository = memoryRepository();
   vi.spyOn(repository, "loadImportSettings").mockResolvedValue({
     enabledMethods: ["local-json"],
-    localPath: "",
-    localJsonUpload: true,
     sheetsConfigured: false,
   });
   const sync = vi.spyOn(repository, "syncInbox");
@@ -213,7 +211,7 @@ it("clears all entries after confirmation, including filtered entries, and allow
   expect(await repository.loadSnapshot()).toEqual(before);
   expect(screen.getByRole("textbox", { name: "Search Inbox" })).toHaveValue("");
   expect(screen.getByRole("button", { name: "Clear all" })).not.toBeDisabled();
-  expect(screen.getByRole("button", { name: "Import local JSON" })).not.toBeDisabled();
+  expect(screen.getByRole("button", { name: "Choose JSON file" })).not.toBeDisabled();
 });
 it("keeps entries and confirmation available when clearing fails", async () => {
   const { repository, user } = renderInbox();

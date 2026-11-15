@@ -72,7 +72,9 @@ it("loads the complete ledger on D1 without caching financial responses", async 
 
 it("supports cloud JSON imports and rejects invalid, oversized and cross-origin writes", async () => {
   const settings = await (await request("/api/import-settings")).json();
-  expect(settings).toMatchObject({ localPath: "", localJsonUpload: true });
+  expect(settings).toMatchObject({ enabledMethods: ["local-json"] });
+  expect(settings).not.toHaveProperty("localPath");
+  expect(settings).not.toHaveProperty("localJsonUpload");
   const input = {
     version: 1,
     entries: [

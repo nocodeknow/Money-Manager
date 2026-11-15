@@ -1,7 +1,8 @@
+import { AccountSession } from "../../components/account-session";
 import { Check } from "lucide-react";
 import { backgrounds, DEFAULT_BACKGROUND_OPACITY } from "../../lib/background";
 import { cn } from "../../utils/cn";
-import { Badge, Button, Select, Switch } from "../../components/ui";
+import { Button, Select, Switch } from "../../components/ui";
 import { useTheme } from "../../theme-context";
 import { parseTheme } from "../../lib/theme";
 import { SettingRow, SettingsGroup, SettingsSection } from "./settings-section";
@@ -121,12 +122,9 @@ export function PreferencesCard() {
 
 export function SecurityCard() {
   return (
-    <SettingsSection
-      title="Security"
-      description="Passcode protection and remembered browser sessions are planned for v2."
-      action={<Badge tone="sand">Planned for v2</Badge>}
-    >
+    <SettingsSection title="Security" description="Manage access to Money Manager in this browser.">
       <div className="divide-y divide-sand-5">
+        <AccountSession />
         <SettingRow
           label="Passcode lock"
           htmlFor="pref-passcode"

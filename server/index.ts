@@ -10,8 +10,6 @@ import type { LedgerDatabase } from "./db/sqlite";
 export interface AppBindings {
   DB: LedgerDatabase;
   INBOX_SHEET_URL?: string;
-  INBOX_LOCAL_PATH?: string;
-  INBOX_TRANSPORT?: "upload";
 }
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -32,7 +30,7 @@ import { deleteLedger, saveCategory, setLedgerArchived, updateBalanceLedger } fr
 import { addLedger, saveTransaction, deleteTransaction } from "./api/ledger";
 import { clearInbox, listInbox } from "./api/inbox";
 
-import { getImportSettings, saveImportSettings, syncLocalInbox, importInboxJson } from "./api/import-methods";
+import { getImportSettings, saveImportSettings, importInboxJson } from "./api/import-methods";
 import { syncSheet } from "./api/sheet";
 import { listTransactionHistory, undoTransactionHistory } from "./api/history";
 
@@ -95,9 +93,7 @@ app.post("/api/inbox/sync", async (c) => {
   const method = settings.enabledMethods[0];
   if (!method) throw new ApiError(400, "All import methods are turned off. Enable one in Settings.");
   if (method === "local-json") {
-    if (c.env.INBOX_TRANSPORT === "upload")
-      return c.json(await importInboxJson(c.env, await jsonBody(c.req.raw)));
-    return c.json(await syncLocalInbox(c.env));
+    return c.json(await importInboxJson(c.env, await jsonBody(c.req.raw)));
   }
   if (!c.env.INBOX_SHEET_URL) return c.json({ error: "Inbox sheet is not configured." }, 503);
   return c.json(await syncSheet(c.env.DB, c.env.INBOX_SHEET_URL));

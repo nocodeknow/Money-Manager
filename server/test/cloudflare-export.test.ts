@@ -1,3 +1,4 @@
+import { createAgentCredential, importAgentInbox } from "../api/agent-import";
 import { expect, it } from "vitest";
 import { env } from "./runtime";
 import { SqliteDatabase } from "../db/sqlite";
@@ -37,6 +38,21 @@ it("preserves all tables, timestamps, checkpoint history, Inbox state and SQL gu
   await env.DB.prepare("UPDATE ledgers SET detail=? WHERE id='acc_hdfc'")
     .bind("Quote ' and newline\n and NUL\0 retained")
     .run();
+  const credential = await createAgentCredential(env.DB, { name: "Gemini" }, "owner@example.test");
+  await importAgentInbox(env.DB, credential.credential.id, {
+    version: 1,
+    source: "gmail:primary",
+    entries: [
+      {
+        id: "message-1:transaction-1",
+        date: "2026-10-03",
+        amount: 10,
+        account: "HDFC",
+        direction: "debit",
+        narration: "Synthetic alert",
+      },
+    ],
+  });
   const exported = cloudflareExport(env.DB);
   const restored = new SqliteDatabase(":memory:");
   try {
@@ -44,7 +60,12 @@ it("preserves all tables, timestamps, checkpoint history, Inbox state and SQL gu
     expect(databaseManifest(restored)).toEqual(exported.manifest);
     expect(await loadSnapshot(restored)).toEqual(await loadSnapshot(env.DB));
     expect(restored.connection.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
-    expect(restored.connection.prepare("SELECT count(*) AS n FROM d1_migrations").get()?.n).toBe(15);
+    expect(restored.connection.prepare("SELECT name FROM d1_migrations ORDER BY name").all()).toEqual(
+      env.DB.connection.prepare("SELECT name FROM schema_migrations ORDER BY name").all(),
+    );
+    expect(() => restored.connection.exec("UPDATE agent_inbox_receipts SET fingerprint='changed'")).toThrow(
+      "Agent source ID conflict",
+    );
     expect(() => restored.connection.exec("UPDATE transaction_history SET action='delete'")).toThrow(
       "cannot be edited",
     );

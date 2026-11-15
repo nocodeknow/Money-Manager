@@ -20,6 +20,7 @@ const appPaths = new Set([
   "/inbox",
   "/checkpoints",
   "/components",
+  "/api/agent/oauth/consent",
 ]);
 export function safeReturnTo(value: string | null | undefined) {
   if (

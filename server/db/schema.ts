@@ -271,3 +271,42 @@ export const reconciliationCheckpoints = sqliteTable(
       .where(sql`${t.invalidatedAt} IS NULL`),
   ],
 );
+
+// Agent credentials and durable delivery identities survive Inbox clearing and ledger restore.
+export const agentImportState = sqliteTable(
+  "agent_import_state",
+  {
+    id: integer("id").primaryKey(),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    lastCheckedAt: text("last_checked_at"),
+    lastImportAt: text("last_import_at"),
+    lastError: text("last_error"),
+  },
+  (t) => [check("agent_import_state_singleton", sql`${t.id} = 1`)],
+);
+export const agentImportCredentials = sqliteTable("agent_import_credentials", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  ownerEmail: text("owner_email").notNull(),
+  createdAt: text("created_at").notNull(),
+  lastUsedAt: text("last_used_at"),
+  revokedAt: text("revoked_at"),
+  rateWindow: integer("rate_window").notNull().default(0),
+  rateCount: integer("rate_count").notNull().default(0),
+});
+export const agentInboxReceipts = sqliteTable(
+  "agent_inbox_receipts",
+  {
+    source: text("source").notNull(),
+    sourceId: text("source_id").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    inboxId: text("inbox_id").notNull(),
+    owner: text("owner").notNull(),
+    receivedAt: text("received_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.source, t.sourceId] }),
+    uniqueIndex("agent_receipt_inbox_idx").on(t.inboxId),
+  ],
+);
