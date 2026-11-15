@@ -1,3 +1,4 @@
+import ClientPortal, { ClientInvitation } from "../pages/ClientPortal";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AccessStatus } from "../../shared/auth";
 import { safeReturnTo } from "../../shared/auth";
@@ -12,6 +13,9 @@ import SignIn, { SignInFrame, RegisterPassword } from "../pages/SignIn";
 import { Button } from "../components/ui";
 
 export function AuthBoundary({ children }: { children: ReactNode }) {
+  const [invitation, setInvitation] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1)).get("invite"),
+  );
   const [status, setStatus] = useState<AccessStatus | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -49,7 +53,7 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
     };
   }, [retry]);
   useEffect(() => {
-    if (status?.mode === "cloud" && !status.user && window.location.pathname !== "/sign-in") {
+    if (!invitation && status?.mode === "cloud" && !status.user && window.location.pathname !== "/sign-in") {
       const destination = safeReturnTo(window.location.pathname + window.location.search);
       window.history.replaceState(null, "", `/sign-in?returnTo=${encodeURIComponent(destination)}`);
     } else if (
@@ -59,11 +63,22 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
     ) {
       window.location.replace(safeReturnTo(new URLSearchParams(window.location.search).get("returnTo")));
     }
-  }, [status]);
+  }, [status, invitation]);
   const signOut = useCallback(async () => {
     await endSession();
     setStatus({ mode: "cloud", configured: true, user: null });
   }, []);
+
+  if (invitation)
+    return (
+      <ClientInvitation
+        token={invitation}
+        onComplete={() => {
+          setInvitation(null);
+          retry();
+        }}
+      />
+    );
 
   if (error)
     return (
@@ -92,7 +107,7 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
   );
   if (status.mode === "cloud" && !status.user)
     return <SignIn configured={status.configured} returnTo={returnTo} onRetry={retry} />;
-  if (status.mode === "cloud" && status.user && !status.user.passwordSet)
+  if (status.mode === "cloud" && status.user && status.user.role !== "client" && !status.user.passwordSet)
     return (
       <RegisterPassword
         email={status.user.email}
@@ -106,5 +121,9 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
       </SignInFrame>
     );
   }
-  return <AuthContext.Provider value={{ status, signOut }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ status, signOut }}>
+      {status.mode === "cloud" && status.user?.role === "client" ? <ClientPortal /> : children}
+    </AuthContext.Provider>
+  );
 }

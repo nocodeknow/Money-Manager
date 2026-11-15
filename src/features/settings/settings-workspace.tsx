@@ -1,3 +1,4 @@
+import { ClientAccessCard } from "./client-access";
 import { ImportMethodsCard } from "./import-methods";
 import { useNavigate } from "@tanstack/react-router";
 import { Archive, Wallet, Users, Tags, ShieldCheck, SlidersHorizontal, type LucideIcon } from "lucide-react";
@@ -19,6 +20,7 @@ const sections: {
 }[] = [
   { id: "general", label: "General", group: "Preferences", icon: SlidersHorizontal, panel: PreferencesCard },
   { id: "security", label: "Security", group: "Preferences", icon: ShieldCheck, panel: SecurityCard },
+  { id: "clients", label: "Client access", group: "Preferences", icon: Users, panel: ClientAccessCard },
   { id: "accounts", label: "Accounts", group: "Ledger", icon: Wallet, panel: AccountSettings },
   { id: "people", label: "People", group: "Ledger", icon: Users, panel: PeopleSettings },
   { id: "categories", label: "Categories", group: "Ledger", icon: Tags, panel: CategorySettings },

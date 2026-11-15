@@ -5,13 +5,21 @@ export const accessStatusSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("cloud"),
     configured: z.boolean(),
-    user: z.object({ name: z.string(), email: z.string(), passwordSet: z.boolean() }).nullable(),
+    user: z
+      .object({
+        name: z.string(),
+        email: z.string(),
+        passwordSet: z.boolean(),
+        role: z.enum(["admin", "client"]),
+      })
+      .nullable(),
   }),
 ]);
 export type AccessStatus = z.infer<typeof accessStatusSchema>;
 
 const appPaths = new Set([
   "/",
+  "/portal",
   "/accounts",
   "/transactions",
   "/ledger",

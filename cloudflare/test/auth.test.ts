@@ -379,3 +379,47 @@ it("persists Google sign-in rate limiting in D1", async () => {
     ).status,
   ).toBe(429);
 });
+
+it("links invited password clients to the same verified Google identity and honors Google permission", async () => {
+  const email = "portal-google@example.test";
+  const grant = {
+    email,
+    name: "Portal Client",
+    enabled: true,
+    googleEnabled: true,
+    passwordEnabled: true,
+    ledgerIds: ["per_friends"],
+  };
+  const created = await request("/api/clients", ownerCookie, "POST", grant);
+  expect(created.status).toBe(201);
+  const clients = await created.json<{ clients: { id: string; email: string }[] }>();
+  const id = clients.clients.find((c) => c.email === email)!.id;
+  const invite = await (
+    await request(`/api/clients/${id}/invite`, ownerCookie, "POST", {})
+  ).json<{ url: string }>();
+  expect(
+    (
+      await request("/api/portal/register", "", "POST", {
+        token: invite.url.split("invite=")[1],
+        password: "portal-password-12345",
+      })
+    ).status,
+  ).toBe(200);
+  const google = await googleFlow(email, true, "portal-google-user");
+  expect(google.response.headers.get("Location")).toBe("/reports?period=all");
+  const status = await (
+    await request("/api/session", google.cookie)
+  ).json<{ user: { role: string; email: string } }>();
+  expect(status.user).toMatchObject({ role: "client", email });
+  expect((await request("/api/portal/statements", google.cookie)).status).toBe(200);
+  expect((await request("/api/snapshot", google.cookie)).status).toBe(401);
+  const users = await bindings.DB.prepare("SELECT id FROM auth_user WHERE email=?").bind(email).all();
+  expect(users.results).toHaveLength(1);
+  vi.restoreAllMocks();
+  expect(
+    (await request(`/api/clients/${id}`, ownerCookie, "PUT", { ...grant, googleEnabled: false })).status,
+  ).toBe(200);
+  const denied = await googleFlow(email, true, "portal-google-user");
+  expect(denied.response.headers.get("Location")).toContain("error=");
+  expect((await request("/api/portal/statements", denied.cookie)).status).toBe(401);
+});

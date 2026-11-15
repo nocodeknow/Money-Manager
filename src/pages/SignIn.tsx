@@ -72,7 +72,7 @@ export default function SignIn({
               });
           }}
         >
-          <Field label="Gmail address" htmlFor="sign-in-email">
+          <Field label="Email address" htmlFor="sign-in-email">
             <Input
               type="email"
               autoComplete="username"
@@ -126,6 +126,11 @@ export default function SignIn({
             ? "Register with Google"
             : "Continue with Google"}
       </Button>
+      {registering && (
+        <p className="mt-4 text-sm leading-6 text-sand-11">
+          Clients using email and password: open the private registration link provided by your admin.
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-4 text-sm leading-6 text-red-11">
           {error}
@@ -191,7 +196,7 @@ export function RegisterPassword({ email, onComplete }: { email: string; onCompl
             });
         }}
       >
-        <Field label="Gmail address" htmlFor="register-email">
+        <Field label="Email address" htmlFor="register-email">
           <Input type="email" autoComplete="username" value={email} readOnly />
         </Field>
         <Field label="App password" htmlFor="register-password">

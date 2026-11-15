@@ -45,7 +45,7 @@ it("opens the ledger for an approved session and removes it when an API requires
       Response.json({
         mode: "cloud",
         configured: true,
-        user: { name: "Owner", email: "owner@example.test", passwordSet: true },
+        user: { name: "Owner", email: "owner@example.test", passwordSet: true, role: "admin" },
       }),
     ),
   );
@@ -116,7 +116,7 @@ it("signs out through the settings control and clears the ledger", async () => {
       Response.json({
         mode: "cloud",
         configured: true,
-        user: { name: "Owner", email: "owner@example.test", passwordSet: true },
+        user: { name: "Owner", email: "owner@example.test", passwordSet: true, role: "admin" },
       }),
     )
     .mockResolvedValue(Response.json({ success: true }));
@@ -147,7 +147,7 @@ it("supports manual app-password sign-in and keeps the login free of helper copy
   const complete = vi.fn();
   render(<SignIn configured returnTo="/accounts" onRetry={vi.fn()} onSignedIn={complete} />);
   const user = userEvent.setup();
-  await user.type(screen.getByRole("textbox", { name: "Gmail address" }), "owner@example.test");
+  await user.type(screen.getByRole("textbox", { name: "Email address" }), "owner@example.test");
   await user.type(screen.getByLabelText("App password"), "My app password 2026!");
   await user.click(screen.getByRole("button", { name: "Sign in" }));
   await waitFor(() => expect(complete).toHaveBeenCalledOnce());
@@ -176,7 +176,7 @@ it("requires a separate app password after Google registration before mounting t
       Response.json({
         mode: "cloud",
         configured: true,
-        user: { name: "Owner", email: "owner@example.test", passwordSet: false },
+        user: { name: "Owner", email: "owner@example.test", passwordSet: false, role: "admin" },
       }),
     )
     .mockResolvedValue(Response.json({ success: true }));
@@ -202,4 +202,61 @@ it("requires a separate app password after Google registration before mounting t
     "/api/auth/set-password",
     expect.objectContaining({ body: JSON.stringify({ newPassword: "My app password 2026!" }) }),
   );
+});
+
+it("renders only the client portal for a client session, even at an admin URL", async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        mode: "cloud",
+        configured: true,
+        user: { name: "Alex", email: "alex@example.test", passwordSet: false, role: "client" },
+      }),
+    )
+    .mockResolvedValue(Response.json({ statements: [] }));
+  vi.stubGlobal("fetch", fetcher);
+  render(
+    <AuthBoundary>
+      <p>Admin ledger data</p>
+    </AuthBoundary>,
+  );
+  expect(await screen.findByRole("heading", { name: "No ledgers assigned" })).toBeInTheDocument();
+  expect(screen.queryByText("Admin ledger data")).toBeNull();
+  expect(screen.queryByText("Create your app password")).toBeNull();
+  expect(fetcher.mock.calls.map((call) => call[0])).toEqual(["/api/session", "/api/portal/statements"]);
+});
+
+it("enrolls invitation passwords using a POST and removes the token from the address", async () => {
+  const token = "a".repeat(64);
+  window.history.replaceState(null, "", `/portal#invite=${token}`);
+  const fetcher = vi
+    .fn()
+    .mockImplementation((path: string) =>
+      Promise.resolve(
+        Response.json(
+          path === "/api/session" ? { mode: "cloud", configured: true, user: null } : { success: true },
+        ),
+      ),
+    );
+  vi.stubGlobal("fetch", fetcher);
+  render(
+    <AuthBoundary>
+      <p>Admin ledger data</p>
+    </AuthBoundary>,
+  );
+  expect(window.location.hash).toBe("");
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("New password"), "client-password-12345");
+  await user.type(screen.getByLabelText("Confirm password"), "client-password-12345");
+  await user.click(screen.getByRole("button", { name: "Save password" }));
+  expect(await screen.findByRole("heading", { name: "Your password is ready" })).toBeInTheDocument();
+  expect(fetcher).toHaveBeenCalledWith(
+    "/api/portal/register",
+    expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ token, password: "client-password-12345" }),
+    }),
+  );
+  expect(screen.queryByText("Admin ledger data")).toBeNull();
 });

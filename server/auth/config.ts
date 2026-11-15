@@ -61,6 +61,7 @@ export function createMoneyManagerAuth(
   database: BetterAuthOptions["database"],
   settings: AuthSettings,
   agentOAuthEnabled = true,
+  clientAllowed: (email: string, method?: "google" | "password") => Promise<boolean> = async () => false,
 ) {
   return betterAuth({
     appName: "Money Manager",
@@ -93,13 +94,16 @@ export function createMoneyManagerAuth(
       },
       changeEmail: { enabled: false },
       deleteUser: { enabled: false },
-      validateUserInfo: ({ user, source }) => {
+      validateUserInfo: async ({ user, source }) => {
         if (
           source.method !== "oauth" ||
           source.oauth?.providerId !== "google" ||
           typeof user.email !== "string" ||
           user.emailVerified !== true ||
-          !settings.approvedEmails.has(user.email.trim().toLowerCase())
+          !(
+            settings.approvedEmails.has(user.email.trim().toLowerCase()) ||
+            (await clientAllowed(user.email, "google"))
+          )
         )
           return {
             error: "access_denied",
@@ -115,7 +119,7 @@ export function createMoneyManagerAuth(
     },
     account: {
       modelName: "auth_account",
-      accountLinking: { enabled: false },
+      accountLinking: { enabled: true, trustedProviders: ["google"] },
       encryptOAuthTokens: true,
       storeAccountCookie: false,
     },
@@ -144,7 +148,14 @@ export function createMoneyManagerAuth(
         create: {
           before: async (session, context) => {
             const user = await context?.context.internalAdapter.findUserById(session.userId);
-            if (!user || !approvedIdentity(settings, user))
+            if (
+              !user ||
+              !user.emailVerified ||
+              !(
+                approvedIdentity(settings, user) ||
+                (await clientAllowed(user.email, context?.path === "/sign-in/email" ? "password" : "google"))
+              )
+            )
               throw new APIError("FORBIDDEN", { message: "This account is not approved for Money Manager." });
           },
         },

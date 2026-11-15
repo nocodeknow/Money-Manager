@@ -4,9 +4,9 @@ Money Manager runs Better Auth 1.7.22 inside its existing Hono Cloudflare Worker
 
 ## Sign-in and registration
 
-Only exact email addresses in `AUTH_ALLOWED_EMAILS` can access the ledger. The initial approved address is `sugusuganthan0000@gmail.com`. The allowlist is evaluated on every financial API request, including signed-cookie cache hits.
+Only exact email addresses in `AUTH_ALLOWED_EMAILS` can access the full owner ledger. Cloud clients have a separate read-only portal managed in Settings → Client access; see [client portal](client-portal.md). Never add client addresses to the admin allowlist. The initial approved address is `sugusuganthan0000@gmail.com`. The allowlist is evaluated on every financial API request, including signed-cookie cache hits.
 
-The sign-in page provides Gmail address + **App password**, **Continue with Google**, and **Register**. Registration first verifies the approved identity through Google, then requires a dedicated Money Manager password before opening the ledger. This is not the user's Gmail password. Unverified identities and unapproved accounts cannot register. Direct email/password sign-up is disabled; there is no public registration endpoint or email delivery dependency.
+The sign-in page provides email address + **App password**, **Continue with Google**, and **Register**. Owner registration first verifies the approved identity through Google, then requires a dedicated Money Manager password before opening the ledger. This is not the user's Gmail password. Unverified Google identities and unapproved accounts cannot register. Approved portal clients can alternatively enroll with a single-use private invitation without using Google. Direct email/password sign-up is disabled; the separate invitation endpoint requires a valid, single-use token and has no email delivery dependency.
 
 App passwords use Better Auth's salted scrypt hashing, with 12–128 characters. Passwords are never stored as plaintext or logged. Once enrolled, the same account can sign in through either method. Google sign-in remains available if the app password is forgotten; emailed password-reset and password-change screens are not part of this implementation.
 
@@ -23,7 +23,7 @@ The login and registration screens reuse the existing Card, Field, Input and But
 
 Missing or invalid auth configuration denies API access. Request host and Origin must match `BETTER_AUTH_URL`. Approved identities are derived from verified Google claims and database sessions, never a caller-supplied identity header.
 
-The public endpoints are narrowly limited: Google OAuth start/callback, email/password sign-in, sign-out and session status. Initial password enrollment requires an approved, fresh authenticated session and cannot replace an existing password. Auth requests have bounded bodies, persistent D1 rate limits and same-origin write checks. Email sign-in responses do not expose Better Auth's session token to frontend JavaScript.
+Public auth endpoints include Google OAuth start/callback, email/password sign-in, sign-out, session status, and token-protected client invitation redemption. Initial password enrollment requires an approved, fresh authenticated session and cannot replace an existing password. Auth requests have bounded bodies, persistent D1 rate limits and same-origin write checks. Email sign-in responses do not expose Better Auth's session token to frontend JavaScript.
 
 Static application code, fonts, icons and the sign-in screen are public assets. All ledger data and mutations are behind server authentication. Public static assets can be served without Worker execution; `/api` and `/api/*` always invoke the Worker. CSP, no-referrer and anti-framing headers protect the app. Dynamic auth/ledger responses use `Cache-Control: no-store`.
 
@@ -43,7 +43,7 @@ Authorized redirect URIs:
 https://money-manager.meegonemad.qzz.io/api/auth/callback/google
 ```
 
-If Google's consent screen is in Testing mode, add the approved Gmail address as a test user. The app's own allowlist still applies independently of Google's test-user list.
+Google exempts identity-only sign-in (`openid`, `email`, `profile`) from the usual test-user list and seven-day authorization restrictions. The app's admin allowlist and client grants still apply independently. See [Google audience rules](https://support.google.com/cloud/answer/15549945?hl=en).
 
 ## Configuration and migrations
 

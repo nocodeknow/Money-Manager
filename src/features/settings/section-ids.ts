@@ -1,6 +1,7 @@
 export const settingsSectionIds = [
   "general",
   "security",
+  "clients",
   "accounts",
   "people",
   "categories",

@@ -1,3 +1,12 @@
+import {
+  clientIdentity,
+  clientSettings,
+  saveClient,
+  revokeClientSessions,
+  createClientInvite,
+  redeemClientInvite,
+  clientStatements,
+} from "./api/client-portal";
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { googleRedirect, INBOX_SCOPE, CONSENT_PATH } from "./auth/agent-oauth";
 import { authenticateOAuthAgent, verifiedConsent } from "./auth/agent-oauth-resource";
@@ -51,7 +60,15 @@ cloud.use("/api/*", async (c, next) => {
     c.req.path.includes("/.well-known/") ||
     c.req.path === "/api/agent/oauth/details" ||
     (c.req.path === "/api/agent/mcp" && !c.req.header("Authorization")?.startsWith("Bearer mmi_"));
-  c.set("auth", createMoneyManagerAuth(c.env.DB, settings, usesOAuth));
+  c.set(
+    "auth",
+    createMoneyManagerAuth(
+      c.env.DB,
+      settings,
+      usesOAuth,
+      async (email, method) => !!(await clientIdentity(c.env.DB, email, method)),
+    ),
+  );
   await next();
 });
 cloud.use("/api/auth/*", bodyLimit({ maxSize: 16 * 1024 }));
@@ -114,8 +131,13 @@ cloud.all("/api/auth/*", async (c) => {
     if (!schema.safeParse(input).success) return c.json({ error: "Invalid sign-in request." }, 400);
   }
   if (path === "/set-password") {
-    const session = await sessionFor(c, true);
-    if (!session) return c.json({ error: "Sign in with Google to register." }, 401);
+    const session = await sessionFor(c, true, true);
+    if (
+      !session ||
+      (!approvedIdentity(c.get("authSettings"), session.user) &&
+        !(await clientIdentity(c.env.DB, session.user.email, "password")))
+    )
+      return c.json({ error: "Sign in with an approved account to register." }, 401);
     if (session.user.passwordSet) return c.json({ error: "An app password has already been created." }, 409);
     const input = z.strictObject({ newPassword: z.string().min(12).max(128) }).safeParse(
       await c.req.raw
@@ -152,27 +174,115 @@ cloud.all("/api/auth/*", async (c) => {
   return response;
 });
 
-async function sessionFor(c: Context<CloudEnvironment>, fresh: boolean) {
+async function sessionFor(c: Context<CloudEnvironment>, fresh: boolean, clients = false) {
   const result = await c.get("auth").api.getSession({
     headers: c.req.raw.headers,
     query: { disableCookieCache: fresh },
     returnHeaders: true,
   });
+  // Owner reads retain their cache. Client access always checks the live session and assignment.
+  if (clients && !fresh && result.response && !approvedIdentity(c.get("authSettings"), result.response.user))
+    return sessionFor(c, true, true);
   // Persist refreshed cookies from server-side session checks.
   for (const cookie of result.headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
-  return result.response && approvedIdentity(c.get("authSettings"), result.response.user)
+  return result.response &&
+    (approvedIdentity(c.get("authSettings"), result.response.user) ||
+      (clients &&
+        result.response.user.emailVerified &&
+        (await clientIdentity(c.env.DB, result.response.user.email))))
     ? result.response
     : null;
 }
 cloud.get("/api/session", async (c) => {
-  const session = await sessionFor(c, false);
+  const session = await sessionFor(c, false, true);
   return c.json({
     mode: "cloud",
     configured: true,
     user: session
-      ? { name: session.user.name, email: session.user.email, passwordSet: session.user.passwordSet }
+      ? {
+          name: session.user.name,
+          email: session.user.email,
+          passwordSet: session.user.passwordSet,
+          role: approvedIdentity(c.get("authSettings"), session.user) ? "admin" : "client",
+        }
       : null,
   });
+});
+// Invitation secrets travel in the URL fragment and POST body, never in query strings.
+cloud.use("/api/portal/*", bodyLimit({ maxSize: 4096 }));
+cloud.post("/api/portal/register", async (c) => {
+  if (c.req.header("Content-Type")?.split(";")[0].trim() !== "application/json")
+    return c.json({ error: "Send an application/json request." }, 415);
+  // Persistent IP rate limiting precedes the expensive password hash.
+  const key = `portal:${c.req.header("cf-connecting-ip") ?? "unknown"}`;
+  const now = Date.now();
+  const rate = await c.env.DB.prepare(
+    `INSERT INTO auth_rate_limit(id,key,count,lastRequest) VALUES(?,?,1,?)
+    ON CONFLICT(key) DO UPDATE SET count=CASE WHEN lastRequest < ? THEN 1 ELSE count+1 END,
+    lastRequest=CASE WHEN lastRequest < ? THEN excluded.lastRequest ELSE lastRequest END RETURNING count`,
+  )
+    .bind(crypto.randomUUID(), key, now, now - 60000, now - 60000)
+    .first<{ count: number }>();
+  if (!rate || rate.count > 5) return c.json({ error: "Too many attempts. Try again in a minute." }, 429);
+  const input = z
+    .strictObject({ token: z.string().regex(/^[a-f0-9]{64}$/), password: z.string().min(12).max(128) })
+    .parse(await c.req.json());
+  await redeemClientInvite(c.env.DB, input.token, input.password, c.get("authSettings").approvedEmails);
+  return c.json({ success: true });
+});
+cloud.get("/api/portal/statements", async (c) => {
+  const session = await sessionFor(c, true, true);
+  if (!session) return c.json({ error: "Sign in to view your ledger." }, 401);
+  if (approvedIdentity(c.get("authSettings"), session.user))
+    return c.json({ error: "Use the admin ledger view." }, 403);
+  return c.json({ statements: await clientStatements(c.env.DB, session.user.email) });
+});
+cloud.use("/api/clients/*", bodyLimit({ maxSize: 16 * 1024 }));
+cloud.use("/api/clients", bodyLimit({ maxSize: 16 * 1024 }));
+cloud.use("/api/clients", async (c, next) => {
+  if (!(await sessionFor(c, true))) return c.json({ error: "Admin access required." }, 403);
+  await next();
+});
+cloud.use("/api/clients/*", async (c, next) => {
+  if (!(await sessionFor(c, true))) return c.json({ error: "Admin access required." }, 403);
+  await next();
+});
+cloud.get("/api/clients", async (c) => c.json(await clientSettings(c.env.DB)));
+cloud.post("/api/clients", async (c) => {
+  await saveClient(
+    c.env.DB,
+    crypto.randomUUID(),
+    await c.req.json(),
+    c.get("authSettings").approvedEmails,
+    true,
+  );
+  return c.json(await clientSettings(c.env.DB), 201);
+});
+cloud.put("/api/clients/:id", async (c) => {
+  await saveClient(
+    c.env.DB,
+    c.req.param("id"),
+    await c.req.json(),
+    c.get("authSettings").approvedEmails,
+    false,
+  );
+  return c.json(await clientSettings(c.env.DB));
+});
+cloud.post("/api/clients/:id/invite", async (c) => {
+  const invite = await createClientInvite(c.env.DB, c.req.param("id"));
+  return c.json({
+    url: `${c.get("authSettings").baseURL}/portal#invite=${invite.token}`,
+    expiresAt: invite.expiresAt,
+  });
+});
+cloud.post("/api/clients/:id/sign-out", async (c) => {
+  await revokeClientSessions(c.env.DB, c.req.param("id"));
+  return c.json({ success: true });
+});
+cloud.delete("/api/clients/:id", async (c) => {
+  await revokeClientSessions(c.env.DB, c.req.param("id"));
+  await c.env.DB.prepare("DELETE FROM portal_clients WHERE id = ?").bind(c.req.param("id")).run();
+  return c.body(null, 204);
 });
 // Agent credentials are accepted only on dedicated ingestion adapters, never on ledger/browser APIs.
 cloud.use(
