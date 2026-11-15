@@ -13,13 +13,12 @@ function setup(repository = memoryRepository()) {
   );
   return { ...view, repository, user: userEvent.setup() };
 }
-it("enables agent imports by default without changing the manual method", async () => {
-  const { repository, user } = setup();
+it("enables agent imports by default and allows pausing", async () => {
+  const { user } = setup();
   const toggle = await screen.findByRole("switch", { name: "Agent import" });
   expect(toggle).toHaveAttribute("aria-checked", "true");
   await user.click(toggle);
   await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
-  expect((await repository.loadImportSettings()).enabledMethods).toEqual(["local-json"]);
 });
 it("shows the created token once and requires confirmation to revoke a named credential", async () => {
   const { repository, user } = setup();

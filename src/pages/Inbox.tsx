@@ -1,7 +1,7 @@
 import { Combobox } from "../components/ui/combobox";
-import { Inbox, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Inbox, Search, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { inboxJsonSchema, type InboxJson, type ImportSettings, type InboxItem } from "../../shared/inbox";
+import type { InboxItem } from "../../shared/inbox";
 import type { TxType } from "../types";
 import {
   AccountChip,
@@ -21,14 +21,9 @@ import { useNotifications } from "../providers/notifications";
 import { useLedgerStore } from "../store";
 
 export default function InboxPage() {
-  const { state, loadInbox, syncInbox, discardInbox, clearInbox, loadImportSettings } = useLedgerStore();
+  const { state, loadInbox, discardInbox, clearInbox } = useLedgerStore();
   const { openReview } = useDialogs();
   const toast = useNotifications();
-  const [importSettings, setImportSettings] = useState<ImportSettings | null>(null);
-  const [settingsError, setSettingsError] = useState("");
-  const [syncing, setSyncing] = useState(false);
-  const syncRef = useRef(false);
-  const fileRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<InboxItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -42,19 +37,6 @@ export default function InboxPage() {
   const submitting = useRef(false);
   useEffect(() => {
     let active = true;
-    void loadImportSettings()
-      .then((settings) => {
-        if (active) {
-          setImportSettings(settings);
-          setSettingsError("");
-        }
-      })
-      .catch((failure: unknown) => {
-        if (active) {
-          setImportSettings(null);
-          setSettingsError(failure instanceof Error ? failure.message : "Could not load import methods.");
-        }
-      });
     void loadInbox()
       .then((rows) => {
         if (active) {
@@ -72,32 +54,10 @@ export default function InboxPage() {
     return () => {
       active = false;
     };
-  }, [loadInbox, loadImportSettings, attempt]);
+  }, [loadInbox, attempt]);
   const refresh = () => {
     setLoading(true);
     setAttempt((value) => value + 1);
-  };
-  const sync = async (input?: InboxJson) => {
-    if (syncRef.current || submitting.current) return;
-    syncRef.current = true;
-    setSyncing(true);
-    try {
-      const result = await syncInbox(input);
-      toast(
-        result.alreadyImported
-          ? "All entries have already been imported"
-          : result.imported
-            ? `${result.imported} entries imported`
-            : "No entries to import",
-        "success",
-      );
-      refresh();
-    } catch (failure) {
-      toast(failure instanceof Error ? failure.message : "Could not import entries.", "error");
-    } finally {
-      syncRef.current = false;
-      setSyncing(false);
-    }
   };
   const remove = async () => {
     if (!discarding || submitting.current) return;
@@ -117,7 +77,7 @@ export default function InboxPage() {
     }
   };
   const removeAll = async () => {
-    if (submitting.current || syncRef.current) return;
+    if (submitting.current) return;
     submitting.current = true;
     setBusy(true);
     setDiscardError("");
@@ -151,18 +111,13 @@ export default function InboxPage() {
         title="Review inbox"
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              loading={loading}
-              disabled={syncing || busy || clearingAll}
-              onClick={refresh}
-            >
+            <Button variant="secondary" loading={loading} disabled={busy || clearingAll} onClick={refresh}>
               Refresh
             </Button>
             <Button
               variant="danger"
               icon={Trash2}
-              disabled={loading || syncing || busy}
+              disabled={loading || busy}
               onClick={() => {
                 setDiscardError("");
                 setClearingAll(true);
@@ -170,60 +125,9 @@ export default function InboxPage() {
             >
               <span className="text-danger-action-foreground">Clear all</span>
             </Button>
-            <Button
-              icon={RefreshCw}
-              loading={syncing}
-              disabled={busy || clearingAll || !importSettings?.enabledMethods.length}
-              onClick={() => {
-                if (importSettings?.enabledMethods[0] === "local-json") fileRef.current?.click();
-                else void sync();
-              }}
-            >
-              {importSettings?.enabledMethods[0] === "google-sheets"
-                ? "Sync from Sheets"
-                : "Choose JSON file"}
-            </Button>
           </div>
         }
       />
-      <input
-        ref={fileRef}
-        type="file"
-        accept=".json,application/json"
-        aria-label="Choose Inbox JSON file"
-        className="hidden"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (!file || syncRef.current || submitting.current) return;
-          if (file.size > 65536) {
-            toast("JSON exceeds the 64 KiB import limit.", "error");
-            return;
-          }
-          void file
-            .text()
-            .then((text) => {
-              let input: unknown;
-              try {
-                input = JSON.parse(text);
-              } catch {
-                throw new Error("Choose a valid JSON file. Nothing was imported.");
-              }
-              const parsed = inboxJsonSchema.safeParse(input);
-              if (!parsed.success)
-                throw new Error("Choose a supported Inbox JSON file. Nothing was imported.");
-              return sync(parsed.data);
-            })
-            .catch((failure: unknown) =>
-              toast(failure instanceof Error ? failure.message : "Could not read file.", "error"),
-            );
-        }}
-      />
-      {settingsError && (
-        <p role="alert" className="mb-4 text-sm text-red-11">
-          {settingsError}
-        </p>
-      )}
       <Card>
         <CardHeader
           title={
@@ -383,8 +287,7 @@ export default function InboxPage() {
           }
         >
           <p className="text-sm text-sand-11">
-            Remove all pending entries and reset Sheet import history? Approved transactions stay in your
-            ledger. This cannot be undone.
+            Remove all pending entries? Approved transactions stay in your ledger. This cannot be undone.
           </p>
           {discardError && (
             <p role="alert" className="mt-3 text-sm text-red-11">

@@ -1,6 +1,6 @@
 import { env } from "./runtime";
 import { beforeEach, expect, it } from "vitest";
-import { ingestInbox } from "../api/inbox";
+import { ingestInbox } from "./seed-inbox";
 import { ApiError } from "../api/errors";
 import app from "../index";
 import { bootstrapLocalDatabase } from "../db/bootstrap";
@@ -53,24 +53,11 @@ beforeEach(async () => {
 it("retires the push endpoint", async () => {
   expect((await request("/inbox/ingest", "POST", {})).status).toBe(404);
 });
-it("imports pending entries without changing the ledger and skips a repeated snapshot", async () => {
-  const before = await loadSnapshot(env.DB);
-  expect(await ingestInbox(env.DB, { version: 1, entries: [entry] }, "snapshot")).toEqual({
-    imported: 1,
-    alreadyImported: false,
-  });
-  expect(await ingestInbox(env.DB, { version: 1, entries: [entry] }, "snapshot")).toEqual({
-    imported: 0,
-    alreadyImported: true,
-  });
-  expect(await pending()).toHaveLength(1);
-  expect(await loadSnapshot(env.DB)).toEqual(before);
-  await request(`/inbox/${(await pending())[0].id}`, "DELETE");
-  expect(await ingestInbox(env.DB, { version: 1, entries: [entry] }, "snapshot")).toEqual({
-    imported: 0,
-    alreadyImported: true,
-  });
-  expect(await pending()).toHaveLength(0);
+it("removes the legacy import endpoints", async () => {
+  expect((await request("/import-settings")).status).toBe(404);
+  expect((await request("/import-settings", "PUT", { enabledMethods: ["local-json"] })).status).toBe(404);
+  expect((await request("/inbox/sync", "POST", { version: 1, entries: [entry] })).status).toBe(404);
+  expect(await pending()).toEqual([]);
 });
 it("rejects a whole submission for any invalid row or unknown/archived account", async () => {
   for (const invalid of [
@@ -225,37 +212,11 @@ it("approves a person-paid expense with an empty description and excludes the so
   expect(backup.data.transactions.find((t) => t.id === tx.id)?.description).toBe("");
   expect((await previewRestore(env.DB, backup)).revision).toBeDefined();
 });
-it("clears all pending entries and receipts atomically, allowing the same sheet to import again", async () => {
+it("clears pending entries without changing the ledger", async () => {
   const before = await loadSnapshot(env.DB);
-  await ingestInbox(
-    env.DB,
-    { version: 1, entries: [entry, { ...entry, narration: "Second entry" }] },
-    "same-sheet",
-  );
+  await ingestInbox(env.DB, { version: 1, entries: [entry, { ...entry, narration: "Second entry" }] });
   expect((await request("/inbox", "DELETE")).status).toBe(204);
   expect(await pending()).toEqual([]);
-  expect((await env.DB.prepare("SELECT * FROM inbox_sheet_receipts").all()).results).toEqual([]);
   expect(await loadSnapshot(env.DB)).toEqual(before);
-  expect(await ingestInbox(env.DB, { version: 1, entries: [entry] }, "same-sheet")).toEqual({
-    imported: 1,
-    alreadyImported: false,
-  });
-  await request(`/inbox/${(await pending())[0].id}`, "DELETE");
-  // Even an empty Inbox can reset import history.
   expect((await request("/inbox", "DELETE")).status).toBe(204);
-  expect(await ingestInbox(env.DB, { version: 1, entries: [entry] }, "same-sheet")).toMatchObject({
-    imported: 1,
-  });
-});
-it("keeps pending entries and sync history intact if clearing fails", async () => {
-  await ingestInbox(env.DB, { version: 1, entries: [entry] }, "same-sheet");
-  const before = await pending();
-  await env.DB.exec(
-    "CREATE TRIGGER reject_receipt_clear BEFORE DELETE ON inbox_sheet_receipts BEGIN SELECT RAISE(ABORT, 'Test rejection'); END;",
-  );
-  expect((await request("/inbox", "DELETE")).status).toBe(500);
-  expect(await pending()).toEqual(before);
-  expect(await ingestInbox(env.DB, { version: 1, entries: [entry] }, "same-sheet")).toMatchObject({
-    alreadyImported: true,
-  });
 });

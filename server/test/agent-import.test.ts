@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { SqliteDatabase } from "../db/sqlite";
-import { ingestInbox } from "../api/inbox";
+import { ingestInbox } from "./seed-inbox";
 import { beforeEach, expect, it, vi } from "vitest";
 import { env } from "./runtime";
 import { bootstrapLocalDatabase } from "../db/bootstrap";
@@ -144,9 +144,6 @@ it("allows empty successful checks, pauses agent imports independently and bound
   await expect(authenticateAgent(env.DB, `Bearer ${credential.token}`, emails)).rejects.toMatchObject({
     status: 403,
   });
-  expect(
-    (await env.DB.prepare("SELECT enabled_methods FROM import_preferences").first())?.enabled_methods,
-  ).toBe('["local-json"]');
   await setAgentEnabled(env.DB, true);
   const clock = vi.spyOn(Date, "now").mockReturnValue(1794700800000);
   try {
@@ -225,6 +222,17 @@ it("adds agent imports to the previous schema without changing manual settings, 
       await prior.prepare("SELECT enabled_methods FROM import_preferences").first("enabled_methods"),
     ).toBe('["google-sheets"]');
     expect(await getAgentSettings(prior)).toMatchObject({ enabled: true, credentials: [] });
+    prior.connection.exec(readFileSync(directory + "0016_stormy_khan.sql", "utf8"));
+    expect(await loadSnapshot(prior)).toEqual(before);
+    expect(await listInbox(prior)).toEqual(pending);
+    expect(await getAgentSettings(prior)).toMatchObject({ enabled: true, credentials: [] });
+    expect(
+      prior.connection
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('import_preferences', 'inbox_local_receipts', 'inbox_sheet_receipts')",
+        )
+        .all(),
+    ).toEqual([]);
     expect(prior.connection.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     prior.close();

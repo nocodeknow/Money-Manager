@@ -70,39 +70,13 @@ it("loads the complete ledger on D1 without caching financial responses", async 
   expect((await request("/api/missing", "GET", undefined, { Accept: "text/html" })).status).toBe(404);
 });
 
-it("supports cloud JSON imports and rejects invalid, oversized and cross-origin writes", async () => {
-  const settings = await (await request("/api/import-settings")).json();
-  expect(settings).toMatchObject({ enabledMethods: ["local-json"] });
-  expect(settings).not.toHaveProperty("localPath");
-  expect(settings).not.toHaveProperty("localJsonUpload");
-  const input = {
-    version: 1,
-    entries: [
-      {
-        id: "test-1",
-        date: "2026-09-29",
-        amount: 10,
-        account: "HDFC",
-        direction: "debit",
-        narration: "Synthetic import",
-      },
-    ],
-  };
-  expect((await request("/api/inbox/sync", "POST", input)).status).toBe(200);
-  expect(
-    (
-      await request("/api/inbox/sync", "POST", {
-        version: 1,
-        entries: [{ ...input.entries[0], account: "Missing" }],
-      })
-    ).status,
-  ).toBe(400);
-  expect((await request("/api/inbox/sync", "POST", {})).status).toBe(400);
-  expect((await request("/api/inbox/sync", "POST", input, { Origin: "https://other.test" })).status).toBe(
-    403,
+it("removes manual import endpoints on D1", async () => {
+  expect((await request("/api/import-settings")).status).toBe(404);
+  expect((await request("/api/import-settings", "PUT", { enabledMethods: ["google-sheets"] })).status).toBe(
+    404,
   );
-  expect((await request("/api/inbox/sync", "POST", { text: "x".repeat(65537) })).status).toBe(413);
-  expect(await db.prepare("SELECT count(*) AS n FROM inbox_entries").first("n")).toBe(1);
+  expect((await request("/api/inbox/sync", "POST", { version: 1, entries: [] })).status).toBe(404);
+  expect(await db.prepare("SELECT count(*) AS n FROM inbox_entries").first("n")).toBe(0);
 });
 
 it("rolls back the whole financial batch when a final posting fails", async () => {

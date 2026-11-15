@@ -26,7 +26,7 @@ const sections: {
   { id: "categories", label: "Categories", group: "Ledger", icon: Tags, panel: CategorySettings },
   {
     id: "imports",
-    label: "Import methods",
+    label: "Agent imports",
     group: "Data",
     icon: SlidersHorizontal,
     panel: ImportMethodsCard,

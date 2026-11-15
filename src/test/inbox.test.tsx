@@ -157,41 +157,12 @@ function renderInbox(repository = memoryRepository([item])) {
   );
   return { repository, user: userEvent.setup() };
 }
-it("uploads a cloud Inbox file and rejects malformed or oversized files before sending", async () => {
-  const repository = memoryRepository();
-  vi.spyOn(repository, "loadImportSettings").mockResolvedValue({
-    enabledMethods: ["local-json"],
-    sheetsConfigured: false,
-  });
-  const sync = vi.spyOn(repository, "syncInbox");
-  renderInbox(repository);
-  await screen.findByRole("button", { name: "Choose JSON file" });
-  const input = screen.getByLabelText("Choose Inbox JSON file");
-  const payload = {
-    version: 1,
-    entries: [
-      {
-        id: "row-1",
-        date: "2026-10-03",
-        amount: 10,
-        account: "HDFC",
-        direction: "debit",
-        narration: "Uploaded entry",
-      },
-    ],
-  };
-  const file = new File([JSON.stringify(payload)], "inbox.json", { type: "application/json" });
-  Object.defineProperty(file, "text", { value: async () => JSON.stringify(payload) });
-  fireEvent.change(input, { target: { files: [file] } });
-  await waitFor(() => expect(sync).toHaveBeenCalledWith(payload));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Choose JSON file" })).not.toBeDisabled());
-  const malformed = new File(["{"], "bad.json", { type: "application/json" });
-  Object.defineProperty(malformed, "text", { value: async () => "{" });
-  fireEvent.change(input, { target: { files: [malformed] } });
-  await screen.findByText("Choose a valid JSON file. Nothing was imported.");
-  fireEvent.change(input, { target: { files: [new File(["x".repeat(65537)], "large.json")] } });
-  await screen.findByText("JSON exceeds the 64 KiB import limit.");
-  expect(sync).toHaveBeenCalledTimes(1);
+it("offers review and refresh without manual import controls", async () => {
+  renderInbox();
+  await screen.findByRole("table");
+  expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+  expect(screen.queryByLabelText("Choose Inbox JSON file")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Choose JSON|Sync from Sheets/ })).toBeNull();
 });
 it("clears all entries after confirmation, including filtered entries, and allows reset when empty", async () => {
   const { repository, user } = renderInbox();
@@ -211,7 +182,6 @@ it("clears all entries after confirmation, including filtered entries, and allow
   expect(await repository.loadSnapshot()).toEqual(before);
   expect(screen.getByRole("textbox", { name: "Search Inbox" })).toHaveValue("");
   expect(screen.getByRole("button", { name: "Clear all" })).not.toBeDisabled();
-  expect(screen.getByRole("button", { name: "Choose JSON file" })).not.toBeDisabled();
 });
 it("keeps entries and confirmation available when clearing fails", async () => {
   const { repository, user } = renderInbox();

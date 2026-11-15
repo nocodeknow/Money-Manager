@@ -54,7 +54,7 @@ Automatic full SQLite backups run at startup and every 24 hours while the server
 
 Manual ledger JSON restore validates complete records, references, money and dates before writing. Review returns current counts/revision. Replacement requires acknowledgement and typed confirmation; an atomic revision guard prevents stale review races. A restore receipt makes retries safe after an uncertain response and refuses replay over subsequent edits. Bulk inserts use bounded bound JSON chunks. Any late trigger failure rolls back the entire replacement. Restoring clears pending Inbox hints and retains existing sync receipts.
 
-File and row limits remain 8 MiB, 2,000 records per ledger group, 20,000 entries and 100,000 allocations. Full SQLite backups include pending Inbox and migration history; ledger JSON does not. See [Inbox setup](inbox.md) for the optional existing Google Sheets integration.
+File and row limits remain 8 MiB, 2,000 records per ledger group, 20,000 entries and 100,000 allocations. Full SQLite backups include pending Inbox and migration history; ledger JSON does not. See [Inbox setup](inbox.md) for agent delivery and review.
 
 ## Verification
 

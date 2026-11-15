@@ -5,7 +5,6 @@ import {
   type AgentCredentialCreated,
 } from "../../shared/agent-import";
 import { AUTH_REQUIRED_EVENT } from "../lib/auth-client";
-import type { InboxJson } from "../../shared/inbox";
 import {
   checkpointPageSchema,
   checkpointWarningSchema,
@@ -13,17 +12,9 @@ import {
   type CheckpointWrite,
 } from "../../shared/checkpoints";
 import { confirmCheckpoint, CHECKPOINT_CHANGED_EVENT } from "../lib/checkpoint-confirmation";
-import {
-  importSettingsSchema,
-  importPreferencesSchema,
-  type ImportSettings,
-  type ImportPreferences,
-} from "../../shared/inbox";
 import { historyPageSchema, type HistoryPage } from "../../shared/history";
 import {
   inboxResponseSchema,
-  inboxSyncResponseSchema,
-  type InboxSyncResult,
   type InboxItem,
 } from "../../shared/inbox";
 import {
@@ -60,13 +51,10 @@ export interface FrontendRepository {
   loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
   undoTransactionChange: (id: number) => Promise<AppState>;
   loadInbox: () => Promise<InboxItem[]>;
-  syncInbox: (input?: InboxJson) => Promise<InboxSyncResult>;
-  loadImportSettings: () => Promise<ImportSettings>;
   loadAgentSettings: () => Promise<AgentSettings>;
   setAgentEnabled: (enabled: boolean) => Promise<AgentSettings>;
   createAgentCredential: (name: string) => Promise<AgentCredentialCreated>;
   revokeAgentCredential: (id: string) => Promise<void>;
-  saveImportSettings: (preferences: ImportPreferences) => Promise<ImportSettings>;
   approveInbox: (id: string, transaction: Transaction) => Promise<Transaction>;
   discardInbox: (id: string) => Promise<void>;
   clearInbox: () => Promise<void>;
@@ -179,7 +167,6 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
       if (!parsed.success) throw new Error("The ledger returned an invalid snapshot. Please retry.");
       return parsed.data;
     },
-    loadImportSettings: async () => importSettingsSchema.parse(await request("/import-settings")),
     loadAgentSettings: async () => agentSettingsSchema.parse(await request("/agent-import/settings")),
     setAgentEnabled: async (enabled) =>
       agentSettingsSchema.parse(await request("/agent-import/settings", "PUT", { enabled })),
@@ -187,12 +174,6 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
       agentCredentialCreatedSchema.parse(await request("/agent-import/credentials", "POST", { name })),
     revokeAgentCredential: async (id) =>
       request<void>(`/agent-import/credentials/${encodeURIComponent(id)}`, "DELETE"),
-    saveImportSettings: async (preferences) =>
-      importSettingsSchema.parse(
-        await request("/import-settings", "PUT", importPreferencesSchema.parse(preferences)),
-      ),
-    syncInbox: async (input) =>
-      inboxSyncResponseSchema.parse(await request("/inbox/sync", "POST", input ?? {})),
     loadInbox: async () => inboxResponseSchema.parse(await request("/inbox")),
     approveInbox: async (id, tx) =>
       transactionResponseSchema.parse(

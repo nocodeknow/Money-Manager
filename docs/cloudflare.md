@@ -26,7 +26,7 @@ npm run build
 npm run cloud:dry-run
 ```
 
-`test:cloud` runs inside Workers with local D1 bindings and no remote bindings. It covers SQL migrations, full SQL imports, API responses, JSON uploads, transaction rollback, retries, reconciliation protection and ledger restore. It also verifies server-side private access. These tests do not use production data. `npm run check` includes the cloud tests.
+`test:cloud` runs inside Workers with local D1 bindings and no remote bindings. It covers SQL migrations, full SQL imports, API responses, agent delivery, transaction rollback, retries, reconciliation protection and ledger restore. It also verifies server-side private access. These tests do not use production data. `npm run check` includes the cloud tests.
 
 `npm ci` generates the ignored `cloudflare-bindings.d.ts` automatically. `cloud:types` uses the empty `.env.cloudflare.example` file so generated types do not depend on laptop-only settings. `cloud:dev` runs a laptop-only simulated Worker at `127.0.0.1:46384`; configure its canonical URL and development credentials before attempting local Google sign-in. Missing auth configuration denies API access. The existing Node/Vite development commands continue to work normally.
 
@@ -74,7 +74,7 @@ Cloud Inbox keeps the existing Local JSON method, with **Choose JSON file** in p
 
 Local hosting continues to read the configured laptop file. Cloud hosting cannot watch or read that file. An unattended agent-to-cloud ingestion integration is not configured in this rollout.
 
-Google Sheets sync remains supported. Configure `INBOX_SHEET_URL` as a Worker secret on the live Worker when required. `.env` is not deployed as Worker secrets. Do not commit the real Sheets URL, credentials or financial exports.
+Agent delivery is the only import method. The legacy `INBOX_SHEET_URL` secret is no longer read and can be removed from existing deployments. Do not commit credentials or financial exports.
 
 ## Backups and operations
 
