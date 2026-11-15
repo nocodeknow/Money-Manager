@@ -22,7 +22,7 @@ it("shows scope and callback before approval and preserves the signed request on
   render(<AgentConsent />);
   const allow = await screen.findByRole("button", { name: "Allow Inbox delivery" });
   expect(fetcher).toHaveBeenCalledTimes(1);
-  expect(screen.getByText(/cannot read your ledger/)).toBeInTheDocument();
+  expect(screen.getByText(/cannot read balances or transactions/)).toBeInTheDocument();
   fireEvent.click(allow);
   await screen.findByRole("alert");
   expect(fetcher).toHaveBeenLastCalledWith(

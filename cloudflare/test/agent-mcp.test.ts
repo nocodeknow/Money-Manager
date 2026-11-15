@@ -74,13 +74,16 @@ beforeEach(async () => {
   credentialId = credential.credential.id;
 });
 
-it("connects with the official MCP client, discovers one scoped tool and delivers duplicate-safe entries", async () => {
+it("connects with the official MCP client, discovers scoped tools and delivers duplicate-safe entries", async () => {
   const before = await loadSnapshot(db);
   const client = await connect();
   try {
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["submit_inbox_entries"]);
-    expect(tools[0].annotations).toMatchObject({ readOnlyHint: false, idempotentHint: true });
+    expect(tools.map((tool) => tool.name)).toEqual(["how_to_instructions", "submit_inbox_entries"]);
+    expect(tools.find((tool) => tool.name === "submit_inbox_entries")?.annotations).toMatchObject({
+      readOnlyHint: false,
+      idempotentHint: true,
+    });
     const first = await client.callTool({ name: "submit_inbox_entries", arguments: input });
     expect(first.isError).not.toBe(true);
     const receipt = agentReceiptSchema.parse(first.structuredContent);
@@ -173,4 +176,39 @@ it("preserves canonical-host/origin protections and bounds the MCP envelope", as
   ).toBe(401);
   await setAgentEnabled(db, false);
   expect((await rpc({})).status).toBe(403);
+});
+
+it("returns brief current instructions and refreshes exact active ledger names without exposing ledger data", async () => {
+  const client = await connect();
+  try {
+    const before = await loadSnapshot(db);
+    const { tools } = await client.listTools();
+    expect(tools.find((tool) => tool.name === "how_to_instructions")?.annotations?.readOnlyHint).toBe(true);
+    const response = await client.callTool({ name: "how_to_instructions", arguments: {} });
+    expect(response.isError).not.toBe(true);
+    const result = response.structuredContent as { revision: string; instructions: string };
+    expect(result.instructions).toContain('Banks: "HDFC", "Kotak", "IDFC"');
+    expect(result.instructions).toContain('Wallets and gift cards: "Gift card"');
+    expect(result.instructions).toContain("submit_inbox_entries");
+    expect(result.instructions).not.toContain("openingBalance");
+    expect(result.instructions).not.toContain("Friends");
+    expect(await loadSnapshot(db)).toEqual(before);
+    const example = result.instructions
+      .split("## Submission format (example only)\n\n")[1]
+      .split("\n\n## Footnotes")[0];
+    const { agentSubmissionSchema } = await import("../../shared/agent-import");
+    expect(agentSubmissionSchema.safeParse(JSON.parse(example)).success).toBe(true);
+    expect(await db.prepare("SELECT count(*) AS n FROM inbox_entries").first("n")).toBe(0);
+    await db.prepare("UPDATE ledgers SET name = 'Renamed Bank' WHERE id = 'acc_hdfc'").run();
+    await db.prepare("UPDATE ledgers SET archived = 1 WHERE id = 'acc_kotak'").run();
+    const fresh = (await client.callTool({ name: "how_to_instructions", arguments: {} }))
+      .structuredContent as { revision: string; instructions: string };
+    expect(fresh.instructions).toContain('"Renamed Bank"');
+    expect(fresh.instructions).not.toContain('"Kotak"');
+    expect(fresh.revision).not.toBe(result.revision);
+  } finally {
+    await db.prepare("UPDATE ledgers SET name = 'HDFC' WHERE id = 'acc_hdfc'").run();
+    await db.prepare("UPDATE ledgers SET archived = 0 WHERE id = 'acc_kotak'").run();
+    await client.close();
+  }
 });
