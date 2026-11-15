@@ -3,7 +3,7 @@ import { ShieldCheck } from "lucide-react";
 import { cn } from "../../utils/cn";
 import { Link } from "@tanstack/react-router";
 import type { CheckpointPage } from "../../../shared/checkpoints";
-import { Button, Modal } from "../../components/ui";
+import { Button, Modal, Switch } from "../../components/ui";
 import { DatePicker } from "../../components/ui/date-picker";
 import { SettingsSection } from "../settings/settings-section";
 import { CheckpointBalanceChecklist } from "./checkpoint-balance-checklist";
@@ -132,7 +132,6 @@ export function CheckpointsCard() {
   const [reviewReset, setReviewReset] = useState(0);
   const requestId = useRef(crypto.randomUUID());
   const validCheckpoints = page?.checkpoints.filter((c) => !c.invalidatedAt) ?? [];
-  const rolledBackCheckpoints = page?.checkpoints.filter((c) => c.invalidatedAt) ?? [];
   const current = validCheckpoints[0];
   const acknowledged = acknowledgement?.snapshot === state && acknowledgement.revision === page?.revision;
   const save = async () => {
@@ -246,37 +245,25 @@ export function CheckpointsCard() {
             Refresh checkpoints
           </Button>
         </div>
-        <div className="border-t border-sand-5 pt-4">
+        <section aria-label="Checkpoint history" className="border-t border-sand-5 pt-4">
           <div className="mb-2 flex items-center justify-between gap-4">
             <h3 className="text-sm font-medium">Checkpoint history</h3>
-            <Button
-              size="sm"
-              disabled={!page || !rolledBackCheckpoints.length}
-              aria-haspopup="dialog"
-              aria-expanded={showRollbacks}
-              onClick={() => setShowRollbacks((shown) => !shown)}
-            >
-              Show rolled-back checkpoints
-            </Button>
+            <Switch
+              label="Show rolled-back checkpoints"
+              checked={showRollbacks}
+              disabled={!page}
+              onCheckedChange={setShowRollbacks}
+            />
           </div>
           <CheckpointHistory
-            checkpoints={validCheckpoints}
+            checkpoints={showRollbacks ? (page?.checkpoints ?? []) : validCheckpoints}
             currentId={current?.id}
-            emptyMessage={page?.checkpoints.length ? "No valid checkpoints." : "No checkpoints yet."}
+            emptyMessage={
+              !showRollbacks && page?.checkpoints.length ? "No valid checkpoints." : "No checkpoints yet."
+            }
           />
-        </div>
+        </section>
       </div>
-      {showRollbacks && (
-        <Modal
-          title="Rolled-back checkpoints"
-          width="max-w-3xl"
-          scrollBody
-          onClose={() => setShowRollbacks(false)}
-          footer={<Button onClick={() => setShowRollbacks(false)}>Hide rolled-back checkpoints</Button>}
-        >
-          <CheckpointHistory checkpoints={rolledBackCheckpoints} emptyMessage="No rolled-back checkpoints." />
-        </Modal>
-      )}
     </SettingsSection>
   );
 }
