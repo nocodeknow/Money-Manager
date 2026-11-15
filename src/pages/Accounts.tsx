@@ -91,15 +91,28 @@ export default function Accounts() {
 
       <div className="mb-5">
         <MetricGrid>
-          <MetricCard label="Net worth" value={inr(nw.net)} tone="teal" icon={PiggyBank} />
-          <MetricCard label="Accounts & cash" value={inr(nw.accounts)} icon={Wallet} />
           <MetricCard
+            className="min-h-0"
+            label="Net worth"
+            value={inr(nw.net)}
+            tone="teal"
+            icon={PiggyBank}
+          />
+          <MetricCard className="min-h-0" label="Accounts & cash" value={inr(nw.accounts)} icon={Wallet} />
+          <MetricCard
+            className="min-h-0"
             label="Owed to you"
             value={`+${inr(nw.receivables)}`}
             tone="jade"
             icon={ArrowDownLeft}
           />
-          <MetricCard label="You owe" value={`−${inr(nw.payables)}`} tone="red" icon={ArrowUpRight} />
+          <MetricCard
+            className="min-h-0"
+            label="You owe"
+            value={`−${inr(nw.payables)}`}
+            tone="red"
+            icon={ArrowUpRight}
+          />
         </MetricGrid>
       </div>
 
