@@ -29,3 +29,9 @@ Future code deployments must preserve D1 data. Never rerun the initial full SQL 
 ## Single live deployment — 13 November 2026
 
 The owner chose local testing followed by direct deployment from `main`, with no staging cloud app or separate release branch. The `local` Wrangler environment simulates Workers/D1 on the laptop using placeholder database IDs and remote bindings disabled. Preserve the live D1 database and auth secrets. A verified export of the retired test database was saved under ignored `private/backups/cloudflare/` before retirement. The independent production backup task above remains deferred and open.
+
+## Gemini OAuth activation — 15 November 2026
+
+The deployed MCP code initially advertised OAuth registration while production was still missing the agent and OAuth provider tables. Live D1 inspection confirmed the missing `oauthClient` table. After a verified full SQL export and a migration rehearsal on its restored copy (all 20 existing table manifests unchanged; integrity and foreign-key checks passed), applied ledger migration `0015_agent_inbox_imports.sql` through `DB` and auth migration `0003_agent_oauth.sql` through `AUTH_DB` to `money-manager-production`.
+
+Recovery artifacts are under ignored `private/backups/cloudflare/production-2026-11-15T06-35-36.352Z.sql*`. A live OAuth registration smoke test returned HTTP 201; its temporary diagnostic client was removed immediately. No diagnostic Inbox entries or ledger transactions were posted. The owner should discard the failed Gemini connection attempt and reconnect with the MCP URL, leaving Client ID and Client secret blank. Actual Gemini sign-in/consent and scheduled delivery still need owner verification. The deferred off-device backup schedule remains open.
