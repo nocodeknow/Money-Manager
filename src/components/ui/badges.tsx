@@ -26,7 +26,7 @@ import {
 import { type ReactNode } from "react";
 import { inr } from "../../lib/format";
 import type { Account, AccountKind, Category, TxType } from "../../types";
-import { accountIconSource } from "../../lib/account-icons";
+import { accountDarkIconSource, accountIconSource } from "../../lib/account-icons";
 import { categoryIconSource } from "../../lib/category-icons";
 import { cn } from "../../utils/cn";
 
@@ -165,6 +165,7 @@ export function AccountChip({
 }) {
   const Icon = accountIcons[kind];
   const artwork = account ? accountIconSource(account) : undefined;
+  const darkArtwork = artwork ? accountDarkIconSource(artwork) : undefined;
   return (
     <span
       className={cn(
@@ -174,7 +175,24 @@ export function AccountChip({
       )}
     >
       {artwork ? (
-        <img src={artwork} alt="" aria-hidden draggable={false} className="size-[72%] object-contain" />
+        <>
+          <img
+            src={artwork}
+            alt=""
+            aria-hidden
+            draggable={false}
+            className={cn("size-[72%] object-contain", darkArtwork && "account-artwork-light")}
+          />
+          {darkArtwork && (
+            <img
+              src={darkArtwork}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="account-artwork-dark size-[72%] object-contain"
+            />
+          )}
+        </>
       ) : (
         <Icon className="size-[18px]" aria-hidden />
       )}
