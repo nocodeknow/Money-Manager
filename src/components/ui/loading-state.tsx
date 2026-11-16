@@ -8,21 +8,40 @@ export function LoadingState({
   label?: string;
   fullScreen?: boolean;
 }) {
-  const content = (
+  if (fullScreen) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-sand-1 p-8 text-sand-12">
+        <div role="status" aria-live="polite" className="initial-loading">
+          <div className="initial-loading-art" aria-hidden="true">
+            <div className="initial-loading-ground" />
+            <div className="initial-loading-book">
+              <div className="initial-loading-page initial-loading-page-back" />
+              <div className="initial-loading-page initial-loading-page-front" />
+              <div className="initial-loading-cover">
+                <img src={logo} alt="" width={58} height={58} />
+                <div className="initial-loading-cover-lines" />
+              </div>
+            </div>
+          </div>
+          <p className="initial-loading-title">{label}</p>
+          <p className="initial-loading-caption">A little order for your money.</p>
+          <div className="initial-loading-activity" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return (
     <div role="status" aria-live="polite" className="flex flex-col items-center gap-5 text-center">
-      {fullScreen && <img src={logo} alt="" className="size-12 rounded-xl" />}
       <div aria-hidden="true" className="loading-track h-1 w-32 overflow-hidden rounded-full bg-sand-4">
         <div className="loading-track-bar h-full w-1/2 rounded-full bg-teal-9" />
       </div>
       <p className="text-sm font-medium text-sand-11">{label}</p>
     </div>
-  );
-  return fullScreen ? (
-    <main className="flex min-h-screen items-center justify-center bg-sand-1 p-8 text-sand-12">
-      {content}
-    </main>
-  ) : (
-    content
   );
 }
 

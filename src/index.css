@@ -652,3 +652,205 @@ textarea:focus-visible {
     transform: translateX(50%);
   }
 }
+
+/* Initial load: a ledger that fans gently without layout or paint animations. */
+.initial-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transform: translateY(-4px);
+}
+.initial-loading-art {
+  position: relative;
+  width: 180px;
+  height: 158px;
+}
+.initial-loading-book {
+  position: absolute;
+  left: 44px;
+  top: 18px;
+  width: 92px;
+  height: 112px;
+  animation: initial-loading-float 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+.initial-loading-page {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--color-teal-6);
+  border-radius: 12px 15px 15px 12px;
+  background: var(--color-teal-2);
+  transform-origin: 12px 100px;
+  will-change: transform;
+}
+.initial-loading-page.initial-loading-page-back {
+  animation: initial-loading-page-back 3.2s ease-in-out infinite;
+}
+.initial-loading-page.initial-loading-page-front {
+  animation: initial-loading-page-front 3.2s ease-in-out infinite;
+  background: var(--color-teal-1);
+}
+.initial-loading-page::after {
+  content: "";
+  position: absolute;
+  top: 24px;
+  right: 12px;
+  width: 28px;
+  height: 37px;
+  background: repeating-linear-gradient(to bottom, var(--color-teal-6) 0 2px, transparent 2px 11px);
+  border-radius: 1px;
+}
+.initial-loading-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 15px;
+  border-radius: 12px 15px 15px 12px;
+  background: #008577;
+  transform: rotate(-6deg);
+  box-shadow: 0 8px 12px -10px #0d3d3866;
+}
+.initial-loading-cover::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 10px;
+  bottom: 10px;
+  width: 1px;
+  background: #ffffff2e;
+}
+.initial-loading-cover img {
+  flex-shrink: 0;
+  margin-left: 3px;
+}
+.initial-loading-cover-lines {
+  width: 30px;
+  height: 2px;
+  margin: 4px 0 0 3px;
+  border-radius: 2px;
+  background: #ffffff9e;
+}
+.initial-loading-cover-lines::after {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 2px;
+  margin: 7px auto;
+  border-radius: 2px;
+  background: #ffffff4d;
+}
+.initial-loading-ground {
+  position: absolute;
+  left: 53px;
+  bottom: 9px;
+  width: 78px;
+  height: 5px;
+  border-radius: 50%;
+  background: #0d3d380c;
+  animation: initial-loading-ground 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.initial-loading-title {
+  margin: 15px 0 0;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 26px;
+  letter-spacing: -0.45px;
+}
+.initial-loading-caption {
+  margin: 7px 0 0;
+  color: var(--color-sand-11);
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 450;
+}
+.initial-loading-activity {
+  display: flex;
+  gap: 6px;
+  margin-top: 24px;
+  height: 5px;
+}
+.initial-loading-activity span {
+  width: 5px;
+  height: 5px;
+  background: #008577;
+  border-radius: 50%;
+  animation: initial-loading-dot 1.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.initial-loading-activity span:nth-child(2) {
+  animation-delay: -1.4s;
+}
+.initial-loading-activity span:nth-child(3) {
+  animation-delay: -1.2s;
+}
+@keyframes initial-loading-float {
+  0%,
+  100% {
+    transform: translateY(2px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes initial-loading-page-back {
+  0%,
+  100% {
+    transform: translate(4px, -2px) rotate(4deg);
+  }
+  50% {
+    transform: translate(9px, -6px) rotate(17deg);
+  }
+}
+@keyframes initial-loading-page-front {
+  0%,
+  100% {
+    transform: translate(2px, -1px) rotate(0deg);
+  }
+  50% {
+    transform: translate(4px, -3px) rotate(6deg);
+  }
+}
+@keyframes initial-loading-ground {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scaleX(0.84);
+    opacity: 0.5;
+  }
+}
+@keyframes initial-loading-dot {
+  0%,
+  100% {
+    transform: scale(0.8);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .initial-loading-page-back {
+    transform: translate(8px, -5px) rotate(14deg);
+  }
+  .initial-loading-page-front {
+    transform: translate(4px, -2px) rotate(5deg);
+  }
+  .initial-loading-activity span {
+    opacity: 0.6;
+  }
+  .initial-loading-book,
+  .initial-loading-page,
+  .initial-loading-ground,
+  .initial-loading-activity span {
+    will-change: auto;
+  }
+}
