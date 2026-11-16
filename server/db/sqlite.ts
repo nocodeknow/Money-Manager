@@ -1,4 +1,4 @@
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue, type StatementSync } from "node:sqlite";
 import { mkdirSync, chmodSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -45,16 +45,16 @@ class SqliteStatement implements PreparedStatement {
     );
   }
   execute<T>(): QueryResult<T> {
-    const statement = this.db.connection.prepare(this.sql);
+    const statement = this.db.cachedStatement(this.sql);
     const results = statement.all(...this.values) as T[];
-    const { changes } = this.db.connection.prepare("SELECT changes() AS changes").get()!;
+    const { changes } = this.db.cachedStatement("SELECT changes() AS changes").get()!;
     return { results, meta: { changes: Number(changes) } };
   }
   async all<T = Record<string, unknown>>() {
     return this.execute<T>();
   }
   async first<T = Record<string, unknown>>(column?: string): Promise<T | null> {
-    const row = this.db.connection.prepare(this.sql).get(...this.values);
+    const row = this.db.cachedStatement(this.sql).get(...this.values);
     return (row ? (column ? row[column] : row) : null) as T | null;
   }
   async run() {
@@ -65,6 +65,7 @@ class SqliteStatement implements PreparedStatement {
 /** One synchronous connection keeps every batch atomic without async interleaving. */
 export class SqliteDatabase implements LedgerDatabase {
   readonly connection: DatabaseSync;
+  private readonly statements = new Map<string, StatementSync>();
   constructor(path: string, readOnly = false) {
     if (path !== ":memory:" && !readOnly) mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     this.connection = new DatabaseSync(path, { readOnly });
@@ -76,6 +77,15 @@ export class SqliteDatabase implements LedgerDatabase {
   }
   prepare(sql: string) {
     return new SqliteStatement(this, sql);
+  }
+  /** Reuse SQL per connection; every execution supplies its own bound values. */
+  cachedStatement(sql: string) {
+    const cached = this.statements.get(sql);
+    if (cached) return cached;
+    const statement = this.connection.prepare(sql);
+    if (this.statements.size >= 128) this.statements.delete(this.statements.keys().next().value!);
+    this.statements.set(sql, statement);
+    return statement;
   }
   atomic<T>(action: () => T): T {
     this.connection.exec("BEGIN IMMEDIATE");
@@ -101,6 +111,7 @@ export class SqliteDatabase implements LedgerDatabase {
     this.connection.exec(sql);
   }
   close() {
+    this.statements.clear();
     this.connection.close();
   }
 }

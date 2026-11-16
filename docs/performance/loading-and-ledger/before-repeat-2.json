@@ -1,0 +1,99 @@
+{
+  "version": 2,
+  "harnessSha256": "728cecca87b219bf65bad92e475a8693bf90759d54c500727131e393fb11f9c2",
+  "node": "v24.22.3",
+  "fixture": {
+    "transactions": 10000,
+    "journalLines": 20000,
+    "ledgers": 2,
+    "invalidatedCheckpoints": 0
+  },
+  "conditions": "Disposable disk SQLite; WAL; synchronous=FULL; warm sequential samples; no HTTP/auth/React render or D1 network latency; history initially empty; no active checkpoints",
+  "samples": 20,
+  "snapshotSha256": "f3f58deb8aed28844d60eb1f259090c1be1fcce00bc5521403774310dabff6e1",
+  "payload": {
+    "jsonBytes": 3149133,
+    "gzipBytes": 62689
+  },
+  "read": {
+    "medianMs": 194.28,
+    "p95Ms": 256.18,
+    "databaseBatches": 1
+  },
+  "serialize": {
+    "medianMs": 23.65,
+    "p95Ms": 32.85,
+    "databaseBatches": 0
+  },
+  "parseAndValidate": {
+    "medianMs": 210.73,
+    "p95Ms": 281.05,
+    "databaseBatches": 0
+  },
+  "ledger": {
+    "medianMs": 3.12,
+    "p95Ms": 4.34,
+    "databaseBatches": 0
+  },
+  "create": {
+    "medianMs": 4.72,
+    "p95Ms": 6.95,
+    "databaseBatches": 3
+  },
+  "update": {
+    "medianMs": 4.87,
+    "p95Ms": 5.6,
+    "databaseBatches": 3
+  },
+  "remove": {
+    "medianMs": 2.01,
+    "p95Ms": 2.89,
+    "databaseBatches": 3
+  },
+  "journalOrderPlan": [
+    {
+      "id": 4,
+      "parent": 0,
+      "notused": 54,
+      "detail": "SEARCH t USING COVERING INDEX transactions_date_idx (posted=?)"
+    },
+    {
+      "id": 8,
+      "parent": 0,
+      "notused": 55,
+      "detail": "SEARCH j USING COVERING INDEX sqlite_autoindex_journal_lines_1 (transaction_id=?)"
+    },
+    {
+      "id": 18,
+      "parent": 0,
+      "notused": 0,
+      "detail": "USE TEMP B-TREE FOR ORDER BY"
+    }
+  ],
+  "historyRetentionPlan": [
+    {
+      "id": 3,
+      "parent": 0,
+      "notused": 216,
+      "detail": "SCAN transaction_history"
+    },
+    {
+      "id": 8,
+      "parent": 0,
+      "notused": 0,
+      "detail": "LIST SUBQUERY 1"
+    },
+    {
+      "id": 13,
+      "parent": 8,
+      "notused": 216,
+      "detail": "SCAN transaction_history"
+    },
+    {
+      "id": 19,
+      "parent": 8,
+      "notused": 0,
+      "detail": "CREATE BLOOM FILTER"
+    }
+  ]
+}

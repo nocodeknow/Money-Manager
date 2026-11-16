@@ -1,5 +1,7 @@
 # Performance review
 
+Implementation follow-up: [before/after benchmarks, changes, and validation](performance/loading-and-ledger/README.md).
+
 Reviewed on 2026-11-16. Scope: desktop React/Vite frontend, Node/SQLite data access, and the Cloudflare Workers/D1 request path. This change installs skills and records a baseline; application behavior is unchanged.
 
 ## Project skills

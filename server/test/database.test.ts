@@ -7,6 +7,7 @@ import { bootstrapLocalDatabase } from "../db/bootstrap";
 import { toPaise } from "../db/money";
 import { loadSnapshot } from "../db/repository";
 import { normalizeSnapshot, type LedgerSnapshot } from "../db/snapshot";
+import { saveTransaction } from "../api/ledger";
 
 const fixture: LedgerSnapshot = {
   accounts: [
@@ -57,6 +58,86 @@ function post(id: string) {
 }
 
 describe("local SQLite ledger foundation", () => {
+  it("keeps SQLite's date and binary ID order when imported IDs contain Unicode", async () => {
+    await bootstrapLocalDatabase(env.DB, fixture);
+    for (const suffix of ["a", "\uE000", "😀", "\uFFFF", "𐀀"]) {
+      await saveTransaction(
+        env.DB,
+        {
+          id: `tx_unicode_${suffix}`,
+          date: "2026-04-02",
+          type: "expense",
+          description: suffix,
+          accountId: "acc_cash",
+          lines: [
+            { ledgerId: "exp_food", debit: 1, credit: 0 },
+            { ledgerId: "acc_cash", debit: 0, credit: 1 },
+          ],
+        },
+        "create",
+      );
+    }
+    const ordered = await env.DB.prepare(
+      "SELECT id FROM transactions WHERE posted=1 ORDER BY date DESC,id DESC",
+    ).all<{ id: string }>();
+    expect((await loadSnapshot(env.DB)).transactions.map((tx) => tx.id)).toEqual(
+      ordered.results.map((tx) => tx.id),
+    );
+  });
+
+  it("keeps bindings isolated when repeated SQL is executed through different statements", async () => {
+    const first = env.DB.prepare("SELECT ? AS value").bind("first");
+    const second = env.DB.prepare("SELECT ? AS value").bind("second");
+    expect(await first.first("value")).toBe("first");
+    expect(await second.all()).toMatchObject({ results: [{ value: "second" }] });
+    expect(await first.first("value")).toBe("first");
+    expect(await env.DB.prepare("SELECT ? AS value").bind(null).first("value")).toBeNull();
+    // Prepared readers must observe a table rebuilt by a migration, rather than stale data.
+    await env.DB.exec("CREATE TABLE cache_probe(value TEXT); INSERT INTO cache_probe VALUES('old')");
+    expect(await env.DB.prepare("SELECT value FROM cache_probe").first("value")).toBe("old");
+    await env.DB.exec(
+      "DROP TABLE cache_probe; CREATE TABLE cache_probe(value TEXT); INSERT INTO cache_probe VALUES('new')",
+    );
+    expect(await env.DB.prepare("SELECT value FROM cache_probe").first("value")).toBe("new");
+  });
+
+  it("preserves 100-line splits across packed groups, deletes and rowid compaction", async () => {
+    const input: LedgerSnapshot = {
+      accounts: fixture.accounts,
+      people: [],
+      categories: Array.from({ length: 99 }, (_, i) => ({
+        id: `exp_group_${i}`,
+        name: `Expense ${i}`,
+        kind: "expense",
+        parentId: null,
+      })),
+      transactions: Array.from({ length: 40 }, (_, i) => ({
+        id: `tx_group_${i}`,
+        date: `2026-04-${String((i % 9) + 2).padStart(2, "0")}`,
+        type: "split",
+        description: `Expense ${i} '\n₹`,
+        amount: 99.99,
+        accountId: "acc_cash",
+        source: "manual",
+        lines: [
+          { ledgerId: "acc_cash", debit: 0, credit: 99.99 },
+          ...Array.from({ length: 99 }, (_, j) => ({ ledgerId: `exp_group_${j}`, debit: 1.01, credit: 0 })),
+        ],
+      })),
+    };
+    await bootstrapLocalDatabase(env.DB, input);
+    await env.DB.prepare("DELETE FROM transactions WHERE id IN ('tx_group_2','tx_group_19')").run();
+    input.transactions = input.transactions.filter((tx) => !["tx_group_2", "tx_group_19"].includes(tx.id));
+    const expected = normalizeSnapshot(input);
+    expect(await loadSnapshot(env.DB)).toEqual(expected);
+    env.DB.connection.exec("VACUUM; PRAGMA reverse_unordered_selects = ON;");
+    expect(await loadSnapshot(env.DB)).toEqual(expected);
+    expect((await loadSnapshot(env.DB, "tx_group_1")).transactions).toEqual(
+      expected.transactions.filter((tx) => tx.id === "tx_group_1"),
+    );
+    expect((await loadSnapshot(env.DB, "tx_missing")).transactions).toEqual([]);
+  });
+
   it("migrates every record and preserves the existing frontend balances and reports", async () => {
     expect(await bootstrapLocalDatabase(env.DB, dataset)).toBe("seeded");
     const snapshot = await loadSnapshot(env.DB);

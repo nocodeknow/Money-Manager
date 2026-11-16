@@ -79,8 +79,11 @@ export interface ProtectedLedgerDatabase extends LedgerDatabase {
 export async function protectCheckpoint(
   db: LedgerDatabase,
   affectedDate?: string,
+  preflight?: CheckpointPage,
 ): Promise<ProtectedLedgerDatabase> {
-  const page = await listCheckpoints(db);
+  // A supplied page must share the transaction snapshot's revision. The atomic
+  // guard below rejects any intervening ledger or checkpoint change.
+  const page = preflight ?? (await listCheckpoints(db));
   const valid = page.checkpoints.filter((c) => !c.invalidatedAt);
   const affected = affectedDate ? valid.filter((c) => c.date >= affectedDate) : [];
   const before = [revisionGuard(db, page.revision)];

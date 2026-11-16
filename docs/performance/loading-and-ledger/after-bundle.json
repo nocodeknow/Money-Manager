@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "harnessSha256": "8a248ea055d7400f93477805440d7f3f4556160075adc56dda77620f5402edf2",
+  "node": "v24.22.3",
+  "initial": {
+    "js": {
+      "bytes": 335774,
+      "gzipBytes": 103257,
+      "files": ["assets/index-BO3Attk0.js"]
+    },
+    "css": {
+      "bytes": 60538,
+      "gzipBytes": 15294,
+      "files": ["assets/index-DP6PUG3E.css"]
+    }
+  },
+  "signIn": {
+    "js": {
+      "bytes": 335774,
+      "gzipBytes": 103257,
+      "files": ["assets/index-BO3Attk0.js"]
+    },
+    "css": {
+      "bytes": 60538,
+      "gzipBytes": 15294,
+      "files": ["assets/index-DP6PUG3E.css"]
+    }
+  },
+  "ownerOverview": {
+    "js": {
+      "bytes": 616959,
+      "gzipBytes": 201624,
+      "files": [
+        "assets/Overview-DFg-grih.js",
+        "assets/account-detail-Cp7hkJ2d.js",
+        "assets/arrow-right-SWzblNcw.js",
+        "assets/charts-CpPLSCGR.js",
+        "assets/combobox-Bo-V_bLM.js",
+        "assets/contracts-CA8RJZYR.js",
+        "assets/form-keyboard-context-CM6D9lRX.js",
+        "assets/index-BO3Attk0.js",
+        "assets/layout-BAAA2ahU.js",
+        "assets/metric-card-BuNR_KfN.js",
+        "assets/owner-app-B-_29Dwh.js",
+        "assets/piggy-bank-BGHXGI7k.js",
+        "assets/search-CpEEYi-A.js",
+        "assets/select-Sb2QTGAX.js",
+        "assets/txlist-B6eoG4vr.js"
+      ]
+    },
+    "css": {
+      "bytes": 60538,
+      "gzipBytes": 15294,
+      "files": ["assets/index-DP6PUG3E.css"]
+    }
+  },
+  "conditions": "Production Vite manifest static import closure; gzip per file; excludes fonts/images and speculative route preloads; not browser elapsed time"
+}

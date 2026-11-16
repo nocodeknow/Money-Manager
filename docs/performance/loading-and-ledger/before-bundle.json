@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "harnessSha256": "8a248ea055d7400f93477805440d7f3f4556160075adc56dda77620f5402edf2",
+  "node": "v24.22.3",
+  "initial": {
+    "js": {
+      "bytes": 605056,
+      "gzipBytes": 193040,
+      "files": ["assets/index-CN7N7TB_.js"]
+    },
+    "css": {
+      "bytes": 60538,
+      "gzipBytes": 15294,
+      "files": ["assets/index-DP6PUG3E.css"]
+    }
+  },
+  "signIn": {
+    "js": {
+      "bytes": 605056,
+      "gzipBytes": 193040,
+      "files": ["assets/index-CN7N7TB_.js"]
+    },
+    "css": {
+      "bytes": 60538,
+      "gzipBytes": 15294,
+      "files": ["assets/index-DP6PUG3E.css"]
+    }
+  },
+  "ownerOverview": {
+    "js": {
+      "bytes": 631030,
+      "gzipBytes": 203545,
+      "files": [
+        "assets/Overview-BprGa0_J.js",
+        "assets/account-detail-Cp7hkJ2d.js",
+        "assets/arrow-right-KeyOMGOu.js",
+        "assets/charts-ClGTv1I2.js",
+        "assets/combobox-BepXh_GB.js",
+        "assets/index-CN7N7TB_.js",
+        "assets/piggy-bank-CyhgP2BP.js",
+        "assets/select-DygpNsUJ.js",
+        "assets/txlist-CiBOGg20.js"
+      ]
+    },
+    "css": {
+      "bytes": 60538,
+      "gzipBytes": 15294,
+      "files": ["assets/index-DP6PUG3E.css"]
+    }
+  },
+  "conditions": "Production Vite manifest static import closure; gzip per file; excludes fonts/images and speculative route preloads; not browser elapsed time"
+}

@@ -7,6 +7,7 @@ import { transactionVersion } from "../../shared/history";
 import { ApiError } from "./errors";
 import { loadSnapshot } from "../db/repository";
 import { historyRetentionStatements } from "./history-retention";
+import type { CheckpointPage } from "../../shared/checkpoints";
 
 export interface HistoryRow {
   id: number;
@@ -116,8 +117,9 @@ export async function commitHistoryMutation(
   statements: Parameters<LedgerDatabase["batch"]>[0],
   affectedDate: string,
   undo?: UndoContext,
+  checkpointPage?: CheckpointPage,
 ) {
-  const protection = await protectCheckpoint(binding, affectedDate);
+  const protection = await protectCheckpoint(binding, affectedDate, checkpointPage);
   try {
     await protection.batch(
       [revisionGuard(binding, revision, undo), ...statements],
