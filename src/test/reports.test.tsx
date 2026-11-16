@@ -19,17 +19,6 @@ it("offers individual months and All time in Reports", async () => {
   expect(router.state.location.search.month).toBe("2026-09");
 });
 
-it("removes the account movement and balance tables from Reports", async () => {
-  render(
-    <RouterProvider
-      router={createAppRouter(createMemoryHistory({ initialEntries: ["/reports?tab=accounts"] }))}
-    />,
-  );
-  expect(await screen.findByText("Net worth at month-end")).toBeInTheDocument();
-  expect(screen.queryByText("Account-aware totals")).not.toBeInTheDocument();
-  expect(screen.queryByText("Balances at month-end")).not.toBeInTheDocument();
-});
-
 it("does not repeat leaf categories as their own breakdown", async () => {
   apiRepository.initialSnapshot!.categories = apiRepository
     .initialSnapshot!.categories.filter((category) => category.id !== "exp_daily")

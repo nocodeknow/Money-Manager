@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { ClientSettings, ClientWrite, PortalClient } from "../../../shared/portal";
 import { useAuth } from "../../auth-context";
 import { Button, Field, Input, Select } from "../../components/ui";
-import { portalRequest } from "../../lib/portal-client";
+import { clientAccess } from "../../lib/portal-client";
 
 const blank: ClientWrite = {
   name: "",
@@ -26,7 +26,8 @@ export function ClientAccessCard() {
   useEffect(() => {
     if (!cloud) return;
     let active = true;
-    void portalRequest<ClientSettings>("/api/clients")
+    void clientAccess
+      .loadSettings()
       .then((next) => {
         if (active) {
           setData(next);
@@ -149,11 +150,7 @@ export function ClientAccessCard() {
                     return;
                   }
                   void perform(async () => {
-                    const next = await portalRequest<ClientSettings>(
-                      editId ? `/api/clients/${editId}` : "/api/clients",
-                      editId ? "PUT" : "POST",
-                      draft,
-                    );
+                    const next = await clientAccess.save(draft, editId);
                     setData(next);
                     const saved = next.clients.find((v) => v.email === draft.email.trim().toLowerCase());
                     if (saved) select(saved);
@@ -261,12 +258,7 @@ export function ClientAccessCard() {
                         disabled={busy}
                         onClick={() =>
                           void perform(async () => {
-                            const result = await portalRequest<{ url: string }>(
-                              `/api/clients/${editId}/invite`,
-                              "POST",
-                              {},
-                            );
-                            setInvite(result.url);
+                            setInvite(await clientAccess.createInvitation(editId));
                             setMessage("New link created. Previous links no longer work.");
                           })
                         }
@@ -277,7 +269,7 @@ export function ClientAccessCard() {
                         disabled={busy}
                         onClick={() =>
                           void perform(async () => {
-                            await portalRequest(`/api/clients/${editId}/sign-out`, "POST", {});
+                            await clientAccess.signOut(editId);
                             setMessage("Client signed out on all devices.");
                           })
                         }
@@ -288,8 +280,7 @@ export function ClientAccessCard() {
                         disabled={busy}
                         onClick={() =>
                           void perform(async () => {
-                            await portalRequest(`/api/clients/${editId}`, "DELETE");
-                            setData(await portalRequest<ClientSettings>("/api/clients"));
+                            setData(await clientAccess.remove(editId));
                             setDraft(blank);
                             setEditId(null);
                             setMessage("Client access removed. Ledger entries are preserved.");

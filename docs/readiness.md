@@ -1,9 +1,7 @@
-# Linux hosting readiness
+# Runtime readiness
 
-The active runtime is Node.js/Hono with native SQLite. The source database was migrated on 07-10-2026 with matching ledger fingerprints: 751 transactions, 1,585 allocations and 36 ledgers. The original database and private backups remain preserved for recovery.
+Production runs on Cloudflare Workers + D1 with approved-account authentication. See [cloud hosting](cloudflare.md), [sign-in](auth.md) and [operations](operations.md) for deployment status and outstanding operational tasks.
 
-`npm run check` verifies types, lint, formatting, frontend tests, real SQLite/API tests and the frontend build. Hosting coverage includes Node HTTP routing, same-origin writes, migration checksums and verified live WAL backups. Financial trigger rollback and restore race tests run directly on SQLite.
+`npm run check` verifies types, lint, formatting, frontend tests, SQLite/API tests, Cloudflare tests and the frontend build. Local Node.js/SQLite tooling supports development and recovery; see [local development](deployment.md).
 
-Current use assumes a trusted home network. The app has no login and should be reachable only from that network. The Linux service starts on demand on the laptop; optional boot mode supports a future always-on mini PC. Backups on the same disk require a separate copy to protect against disk failure.
-
-See [deployment.md](deployment.md) for startup, network access, backups and transferring the host. Historical cloud runtime code is not part of the active stack.
+Preserve the original local database and private migration backups as recovery artifacts. Production is the sole writable live ledger.

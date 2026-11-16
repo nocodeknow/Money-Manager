@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import type { PortalStatement } from "../../shared/portal";
 import { useAuth } from "../auth-context";
 import { Button, Card, Field, Input, MetricCard, PageHeader } from "../components/ui";
-import { portalRequest } from "../lib/portal-client";
+import { clientAccess } from "../lib/portal-client";
 import { SignInFrame } from "./SignIn";
 
 export function ClientInvitation({ token, onComplete }: { token: string; onComplete: () => void }) {
@@ -43,7 +43,8 @@ export function ClientInvitation({ token, onComplete }: { token: string; onCompl
             }
             setBusy(true);
             setError("");
-            void portalRequest("/api/portal/register", "POST", { token, password })
+            void clientAccess
+              .register(token, password)
               .then(() => {
                 setPassword("");
                 setConfirmation("");
@@ -109,10 +110,11 @@ function ClientPortalContent() {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    void portalRequest<{ statements: PortalStatement[] }>("/api/portal/statements")
+    void clientAccess
+      .loadStatements()
       .then((result) => {
         if (active) {
-          setStatements(result.statements);
+          setStatements(result);
           setError("");
         }
       })

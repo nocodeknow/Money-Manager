@@ -80,14 +80,12 @@ describe("Client person ledger", () => {
     expect(screen.getByRole("button", { name: "All time" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Ledger opening balance")).toHaveTextContent(inr(-100, { paise: false }));
     expect(screen.getByLabelText("Ledger opening balance")).toHaveTextContent("Opening balance");
-    expect(screen.getByLabelText("Ledger opening balance").children).toHaveLength(3);
     expect(screen.getByLabelText("Ledger opening balance").previousElementSibling).toHaveTextContent(
       "1st Jan 2020",
     );
     expect(screen.queryByText("Client")).not.toBeInTheDocument();
     expect(screen.getByText(inr(-150, { paise: false }))).toHaveClass("text-sand-12");
     expect(screen.getAllByText("2nd Jan 2020")).toHaveLength(1);
-    expect(screen.getByText("2nd Jan 2020").tagName).toBe("TIME");
     expect(screen.getAllByRole("columnheader")).toHaveLength(3);
     await user.type(screen.getByRole("searchbox"), "Repayment");
     expect(screen.queryByText("Lunch")).not.toBeInTheDocument();

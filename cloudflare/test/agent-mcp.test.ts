@@ -147,7 +147,7 @@ it("exposes only the latest valid reconciliation date and refreshes the strict c
       .prepare("UPDATE reconciliation_checkpoints SET invalidated_at=?,invalidated_from=? WHERE date=?")
       .bind(new Date().toISOString(), "2026-11-01", "2026-11-01")
       .run();
-    const before = await db.prepare("SELECT * FROM reconciliation_checkpoints ORDER BY date").all();
+    const before = (await db.prepare("SELECT * FROM reconciliation_checkpoints ORDER BY date").all()).results;
     expect(await checkpoint()).toEqual({ date: "2026-10-31" });
     const current = await instructions();
     expect(current.checkpointDate).toBe("2026-10-31");
@@ -157,7 +157,9 @@ it("exposes only the latest valid reconciliation date and refreshes the strict c
     expect(current.instructions).toContain("separate mailbox cursor");
     expect(current.instructions).toContain("recheck it before submitting");
     expect(current.revision).not.toBe(empty.revision);
-    expect(await db.prepare("SELECT * FROM reconciliation_checkpoints ORDER BY date").all()).toEqual(before);
+    expect(
+      (await db.prepare("SELECT * FROM reconciliation_checkpoints ORDER BY date").all()).results,
+    ).toEqual(before);
     expect(await db.prepare("SELECT count(*) AS n FROM inbox_entries").first("n")).toBe(0);
     await db
       .prepare("UPDATE reconciliation_checkpoints SET invalidated_at=?,invalidated_from=? WHERE date=?")

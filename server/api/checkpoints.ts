@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { LedgerDatabase, PreparedStatement } from "../db/sqlite";
+import type { LedgerDatabase, PreparedStatement, QueryResult } from "../db/sqlite";
 import type { CheckpointPage, CheckpointWarning, CheckpointWrite } from "../../shared/checkpoints";
 import { ApiError } from "./errors";
 
@@ -67,19 +67,24 @@ export async function createCheckpoint(db: LedgerDatabase, input: CheckpointWrit
   return listCheckpoints(db);
 }
 
-/** Both halves are included in the financial batch: failures preserve the checkpoint and books. */
+export interface ProtectedLedgerDatabase extends LedgerDatabase {
+  /** Final statements run after checkpoint invalidation, in the same atomic commit. */
+  batch<T = Record<string, unknown>>(
+    statements: PreparedStatement[],
+    afterInvalidation?: PreparedStatement[],
+  ): Promise<QueryResult<T>[]>;
+}
+
+/** Own guard/write/invalidation ordering; failures preserve the checkpoint and books. */
 export async function protectCheckpoint(
   db: LedgerDatabase,
   affectedDate?: string,
-): Promise<{
-  before: PreparedStatement[];
-  after: PreparedStatement[];
-}> {
+): Promise<ProtectedLedgerDatabase> {
   const page = await listCheckpoints(db);
   const valid = page.checkpoints.filter((c) => !c.invalidatedAt);
   const affected = affectedDate ? valid.filter((c) => c.date >= affectedDate) : [];
   const before = [revisionGuard(db, page.revision)];
-  if (!affected.length) return { before, after: [] };
+  if (!affected.length) return protectedDatabase(db, before, []);
   const rollback = valid.find((c) => c.date < affectedDate!);
   const token = createHash("sha256")
     .update(
@@ -99,17 +104,14 @@ export async function protectCheckpoint(
       rollbackDate: rollback?.date ?? null,
       invalidatedCount: affected.length,
     });
-  return {
-    before,
-    after: [
-      db
-        .prepare(
-          `UPDATE reconciliation_checkpoints
+  return protectedDatabase(db, before, [
+    db
+      .prepare(
+        `UPDATE reconciliation_checkpoints
     SET invalidated_at=?,invalidated_from=? WHERE invalidated_at IS NULL AND date>=?`,
-        )
-        .bind(new Date().toISOString(), affectedDate!, affectedDate!),
-    ],
-  };
+      )
+      .bind(new Date().toISOString(), affectedDate!, affectedDate!),
+  ]);
 }
 
 /** Request-local metadata; never mutate the shared SQLite connection. */
@@ -129,16 +131,17 @@ export function checkpointContext(
 }
 
 /** Preserve Drizzle's result mapping while wrapping its writes in the same atomic batch. */
-export function protectedDatabase(
+function protectedDatabase(
   db: LedgerDatabase,
-  protection: { before: PreparedStatement[]; after: PreparedStatement[] },
-): LedgerDatabase {
+  before: PreparedStatement[],
+  after: PreparedStatement[],
+): ProtectedLedgerDatabase {
   return new Proxy(db, {
     get(target, key) {
       if (key === "batch")
-        return async (statements: PreparedStatement[]) => {
-          const results = await target.batch([...protection.before, ...statements, ...protection.after]);
-          return results.slice(protection.before.length, protection.before.length + statements.length);
+        return async (statements: PreparedStatement[], afterInvalidation: PreparedStatement[] = []) => {
+          const results = await target.batch([...before, ...statements, ...after, ...afterInvalidation]);
+          return results.slice(before.length, before.length + statements.length);
         };
       const value = Reflect.get(target, key);
       return typeof value === "function" ? value.bind(target) : value;

@@ -131,14 +131,11 @@ export async function saveTransaction(
   }
   add(db.update(transactions).set({ posted: true }).where(eq(transactions.id, tx.id)));
   statements.push(historyInsert(binding, mode, original ?? null, tx, snapshot, undo, header.modifiedAt));
-  const protection = await protectCheckpoint(
-    binding,
-    original && original.date < tx.date ? original.date : tx.date,
-  );
   await commitHistoryMutation(
     binding,
     state.revision,
-    [...protection.before, ...statements, ...protection.after],
+    statements,
+    original && original.date < tx.date ? original.date : tx.date,
     undo,
   );
   return { transaction: tx, created: mode === "create" };
@@ -150,16 +147,14 @@ export async function deleteTransaction(binding: LedgerDatabase, id: string, und
   if (undo) await assertUndoState(binding, undo, original);
   // DELETE retries are idempotent and do not create duplicate history.
   if (!original) return;
-  const protection = await protectCheckpoint(binding, original.date);
   await commitHistoryMutation(
     binding,
     state.revision,
     [
-      ...protection.before,
       binding.prepare("DELETE FROM transactions WHERE id = ?").bind(id),
       historyInsert(binding, "delete", original, null, snapshot, undo),
-      ...protection.after,
     ],
+    original.date,
     undo,
   );
 }
@@ -189,8 +184,7 @@ export async function addLedger(
     binding,
     input.openingBalance !== 0 ? input.openedOn : undefined,
   );
-  await binding.batch([
-    ...protection.before,
+  await protection.batch([
     prepareQuery(
       binding,
       db.insert(ledgers).values({
@@ -204,7 +198,6 @@ export async function addLedger(
         sortOrder: sql`(SELECT COALESCE(MAX(sort_order), -1) + 1 FROM ledgers)`,
       }),
     ),
-    ...protection.after,
   ]);
   return input;
 }

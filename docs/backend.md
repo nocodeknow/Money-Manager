@@ -1,6 +1,6 @@
 # Backend implementation
 
-Money Manager uses React/Vite with a TypeScript Hono API on Node.js and local SQLite. The laptop hosts it today; a Linux mini PC will host it continuously later. All devices use the same API and database on the host. See [Linux hosting and transfer](deployment.md).
+The live app uses React/Vite with a TypeScript Hono API on Cloudflare Workers and D1. See [cloud hosting](cloudflare.md). The Node.js/SQLite backend described below supports local development, tests and recovery; see [local development](deployment.md).
 
 ## Runtime and setup
 
@@ -18,7 +18,7 @@ npm run db:generate        # generate future schema migrations
 npm run db:backup          # verified full SQLite backup
 ```
 
-The active ledger is `data/ledger.sqlite`, ignored by Git. Environment variables in `.env` configure host, port, database path, backup directory and the optional Sheets source. Tests use isolated in-memory databases and synthetic fixtures. Development should use a separate database from daily use. Never run seed/reset commands against the active ledger.
+The default local database is `data/ledger.sqlite`, ignored by Git. Production financial records live in D1; preserve the original local database for recovery. Environment variables in `.env` configure host, port, database path, backup directory and the optional Sheets source. Tests use isolated in-memory databases and synthetic fixtures. Development should use a separate database from daily use. Never run seed/reset commands against the active ledger.
 
 `scripts/seed-local.ts` remains offline, first-install tooling requiring the private initial source. It refuses a different source fingerprint, a database edited since seeding, or an already populated unmarked database. `db:verify:local` compares against that initial source and intentionally fails after legitimate edits. Full-database import uses `npm run db:import -- /path/source.sqlite`, refuses an existing destination and preserves migration and Inbox history.
 

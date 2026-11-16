@@ -194,3 +194,48 @@ it("previews and restores a ledger on D1 with revision protection and safe retri
   expect((await request("/api/backup/restore", "POST", input)).status).toBe(200);
   expect((await db.prepare("PRAGMA foreign_key_check").all()).results).toEqual([]);
 });
+
+it("keeps checkpoint invalidation and the final restore receipt atomic on D1", async () => {
+  const page = checkpointPageSchema.parse(await (await request("/api/checkpoints")).json());
+  expect(
+    (
+      await request("/api/checkpoints", "POST", {
+        id: crypto.randomUUID(),
+        date: "2026-10-20",
+        expectedRevision: page.revision,
+      })
+    ).status,
+  ).toBe(201);
+  const backup = createBackup(fixture);
+  const preview = restorePreviewSchema.parse(
+    await (await request("/api/backup/preview", "POST", backup)).json(),
+  );
+  const input = {
+    backup,
+    expectedRevision: preview.revision,
+    requestId: crypto.randomUUID(),
+    confirm: "REPLACE",
+  };
+  const warningResponse = await request("/api/backup/restore", "POST", input);
+  expect(warningResponse.status).toBe(409);
+  const warning = z
+    .object({ checkpointWarning: z.object({ token: z.string() }) })
+    .parse(await warningResponse.json());
+  const headers = { "X-Checkpoint-Confirmation": warning.checkpointWarning.token };
+  const before = await loadSnapshot(db);
+  const checkpoints = await (await request("/api/checkpoints")).json();
+  await bindings.DB.prepare(
+    "CREATE TRIGGER fail_cloud_receipt BEFORE UPDATE OF last_restore_id ON ledger_state BEGIN SELECT RAISE(ABORT, 'receipt failure'); END",
+  ).run();
+  try {
+    expect((await request("/api/backup/restore", "POST", input, headers)).status).toBe(500);
+    expect(await loadSnapshot(db)).toEqual(before);
+    expect(await (await request("/api/checkpoints")).json()).toEqual(checkpoints);
+  } finally {
+    await bindings.DB.prepare("DROP TRIGGER fail_cloud_receipt").run();
+  }
+  expect((await request("/api/backup/restore", "POST", input, headers)).status).toBe(200);
+  expect((await request("/api/backup/restore", "POST", input, headers)).status).toBe(200);
+  const finalPage = checkpointPageSchema.parse(await (await request("/api/checkpoints")).json());
+  expect(finalPage.checkpoints.every((checkpoint) => checkpoint.invalidatedAt !== null)).toBe(true);
+});

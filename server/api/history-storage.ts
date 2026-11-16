@@ -1,3 +1,4 @@
+import { protectCheckpoint } from "./checkpoints";
 import type { LedgerDatabase } from "../db/sqlite";
 import type { Transaction } from "../../src/types";
 import type { LedgerSnapshot } from "../../shared/snapshot";
@@ -113,14 +114,15 @@ export async function commitHistoryMutation(
   binding: LedgerDatabase,
   revision: number,
   statements: Parameters<LedgerDatabase["batch"]>[0],
+  affectedDate: string,
   undo?: UndoContext,
 ) {
+  const protection = await protectCheckpoint(binding, affectedDate);
   try {
-    await binding.batch([
-      revisionGuard(binding, revision, undo),
-      ...statements,
-      ...historyRetentionStatements(binding),
-    ]);
+    await protection.batch(
+      [revisionGuard(binding, revision, undo), ...statements],
+      historyRetentionStatements(binding),
+    );
   } catch (error) {
     const current = await binding
       .prepare("SELECT revision FROM ledger_state WHERE id=1")

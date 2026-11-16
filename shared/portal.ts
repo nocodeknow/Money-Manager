@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { calendarDate, rupees } from "./contracts";
 export const clientWriteSchema = z
   .strictObject({
     email: z
@@ -17,25 +18,41 @@ export const clientWriteSchema = z
   })
   .refine((v) => !v.enabled || v.googleEnabled || v.passwordEnabled, "Enable at least one sign-in method.");
 export type ClientWrite = z.infer<typeof clientWriteSchema>;
-export type PortalClient = ClientWrite & {
-  id: string;
-  registered: boolean;
-  passwordSet: boolean;
-  inviteExpiresAt: string | null;
-};
-export type PortalStatement = {
-  id: string;
-  name: string;
-  openedOn: string;
-  openingBalance: number;
-  closingBalance: number;
-  entries: {
-    id: string;
-    date: string;
-    description: string;
-    debit: number;
-    credit: number;
-    balance: number;
-  }[];
-};
-export type ClientSettings = { clients: PortalClient[]; ledgers: { id: string; name: string }[] };
+// Read models allow historical/unassigned grants; writes still require exactly one ledger.
+export const portalClientSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  name: z.string(),
+  enabled: z.boolean(),
+  googleEnabled: z.boolean(),
+  passwordEnabled: z.boolean(),
+  ledgerIds: z.array(z.string()),
+  registered: z.boolean(),
+  passwordSet: z.boolean(),
+  inviteExpiresAt: z.string().nullable(),
+});
+export const portalStatementSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  openedOn: calendarDate,
+  openingBalance: rupees,
+  closingBalance: rupees,
+  entries: z.array(
+    z.object({
+      id: z.string(),
+      date: calendarDate,
+      description: z.string(),
+      debit: rupees.nonnegative(),
+      credit: rupees.nonnegative(),
+      balance: rupees,
+    }),
+  ),
+});
+export const clientSettingsSchema = z.object({
+  clients: z.array(portalClientSchema),
+  ledgers: z.array(z.object({ id: z.string(), name: z.string() })),
+});
+export const portalStatementsSchema = z.object({ statements: z.array(portalStatementSchema) });
+export type PortalClient = z.infer<typeof portalClientSchema>;
+export type PortalStatement = z.infer<typeof portalStatementSchema>;
+export type ClientSettings = z.infer<typeof clientSettingsSchema>;

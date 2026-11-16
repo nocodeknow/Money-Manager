@@ -150,11 +150,7 @@ it("rejects a race that creates a checkpoint between validation and financial co
   const protection = await protectCheckpoint(env.DB, "2026-10-15");
   await mark("2026-10-20");
   await expect(
-    env.DB.batch([
-      ...protection.before,
-      env.DB.prepare("DELETE FROM transactions WHERE id=?").bind(expense.id),
-      ...protection.after,
-    ]),
+    protection.batch([env.DB.prepare("DELETE FROM transactions WHERE id=?").bind(expense.id)]),
   ).rejects.toThrow();
   expect((await loadSnapshot(env.DB)).transactions.some((t) => t.id === expense.id)).toBe(true);
   expect(await activeDate()).toBe("2026-10-20");
@@ -200,6 +196,30 @@ it("clears reconciliation on a confirmed JSON restore and preserves safe restore
   expect(await activeDate()).toBeNull();
   expect((await request("/backup/restore", "POST", body, warning.token)).status).toBe(200);
 });
+it("rolls back restored books and checkpoint invalidation when the final restore receipt fails", async () => {
+  await checkpoints();
+  const backup = createBackup(fixture);
+  const preview = await (await request("/backup/preview", "POST", backup)).json();
+  const body = {
+    backup,
+    expectedRevision: preview.revision,
+    requestId: crypto.randomUUID(),
+    confirm: "REPLACE",
+  };
+  const warning = (await (await request("/backup/restore", "POST", body)).json()).checkpointWarning;
+  const before = await loadSnapshot(env.DB);
+  const checkpointState = await listCheckpoints(env.DB);
+  env.DB.connection.exec(
+    "CREATE TRIGGER fail_restore_receipt BEFORE UPDATE OF last_restore_id ON ledger_state BEGIN SELECT RAISE(ABORT, 'receipt failure'); END",
+  );
+  expect((await request("/backup/restore", "POST", body, warning.token)).status).toBe(500);
+  expect(await loadSnapshot(env.DB)).toEqual(before);
+  expect(await listCheckpoints(env.DB)).toEqual(checkpointState);
+  env.DB.connection.exec("DROP TRIGGER fail_restore_receipt");
+  expect((await request("/backup/restore", "POST", body, warning.token)).status).toBe(200);
+  expect((await request("/backup/restore", "POST", body, warning.token)).status).toBe(200);
+});
+
 it("rejects future/backwards/stale checkpoint requests", async () => {
   await checkpoints();
   const page = await listCheckpoints(env.DB);

@@ -1,3 +1,5 @@
+import { createIdentityPolicy, type ClientEligibility } from "./access";
+export { approvedIdentity } from "./access";
 import { agentOAuthPlugins } from "./agent-oauth";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { APIError } from "better-auth/api";
@@ -52,17 +54,14 @@ export function readAuthSettings(env: {
   }
 }
 
-export function approvedIdentity(settings: AuthSettings, user: { email: string; emailVerified: boolean }) {
-  return user.emailVerified === true && settings.approvedEmails.has(user.email.trim().toLowerCase());
-}
-
 /** Request-local auth instance; native D1 queries, without a separate auth service. */
 export function createMoneyManagerAuth(
   database: BetterAuthOptions["database"],
   settings: AuthSettings,
   agentOAuthEnabled = true,
-  clientAllowed: (email: string, method?: "google" | "password") => Promise<boolean> = async () => false,
+  clientAllowed: ClientEligibility = async () => false,
 ) {
+  const identity = createIdentityPolicy(settings, clientAllowed);
   return betterAuth({
     appName: "Money Manager",
     plugins: [...(agentOAuthEnabled ? agentOAuthPlugins(settings.baseURL) : [])],
@@ -100,10 +99,7 @@ export function createMoneyManagerAuth(
           source.oauth?.providerId !== "google" ||
           typeof user.email !== "string" ||
           user.emailVerified !== true ||
-          !(
-            settings.approvedEmails.has(user.email.trim().toLowerCase()) ||
-            (await clientAllowed(user.email, "google"))
-          )
+          !(await identity.allows({ email: user.email, emailVerified: user.emailVerified }, "google"))
         )
           return {
             error: "access_denied",
@@ -151,10 +147,7 @@ export function createMoneyManagerAuth(
             if (
               !user ||
               !user.emailVerified ||
-              !(
-                approvedIdentity(settings, user) ||
-                (await clientAllowed(user.email, context?.path === "/sign-in/email" ? "password" : "google"))
-              )
+              !(await identity.allows(user, context?.path === "/sign-in/email" ? "password" : "google"))
             )
               throw new APIError("FORBIDDEN", { message: "This account is not approved for Money Manager." });
           },

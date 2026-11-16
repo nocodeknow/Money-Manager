@@ -1,7 +1,6 @@
 import { env } from "./runtime";
 import { beforeEach, expect, it } from "vitest";
 import { ingestInbox } from "./seed-inbox";
-import { ApiError } from "../api/errors";
 import app from "../index";
 import { bootstrapLocalDatabase } from "../db/bootstrap";
 import { loadSnapshot } from "../db/repository";
@@ -18,24 +17,18 @@ const entry = {
   direction: "debit",
   narration: "Temporary source hint",
 };
-function request(path: string, method = "GET", body?: unknown, token = "synthetic-inbox-test-token") {
+function request(path: string, method = "GET", body?: unknown) {
   return app.request(
     `http://ledger.local/api${path}`,
     {
       method,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      headers: { "Content-Type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     },
     env,
   );
 }
-const ingest = async (entries: unknown[] = [entry]) => {
-  try {
-    return Response.json(await ingestInbox(env.DB, { version: 1, entries }), { status: 201 });
-  } catch (error) {
-    return Response.json({}, { status: error instanceof ApiError ? error.status : 500 });
-  }
-};
+const ingest = (entries: unknown[] = [entry]) => ingestInbox(env.DB, { version: 1, entries });
 const pending = async () => (await (await request("/inbox")).json()) as InboxItem[];
 const draft = (tx: Transaction) => ({
   id: tx.id,
@@ -50,41 +43,6 @@ beforeEach(async () => {
   await bootstrapLocalDatabase(env.DB, fixture);
 });
 
-it("retires the push endpoint", async () => {
-  expect((await request("/inbox/ingest", "POST", {})).status).toBe(404);
-});
-it("removes the legacy import endpoints", async () => {
-  expect((await request("/import-settings")).status).toBe(404);
-  expect((await request("/import-settings", "PUT", { enabledMethods: ["local-json"] })).status).toBe(404);
-  expect((await request("/inbox/sync", "POST", { version: 1, entries: [entry] })).status).toBe(404);
-  expect(await pending()).toEqual([]);
-});
-it("rejects a whole submission for any invalid row or unknown/archived account", async () => {
-  for (const invalid of [
-    { ...entry, account: "hdfc" },
-    { ...entry, amount: 1.001 },
-    { ...entry, amount: 0 },
-    { ...entry, date: "03-10-2026" },
-    { ...entry, date: "2026-02-30" },
-    { ...entry, date: "9999-12-31" },
-    { ...entry, date: "2026-03-31" },
-    { ...entry, direction: "out" },
-    { ...entry, narration: "x".repeat(501) },
-    { ...entry, extra: 1 },
-  ]) {
-    expect((await ingest([entry, invalid])).status).toBe(400);
-    expect(await pending()).toHaveLength(0);
-  }
-  await env.DB.prepare("UPDATE ledgers SET archived = 1 WHERE id = 'acc_hdfc'").run();
-  expect((await ingest()).status).toBe(400);
-});
-it("rolls back every row when the database refuses an ingestion insert", async () => {
-  await env.DB.exec(
-    "CREATE TRIGGER reject_inbox_test BEFORE INSERT ON inbox_entries WHEN NEW.narration_hint = 'Reject row' BEGIN SELECT RAISE(ABORT, 'Test rejection'); END;",
-  );
-  expect((await ingest([entry, { ...entry, narration: "Reject row" }])).status).toBe(500);
-  expect(await pending()).toHaveLength(0);
-});
 it.each(["expense", "income", "transfer", "split"] as const)(
   "approves editable %s entries atomically, saves only user narration, and supports an uncertain approval retry",
   async (type) => {

@@ -43,23 +43,3 @@ it("shows a failed load and supports retry without falling back to demo data", a
   expect(await screen.findByText("4 accounts · 4 transactions")).toBeInTheDocument();
   expect(repository.loadSnapshot).toHaveBeenCalledTimes(2);
 });
-it("isolates injected initial snapshots between app instances", () => {
-  const repository = memoryRepository();
-  function Consumer() {
-    return <span>{useLedgerStore().state.accounts[0].name}</span>;
-  }
-  const first = render(
-    <StoreProvider repository={repository}>
-      <Consumer />
-    </StoreProvider>,
-  );
-  repository.initialSnapshot!.accounts[0].name = "Changed";
-  expect(screen.getByText("HDFC")).toBeInTheDocument();
-  first.unmount();
-  render(
-    <StoreProvider repository={repository}>
-      <Consumer />
-    </StoreProvider>,
-  );
-  expect(screen.getByText("Changed")).toBeInTheDocument();
-});

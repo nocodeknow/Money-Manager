@@ -1,4 +1,4 @@
-import { protectCheckpoint, protectedDatabase } from "./checkpoints";
+import { protectCheckpoint } from "./checkpoints";
 import type { LedgerDatabase } from "../db/sqlite";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { AccountWrite, CategoryWrite, PersonWrite } from "../../shared/contracts";
@@ -42,7 +42,7 @@ export async function updateBalanceLedger(
     binding,
     financialChange ? [existing.openedOn, input.openedOn].sort()[0] : undefined,
   );
-  const guardedDb = createDatabase(protectedDatabase(binding, protection));
+  const guardedDb = createDatabase(protection);
   const [updated, rows] = await guardedDb.batch([
     db
       .update(ledgers)
@@ -186,7 +186,7 @@ export async function deleteLedger(binding: LedgerDatabase, id: string) {
     binding,
     balanceLedger?.openingBalance ? balanceLedger.openedOn : undefined,
   );
-  const guardedDb = createDatabase(protectedDatabase(binding, protection));
+  const guardedDb = createDatabase(protection);
   const [deleted, rows] = await guardedDb.batch([
     db
       .delete(ledgers)

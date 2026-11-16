@@ -1,3 +1,4 @@
+import { createIdentityPolicy, createSessionAccess } from "./auth/access";
 import {
   clientIdentity,
   clientSettings,
@@ -11,7 +12,7 @@ import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { googleRedirect, INBOX_SCOPE, CONSENT_PATH } from "./auth/agent-oauth";
 import { authenticateOAuthAgent, verifiedConsent } from "./auth/agent-oauth-resource";
 import { handleAgentMcp } from "./agent-mcp";
-import { Hono, type Context } from "hono";
+import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import { z } from "zod/v4";
@@ -34,7 +35,12 @@ import { approvedIdentity, createMoneyManagerAuth, readAuthSettings, type AuthSe
 type Auth = ReturnType<typeof createMoneyManagerAuth>;
 type CloudEnvironment = {
   Bindings: CloudflareBindings;
-  Variables: { auth: Auth; authSettings: AuthSettings; agentOwner: string };
+  Variables: {
+    auth: Auth;
+    authSettings: AuthSettings;
+    agentOwner: string;
+    access: ReturnType<typeof createSessionAccess>;
+  };
 };
 const cloud = new Hono<CloudEnvironment>();
 cloud.use("*", secureHeaders({ referrerPolicy: "no-referrer", xFrameOptions: "DENY" }));
@@ -67,6 +73,16 @@ cloud.use("/api/*", async (c, next) => {
       settings,
       usesOAuth,
       async (email, method) => !!(await clientIdentity(c.env.DB, email, method)),
+    ),
+  );
+  const identity = createIdentityPolicy(
+    settings,
+    async (email, method) => !!(await clientIdentity(c.env.DB, email, method)),
+  );
+  c.set(
+    "access",
+    createSessionAccess(c.get("auth"), identity, c.req.raw, (cookie) =>
+      c.header("Set-Cookie", cookie, { append: true }),
     ),
   );
   await next();
@@ -104,7 +120,7 @@ cloud.all("/api/auth/*", async (c) => {
           400,
         );
     }
-    if (path === "/oauth2/consent" && !(await sessionFor(c, true)))
+    if (path === "/oauth2/consent" && !(await c.get("access")("owner")))
       return c.json({ error: "Sign in to approve this connection." }, 401);
     return c.get("auth").handler(c.req.raw);
   }
@@ -131,13 +147,8 @@ cloud.all("/api/auth/*", async (c) => {
     if (!schema.safeParse(input).success) return c.json({ error: "Invalid sign-in request." }, 400);
   }
   if (path === "/set-password") {
-    const session = await sessionFor(c, true, true);
-    if (
-      !session ||
-      (!approvedIdentity(c.get("authSettings"), session.user) &&
-        !(await clientIdentity(c.env.DB, session.user.email, "password")))
-    )
-      return c.json({ error: "Sign in with an approved account to register." }, 401);
+    const session = await c.get("access")("password-enrollment");
+    if (!session) return c.json({ error: "Sign in with an approved account to register." }, 401);
     if (session.user.passwordSet) return c.json({ error: "An app password has already been created." }, 409);
     const input = z.strictObject({ newPassword: z.string().min(12).max(128) }).safeParse(
       await c.req.raw
@@ -150,7 +161,7 @@ cloud.all("/api/auth/*", async (c) => {
       .get("auth")
       .api.setPassword({ headers: c.req.raw.headers, body: input.data, returnHeaders: true });
     for (const cookie of result.headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
-    await sessionFor(c, true);
+    await c.get("access")("owner");
     return c.json({ success: true });
   }
   if (path === "/sign-in/email") {
@@ -174,27 +185,8 @@ cloud.all("/api/auth/*", async (c) => {
   return response;
 });
 
-async function sessionFor(c: Context<CloudEnvironment>, fresh: boolean, clients = false) {
-  const result = await c.get("auth").api.getSession({
-    headers: c.req.raw.headers,
-    query: { disableCookieCache: fresh },
-    returnHeaders: true,
-  });
-  // Owner reads retain their cache. Client access always checks the live session and assignment.
-  if (clients && !fresh && result.response && !approvedIdentity(c.get("authSettings"), result.response.user))
-    return sessionFor(c, true, true);
-  // Persist refreshed cookies from server-side session checks.
-  for (const cookie of result.headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
-  return result.response &&
-    (approvedIdentity(c.get("authSettings"), result.response.user) ||
-      (clients &&
-        result.response.user.emailVerified &&
-        (await clientIdentity(c.env.DB, result.response.user.email))))
-    ? result.response
-    : null;
-}
 cloud.get("/api/session", async (c) => {
-  const session = await sessionFor(c, false, true);
+  const session = await c.get("access")("status");
   return c.json({
     mode: "cloud",
     configured: true,
@@ -231,7 +223,7 @@ cloud.post("/api/portal/register", async (c) => {
   return c.json({ success: true });
 });
 cloud.get("/api/portal/statements", async (c) => {
-  const session = await sessionFor(c, true, true);
+  const session = await c.get("access")("portal");
   if (!session) return c.json({ error: "Sign in to view your ledger." }, 401);
   if (approvedIdentity(c.get("authSettings"), session.user))
     return c.json({ error: "Use the admin ledger view." }, 403);
@@ -240,11 +232,11 @@ cloud.get("/api/portal/statements", async (c) => {
 cloud.use("/api/clients/*", bodyLimit({ maxSize: 16 * 1024 }));
 cloud.use("/api/clients", bodyLimit({ maxSize: 16 * 1024 }));
 cloud.use("/api/clients", async (c, next) => {
-  if (!(await sessionFor(c, true))) return c.json({ error: "Admin access required." }, 403);
+  if (!(await c.get("access")("owner"))) return c.json({ error: "Admin access required." }, 403);
   await next();
 });
 cloud.use("/api/clients/*", async (c, next) => {
-  if (!(await sessionFor(c, true))) return c.json({ error: "Admin access required." }, 403);
+  if (!(await c.get("access")("owner"))) return c.json({ error: "Admin access required." }, 403);
   await next();
 });
 cloud.get("/api/clients", async (c) => c.json(await clientSettings(c.env.DB)));
@@ -344,7 +336,7 @@ cloud.use(
   bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: "Request is too large." }, 413) }),
 );
 cloud.use("/api/agent-import/*", async (c, next) => {
-  const session = await sessionFor(c, true);
+  const session = await c.get("access")("owner");
   if (!session) return c.json({ error: "Sign in to manage agent imports." }, 401);
   if (
     ["POST", "PUT"].includes(c.req.method) &&
@@ -374,7 +366,7 @@ cloud.delete("/api/agent-import/credentials/:id", async (c) => {
 
 cloud.get("/api/agent/oauth/consent", (c) => c.redirect(`${CONSENT_PATH}${new URL(c.req.url).search}`));
 cloud.get("/api/agent/oauth/details", async (c) => {
-  if (!(await sessionFor(c, true))) return c.json({ error: "Sign in to review this connection." }, 401);
+  if (!(await c.get("access")("owner"))) return c.json({ error: "Sign in to review this connection." }, 401);
   const query = await verifiedConsent(c.req.query("query") ?? "", c.get("auth"));
   const client = await c
     .get("auth")
@@ -387,9 +379,7 @@ cloud.get("/api/agent/oauth/details", async (c) => {
 });
 
 cloud.all("/api/*", async (c) => {
-  // Reads can use a signed cache for 60s. Writes and full exports recheck D1 immediately.
-  const fresh = !["GET", "HEAD"].includes(c.req.method) || c.req.path === "/api/backup";
-  const session = await sessionFor(c, fresh);
+  const session = await c.get("access")("ledger");
   if (!session) return c.json({ error: "Sign in with an approved Google account." }, 401);
   return api.fetch(c.req.raw, {
     DB: new D1LedgerDatabase(c.env.DB),

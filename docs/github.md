@@ -38,7 +38,9 @@ For the Node/Vite UI, use a separate synthetic development database, preserving 
 
 ```bash
 MONEY_MANAGER_DB=data/development.sqlite npm run db:setup:local
-MONEY_MANAGER_DB=data/development.sqlite npm run dev:local
+MONEY_MANAGER_DB=data/development.sqlite npm run dev:api
+# In another terminal:
+npm run dev
 ```
 
 Keep production as the sole writable live ledger. Local test edits never sync to production.

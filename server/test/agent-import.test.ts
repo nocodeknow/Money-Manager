@@ -128,7 +128,33 @@ it("rejects conflicts and invalid rows atomically, without overwriting existing 
   ).rejects.toMatchObject({ status: 400 });
   await expect(deliver(batch([entry, entry]))).rejects.toMatchObject({ status: 400 });
   await expect(deliver({ ...batch(), arbitrary: "extra" })).rejects.toMatchObject({ status: 400 });
-  expect(await listInbox(env.DB)).toHaveLength(1);
+  const pending = await listInbox(env.DB);
+  expect(pending).toHaveLength(1);
+  for (const invalid of [
+    { account: "hdfc" },
+    { amount: 1.001 },
+    { amount: 0 },
+    { date: "03-10-2026" },
+    { date: "2026-02-30" },
+    { date: "9999-12-31" },
+    { date: "2026-03-31" },
+    { direction: "out" },
+    { narration: "x".repeat(501) },
+    { extra: 1 },
+  ]) {
+    await expect(
+      deliver(
+        batch([
+          { ...entry, id: "new-valid" },
+          { ...entry, id: "new-invalid", ...invalid },
+        ]),
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(await listInbox(env.DB)).toEqual(pending);
+  }
+  await env.DB.prepare("UPDATE ledgers SET archived = 1 WHERE id = 'acc_hdfc'").run();
+  await expect(deliver(batch([{ ...entry, id: "archived-account" }]))).rejects.toMatchObject({ status: 400 });
+  expect(await listInbox(env.DB)).toEqual(pending);
 });
 
 it("allows empty successful checks, pauses agent imports independently and bounds requests", async () => {
@@ -161,9 +187,17 @@ it("handles simultaneous retries and preserves all-or-nothing writes on database
   expect(results.reduce((sum, result) => sum + result.imported, 0)).toBe(1);
   expect(await listInbox(env.DB)).toHaveLength(1);
   await env.DB.exec(
-    "CREATE TRIGGER reject_agent BEFORE INSERT ON inbox_entries BEGIN SELECT RAISE(ABORT, 'Test rejection'); END",
+    "CREATE TRIGGER reject_agent BEFORE INSERT ON inbox_entries WHEN NEW.narration_hint = 'Reject row' BEGIN SELECT RAISE(ABORT, 'Test rejection'); END",
   );
-  await expect(deliver(batch([{ ...entry, id: "another" }]))).rejects.toThrow();
+  await expect(
+    deliver(
+      batch([
+        { ...entry, id: "another" },
+        { ...entry, id: "rejected", narration: "Reject row" },
+      ]),
+    ),
+  ).rejects.toThrow();
+  expect(await listInbox(env.DB)).toHaveLength(1);
   expect((await env.DB.prepare("SELECT count(*) AS n FROM agent_inbox_receipts").first())?.n).toBe(1);
 });
 

@@ -17,6 +17,7 @@ it("enables agent imports by default and allows pausing", async () => {
   const { user } = setup();
   const toggle = await screen.findByRole("switch", { name: "Agent import" });
   expect(toggle).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByLabelText("MCP server URL")).toHaveValue(`${window.location.origin}/api/agent/mcp`);
   await user.click(toggle);
   await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
 });
