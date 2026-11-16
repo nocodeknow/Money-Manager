@@ -1,0 +1,80 @@
+{
+  "node": "v24.22.3",
+  "fixture": {
+    "transactions": 10000,
+    "journalLines": 20000,
+    "ledgers": 2
+  },
+  "conditions": "Disposable disk SQLite; WAL; synchronous=FULL; warm sequential samples; no HTTP/auth/React render or D1 network latency; history initially empty; no checkpoints",
+  "samples": 20,
+  "payload": {
+    "jsonBytes": 3149133,
+    "gzipBytes": 62689
+  },
+  "read": {
+    "medianMs": 161.98,
+    "p95Ms": 177.94
+  },
+  "serialize": {
+    "medianMs": 18.42,
+    "p95Ms": 23.03
+  },
+  "parseAndValidate": {
+    "medianMs": 167.87,
+    "p95Ms": 174.6
+  },
+  "ledger": {
+    "medianMs": 2.87,
+    "p95Ms": 5.01
+  },
+  "create": {
+    "medianMs": 3.42,
+    "p95Ms": 4.39
+  },
+  "journalOrderPlan": [
+    {
+      "id": 4,
+      "parent": 0,
+      "notused": 54,
+      "detail": "SEARCH t USING COVERING INDEX transactions_date_idx (posted=?)"
+    },
+    {
+      "id": 8,
+      "parent": 0,
+      "notused": 55,
+      "detail": "SEARCH j USING COVERING INDEX sqlite_autoindex_journal_lines_1 (transaction_id=?)"
+    },
+    {
+      "id": 18,
+      "parent": 0,
+      "notused": 0,
+      "detail": "USE TEMP B-TREE FOR ORDER BY"
+    }
+  ],
+  "historyRetentionPlan": [
+    {
+      "id": 3,
+      "parent": 0,
+      "notused": 216,
+      "detail": "SCAN transaction_history"
+    },
+    {
+      "id": 8,
+      "parent": 0,
+      "notused": 0,
+      "detail": "LIST SUBQUERY 1"
+    },
+    {
+      "id": 13,
+      "parent": 8,
+      "notused": 216,
+      "detail": "SCAN transaction_history"
+    },
+    {
+      "id": 19,
+      "parent": 8,
+      "notused": 0,
+      "detail": "CREATE BLOOM FILTER"
+    }
+  ]
+}
