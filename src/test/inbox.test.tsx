@@ -276,6 +276,9 @@ it("confirms the loaded IDs and count, leaving new arrivals for the next refresh
   vi.spyOn(repository, "loadInbox").mockResolvedValue([later]);
   await user.click(screen.getByRole("button", { name: "Clear Inbox" }));
   expect(clear).toHaveBeenCalledWith([item.id]);
+  expect(await screen.findByText("Nothing to review")).toBeInTheDocument();
+  expect(screen.queryByText("Later arrival")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Refresh" }));
   expect(await screen.findByText("Later arrival")).toBeInTheDocument();
 });
 
@@ -292,7 +295,7 @@ it("shows possible matches without hiding a legitimate same-amount Inbox entry",
   };
   const { user } = renderInbox(memoryRepository([pending]));
   expect(await screen.findByText(/Possible duplicate/)).toBeInTheDocument();
-  expect(screen.getByText("Bank reference: BANK-REVIEW")).toBeInTheDocument();
+  expect(screen.queryByText("Bank reference: BANK-REVIEW")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Expense Imported reference" }));
   expect(await screen.findByText("Check possible duplicates before approving")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Approve transaction" })).toBeEnabled();

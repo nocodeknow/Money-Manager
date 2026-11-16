@@ -48,7 +48,11 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
   const { openTx, openAdd, toast } = useUI();
   const [exporting, setExporting] = useState(false);
   const { transactions, categories, accounts, people } = state;
-  const selected = ledger ? [...accounts, ...people].find((item) => item.id === params.ledgerId) : undefined;
+  const defaultLedger = accounts.find(
+    (account) => !account.archived && (account.id === "acc_hdfc" || /\bhdfc\b/i.test(account.name)),
+  );
+  const ledgerId = params.ledgerId ?? defaultLedger?.id;
+  const selected = ledger ? [...accounts, ...people].find((item) => item.id === ledgerId) : undefined;
   const selectedId = selected?.id;
   const selectedPerson = ledger ? people.find((person) => person.id === selectedId) : undefined;
   const personView = !!selectedPerson && params.pov === "person";

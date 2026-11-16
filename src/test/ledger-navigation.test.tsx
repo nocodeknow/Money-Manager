@@ -14,14 +14,11 @@ function mount(path: string) {
   return { router, history };
 }
 
-it("opens an empty selection from the Ledger menu instead of mixing all accounts", async () => {
+it("selects HDFC by default from the Ledger menu without mixing all accounts", async () => {
+  const user = userEvent.setup();
   mount("/ledger?period=all");
   await screen.findByRole("heading", { name: "Ledger", level: 1 });
-  expect(screen.getByText("Choose an account or person")).toBeInTheDocument();
-  expect(screen.queryByRole("table")).not.toBeInTheDocument();
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Ledger account or person" }));
-  await user.click(screen.getByRole("option", { name: "HDFC" }));
+  expect(screen.getByRole("button", { name: "Ledger account or person" })).toHaveTextContent("HDFC");
   const table = await screen.findByRole("table", { name: "Ledger" });
   expect(within(table).queryByText("Shared dinner")).not.toBeInTheDocument();
   expect(

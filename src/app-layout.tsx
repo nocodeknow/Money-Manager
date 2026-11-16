@@ -1,3 +1,4 @@
+import { useInbox } from "./inbox-context";
 import { CheckpointProvider, CheckpointStatus } from "./features/checkpoints/checkpoints";
 import { Link, Outlet } from "@tanstack/react-router";
 import {
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import logo from "./assets/logo.svg";
-import { Button } from "./components/ui";
+import { Badge, Button } from "./components/ui";
 import { pagePaths } from "./navigation";
 import { StoreProvider } from "./store";
 import { ThemeProvider } from "./providers/theme";
@@ -33,6 +34,7 @@ const NAV: { page: Page; label: string; icon: typeof Inbox }[] = [
 ];
 
 function Shell() {
+  const { items: inboxItems, loading: inboxLoading, error: inboxError } = useInbox();
   const { route, navigate, openAdd } = useUI();
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -145,6 +147,15 @@ function Shell() {
                   to={pagePaths[n.page]}
                   search={{}}
                   aria-label={n.label}
+                  aria-description={
+                    n.page === "inbox"
+                      ? inboxLoading
+                        ? "Syncing pending entries"
+                        : inboxError
+                          ? "Inbox sync failed. Open Inbox to retry."
+                          : `${inboxItems.length} pending entries`
+                      : undefined
+                  }
                   onClick={(event) => {
                     if (
                       event.button === 0 &&
@@ -158,7 +169,11 @@ function Shell() {
                     }
                   }}
                   aria-current={active ? "page" : undefined}
-                  title={n.label}
+                  title={
+                    n.page === "inbox"
+                      ? `${n.label}${inboxLoading ? " · Syncing" : inboxError ? " · Sync failed" : ` · ${inboxItems.length} pending`}`
+                      : n.label
+                  }
                   className={cn(
                     "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium motion-interactive max-lg:justify-center max-lg:px-0",
                     collapsed && "justify-center px-0",
@@ -174,6 +189,11 @@ function Shell() {
                     aria-hidden
                   />
                   <span className={cn("max-lg:hidden", collapsed && "hidden")}>{n.label}</span>
+                  {n.page === "inbox" && !inboxLoading && !inboxError && (
+                    <Badge tone="amber" className={cn("ml-auto", collapsed && "absolute -top-1 -right-1")}>
+                      {inboxItems.length}
+                    </Badge>
+                  )}
                 </Link>
               </Fragment>
             );

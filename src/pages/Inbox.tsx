@@ -1,7 +1,8 @@
+import { useInbox } from "../inbox-context";
 import { createInboxMatchIndex } from "../../shared/inbox-matches";
 import { Combobox } from "../components/ui/combobox";
 import { Inbox, Search, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { InboxItem } from "../../shared/inbox";
 import type { TxType } from "../types";
 import {
@@ -22,13 +23,10 @@ import { useNotifications } from "../providers/notifications";
 import { useLedgerStore } from "../store";
 
 export default function InboxPage() {
-  const { state, loadInbox, discardInbox, clearInbox } = useLedgerStore();
+  const { state, discardInbox, clearInbox } = useLedgerStore();
   const { openReview } = useDialogs();
   const toast = useNotifications();
-  const [items, setItems] = useState<InboxItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
+  const { items, loading, error, refresh: refreshInbox } = useInbox();
   const [query, setQuery] = useState("");
   const [accountId, setAccountId] = useState("");
   const [discarding, setDiscarding] = useState<InboxItem | null>(null);
@@ -36,29 +34,8 @@ export default function InboxPage() {
   const [busy, setBusy] = useState(false);
   const [discardError, setDiscardError] = useState("");
   const submitting = useRef(false);
-  useEffect(() => {
-    let active = true;
-    void loadInbox()
-      .then((rows) => {
-        if (active) {
-          setItems(rows);
-          setError("");
-          setLoading(false);
-        }
-      })
-      .catch((failure: unknown) => {
-        if (active) {
-          setError(failure instanceof Error ? failure.message : "Could not load Inbox.");
-          setLoading(false);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [loadInbox, attempt]);
   const refresh = () => {
-    setLoading(true);
-    setAttempt((value) => value + 1);
+    void refreshInbox().catch(() => {});
   };
   const remove = async () => {
     if (!discarding || submitting.current) return;
@@ -67,7 +44,6 @@ export default function InboxPage() {
     setDiscardError("");
     try {
       await discardInbox(discarding.id);
-      setItems((rows) => rows.filter((row) => row.id !== discarding.id));
       setDiscarding(null);
       toast("Inbox entry discarded", "success");
     } catch (failure) {
@@ -84,12 +60,10 @@ export default function InboxPage() {
     setDiscardError("");
     try {
       await clearInbox(clearingAll);
-      setItems([]);
       setQuery("");
       setAccountId("");
       setClearingAll(null);
       toast("Confirmed Inbox entries cleared.", "success");
-      refresh();
     } catch (failure) {
       setDiscardError(failure instanceof Error ? failure.message : "Could not clear Inbox.");
     } finally {
@@ -231,11 +205,6 @@ export default function InboxPage() {
                             history.
                           </p>
                         )}
-                        {item.bankReference && (
-                          <p className="mt-1 truncate text-xs text-sand-11" title={item.bankReference}>
-                            Bank reference: {item.bankReference}
-                          </p>
-                        )}
                         {(matches.transactions.length > 0 || matches.inbox.length > 0) && (
                           <p className="mt-1 text-xs text-amber-11" role="note">
                             Possible duplicate · {matches.transactions.length} ledger, {matches.inbox.length}{" "}
@@ -264,13 +233,7 @@ export default function InboxPage() {
                               size="sm"
                               variant="secondary"
                               aria-label={`${type.charAt(0).toUpperCase() + type.slice(1)} ${item.narrationHint || fmtDate(item.date)}`}
-                              onClick={() =>
-                                openReview(
-                                  item,
-                                  () => setItems((rows) => rows.filter((row) => row.id !== item.id)),
-                                  type,
-                                )
-                              }
+                              onClick={() => openReview(item, () => {}, type)}
                             >
                               {type.charAt(0).toUpperCase() + type.slice(1)}
                             </Button>

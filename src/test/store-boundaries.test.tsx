@@ -1,4 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { StrictMode, useState } from "react";
+import { useInbox } from "../inbox-context";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { StoreProvider, useLedgerStore } from "../store";
@@ -42,4 +44,43 @@ it("shows a failed load and supports retry without falling back to demo data", a
   await user.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByText("4 accounts · 4 transactions")).toBeInTheDocument();
   expect(repository.loadSnapshot).toHaveBeenCalledTimes(2);
+});
+
+it("loads Inbox once at startup, keeps it across page remounts, and refreshes only on request", async () => {
+  const repository = memoryRepository();
+  const load = vi.spyOn(repository, "loadInbox");
+  const user = userEvent.setup();
+  function InboxProbe() {
+    const { items, loading, refresh } = useInbox();
+    return (
+      <>
+        <span>{loading ? "Syncing" : `${items.length} pending`}</span>
+        <button onClick={() => void refresh()}>Refresh Inbox</button>
+      </>
+    );
+  }
+  function Pages() {
+    const [show, setShow] = useState(false);
+    return (
+      <>
+        <button onClick={() => setShow(!show)}>Toggle Inbox</button>
+        {show && <InboxProbe />}
+      </>
+    );
+  }
+  render(
+    <StrictMode>
+      <StoreProvider repository={repository}>
+        <Pages />
+      </StoreProvider>
+    </StrictMode>,
+  );
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+  await user.click(screen.getByRole("button", { name: "Toggle Inbox" }));
+  expect(await screen.findByText("0 pending")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Toggle Inbox" }));
+  await user.click(screen.getByRole("button", { name: "Toggle Inbox" }));
+  expect(load).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button", { name: "Refresh Inbox" }));
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
 });

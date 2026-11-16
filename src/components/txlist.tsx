@@ -141,10 +141,10 @@ export function CompactTxList({
                       event.stopPropagation();
                       onOpen(t.id);
                     }}
-                    title={`${t.type !== "transfer" && t.type !== "split" ? `${categoryPath(t.categoryId, state.categories)} · ` : ""}${label(t)}${t.description.trim() ? ` ${t.description}` : ""}`}
+                    aria-label={`${t.type !== "transfer" && t.type !== "split" ? `${categoryPath(t.categoryId, state.categories)} · ` : ""}${label(t)}${t.description.trim() ? ` ${t.description}` : ""}`}
                     className="block w-full text-left text-sm leading-5 font-medium text-sand-12 hover:text-teal-11"
                   >
-                    <span className="min-w-0 line-clamp-2">
+                    <span className="block min-w-0 truncate">
                       {t.type !== "transfer" && t.type !== "split" && (
                         <>
                           {state.categories.find((category) => category.id === t.categoryId) && (

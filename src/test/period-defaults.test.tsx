@@ -10,9 +10,11 @@ import { createAppRouter } from "../router";
 it.each([
   ["/", "Month"],
   ["/reports", "Report period"],
-])("defaults %s to the latest month with entries", async (path, label) => {
+])("uses the default period on %s", async (path, label) => {
   render(<RouterProvider router={createAppRouter(createMemoryHistory({ initialEntries: [path] }))} />);
-  expect(await screen.findByRole("button", { name: label })).toHaveTextContent(monthLabel("2026-09"));
+  expect(await screen.findByRole("button", { name: label })).toHaveTextContent(
+    path === "/reports" ? "All time" : monthLabel("2026-09"),
+  );
   expect(screen.queryByText(/No entries this month/)).not.toBeInTheDocument();
 });
 
@@ -48,7 +50,9 @@ it.each([
 ])("defaults an empty ledger on %s to the current month", async (path, label) => {
   apiRepository.initialSnapshot!.transactions = [];
   render(<RouterProvider router={createAppRouter(createMemoryHistory({ initialEntries: [path] }))} />);
-  expect(await screen.findByRole("button", { name: label })).toHaveTextContent(monthLabel(TODAY.slice(0, 7)));
+  expect(await screen.findByRole("button", { name: label })).toHaveTextContent(
+    path === "/reports" ? "All time" : monthLabel(TODAY.slice(0, 7)),
+  );
   expect(screen.queryByText(/No entries this month/)).not.toBeInTheDocument();
 });
 

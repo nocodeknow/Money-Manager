@@ -1,3 +1,4 @@
+import { InboxContext, type InboxState } from "./inbox-context";
 import { LoadingState } from "./components/ui/loading-state";
 import type { AgentSettings, AgentCredentialCreated } from "../shared/agent-import";
 import type { CheckpointPage, CheckpointWrite } from "../shared/checkpoints";
@@ -12,6 +13,7 @@ import {
   useReducer,
   useEffect,
   useState,
+  useRef,
   type ReactNode,
 } from "react";
 import type { AccountWrite, PersonWrite, CategoryWrite } from "../shared/contracts";
@@ -124,7 +126,49 @@ export function StoreProvider({
     },
     [repository],
   );
-  const clearInbox = useCallback((ids: string[]) => repository.clearInbox(ids), [repository]);
+  const [inbox, setInbox] = useState<InboxState>({ items: [], loading: true, error: "" });
+  // Keep both the result and in-flight request for this app session, including StrictMode effects.
+  const inboxRequest = useRef<Promise<InboxItem[]> | null>(null);
+  const inboxPending = useRef(false);
+  const loadInbox = useCallback(() => {
+    if (!inboxRequest.current) {
+      inboxPending.current = true;
+      setInbox((current) => ({ ...current, loading: true, error: "" }));
+      inboxRequest.current = repository.loadInbox().then(
+        (items) => {
+          inboxPending.current = false;
+          setInbox({ items, loading: false, error: "" });
+          return items;
+        },
+        (failure: unknown) => {
+          inboxPending.current = false;
+          setInbox((current) => ({
+            ...current,
+            loading: false,
+            error: failure instanceof Error ? failure.message : "Could not load Inbox.",
+          }));
+          throw failure;
+        },
+      );
+    }
+    return inboxRequest.current;
+  }, [repository]);
+  const refreshInbox = useCallback(() => {
+    // Repeated clicks while a request is running share that request.
+    if (!inboxPending.current) inboxRequest.current = null;
+    return loadInbox();
+  }, [loadInbox]);
+  useEffect(() => {
+    if (status === "ready") void loadInbox().catch(() => {});
+  }, [status, loadInbox]);
+  const clearInbox = useCallback(
+    async (ids: string[]) => {
+      await repository.clearInbox(ids);
+      const removed = new Set(ids);
+      setInbox((current) => ({ ...current, items: current.items.filter((item) => !removed.has(item.id)) }));
+    },
+    [repository],
+  );
   const loadAgentSettings = useCallback(() => repository.loadAgentSettings(), [repository]);
   const setAgentEnabled = useCallback(
     (enabled: boolean) => repository.setAgentEnabled(enabled),
@@ -138,11 +182,17 @@ export function StoreProvider({
     (id: string) => repository.revokeAgentCredential(id),
     [repository],
   );
-  const loadInbox = useCallback(() => repository.loadInbox(), [repository]);
-  const discardInbox = useCallback((id: string) => repository.discardInbox(id), [repository]);
+  const discardInbox = useCallback(
+    async (id: string) => {
+      await repository.discardInbox(id);
+      setInbox((current) => ({ ...current, items: current.items.filter((item) => item.id !== id) }));
+    },
+    [repository],
+  );
   const approveInbox = useCallback(
     async (id: string, input: NewTransactionInput) => {
       const tx = await repository.approveInbox(id, makeTx({ ...input, source: "import" }, `tx_${id}`));
+      setInbox((current) => ({ ...current, items: current.items.filter((item) => item.id !== id) }));
       // An uncertain approval response can be retried with the same transaction ID.
       dispatch({ type: "delete_tx", id: tx.id });
       dispatch({ type: "add_tx", tx });
@@ -318,7 +368,9 @@ export function StoreProvider({
     );
   return (
     <ActionsContext.Provider value={actions}>
-      <LedgerContext.Provider value={state}>{children}</LedgerContext.Provider>
+      <LedgerContext.Provider value={state}>
+        <InboxContext.Provider value={{ ...inbox, refresh: refreshInbox }}>{children}</InboxContext.Provider>
+      </LedgerContext.Provider>
     </ActionsContext.Provider>
   );
 }
