@@ -68,6 +68,20 @@ it.each([false, true])(
     const scopes = allowRead
       ? "inbox:submit transactions:read offline_access"
       : "inbox:submit offline_access";
+    // Model an existing deployment whose resource was seeded before comparison reads existed.
+    await bindings.DB.prepare(
+      `INSERT INTO oauthResource(id,identifier,name,allowedScopes,accessTokenTtl,policyVersion)
+       VALUES(?,?,?,?,?,1) ON CONFLICT(identifier) DO UPDATE SET
+       allowedScopes=excluded.allowedScopes,accessTokenTtl=excluded.accessTokenTtl`,
+    )
+      .bind(
+        "legacy-mcp-resource",
+        resource,
+        "Existing MCP",
+        JSON.stringify(["inbox:submit", "offline_access"]),
+        1800,
+      )
+      .run();
     const registration = await request("/api/auth/oauth2/register", "POST", {
       client_name: "Gemini",
       redirect_uris: [redirect],
@@ -128,7 +142,19 @@ it.each([false, true])(
     });
     const tokenResponse = await request("/api/auth/oauth2/token", "POST", tokenRequest);
     expect(tokenResponse.status, await tokenResponse.clone().text()).toBe(200);
-    const tokens = (await tokenResponse.json()) as { access_token: string; refresh_token: string };
+    const tokens = (await tokenResponse.json()) as {
+      access_token: string;
+      refresh_token: string;
+      scope: string;
+    };
+    expect(tokens.scope.split(" ").sort()).toEqual(scopes.split(" ").sort());
+    const policy = await bindings.DB.prepare(
+      "SELECT allowedScopes,accessTokenTtl FROM oauthResource WHERE identifier=?",
+    )
+      .bind(resource)
+      .first<{ allowedScopes: string; accessTokenTtl: number }>();
+    expect(JSON.parse(policy!.allowedScopes)).toContain("transactions:read");
+    expect(policy).toMatchObject({ accessTokenTtl: 1800 });
     expect(tokens.refresh_token).toBeTruthy();
     const refreshed = await request(
       "/api/auth/oauth2/token",
@@ -141,7 +167,8 @@ it.each([false, true])(
       }),
     );
     expect(refreshed.status, await refreshed.clone().text()).toBe(200);
-    const next = (await refreshed.json()) as { access_token: string; refresh_token: string };
+    const next = (await refreshed.json()) as { access_token: string; refresh_token: string; scope: string };
+    expect(next.scope.split(" ").sort()).toEqual(scopes.split(" ").sort());
     const rpc = {
       jsonrpc: "2.0",
       id: 1,

@@ -35,6 +35,9 @@ export function agentOAuthPlugins(baseURL: string) {
     resources: [
       { identifier: resource, allowedScopes: [INBOX_SCOPE, TRANSACTIONS_READ_SCOPE, "offline_access"] },
     ],
+    // Keep the configured scope policy current for resources seeded by older releases.
+    // Merge preserves unrelated stored policy (TTLs, disabled status, signing settings).
+    resourceSeedMode: "merge" as const,
     clientRegistrationDefaultResources: [resource],
     clientRegistrationDefaultScopes: [INBOX_SCOPE, TRANSACTIONS_READ_SCOPE, "offline_access"],
     allowDynamicClientRegistration: true,
