@@ -247,7 +247,7 @@ it("enrolls invitation passwords using a POST and removes the token from the add
   );
   expect(window.location.hash).toBe("");
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("New password"), "client-password-12345");
+  await user.type(await screen.findByLabelText("New password"), "client-password-12345");
   await user.type(screen.getByLabelText("Confirm password"), "client-password-12345");
   await user.click(screen.getByRole("button", { name: "Save password" }));
   expect(await screen.findByRole("heading", { name: "Your password is ready" })).toBeInTheDocument();

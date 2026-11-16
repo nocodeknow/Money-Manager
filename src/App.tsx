@@ -1,15 +1,25 @@
-import AgentConsent from "./pages/AgentConsent";
-import { RouterProvider } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 import { AuthBoundary } from "./providers/auth";
-import { router } from "./router";
+import { SignInFrame } from "./pages/SignIn";
+
+const AgentConsent = lazy(() => import("./pages/AgentConsent"));
+const OwnerApp = lazy(() => import("./owner-app"));
 export default function App() {
   return (
     <AuthBoundary>
-      {["/connect/agent", "/api/agent/oauth/consent"].includes(window.location.pathname) ? (
-        <AgentConsent />
-      ) : (
-        <RouterProvider router={router} />
-      )}
+      <Suspense
+        fallback={
+          <SignInFrame>
+            <p role="status">Opening your ledger…</p>
+          </SignInFrame>
+        }
+      >
+        {["/connect/agent", "/api/agent/oauth/consent"].includes(window.location.pathname) ? (
+          <AgentConsent />
+        ) : (
+          <OwnerApp />
+        )}
+      </Suspense>
     </AuthBoundary>
   );
 }

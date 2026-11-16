@@ -5,6 +5,12 @@ coverage
 package-lock.json
 .wrangler
 
+# Preserve vendored skill content and the hashes in skills-lock.json.
+.agents/skills/
+
+# Drizzle-generated schema metadata.
+server/db/migrations/meta/
+
 private/
 
 data/

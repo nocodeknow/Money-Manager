@@ -1,5 +1,4 @@
-import ClientPortal, { ClientInvitation } from "../pages/ClientPortal";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AccessStatus } from "../../shared/auth";
 import { safeReturnTo } from "../../shared/auth";
 import { AuthContext } from "../auth-context";
@@ -10,7 +9,17 @@ import {
   loadAccessStatus,
 } from "../lib/auth-client";
 import SignIn, { SignInFrame, RegisterPassword } from "../pages/SignIn";
-import { Button } from "../components/ui";
+import { Button } from "../components/ui/button";
+
+const ClientPortal = lazy(() => import("../pages/ClientPortal"));
+const ClientInvitation = lazy(() =>
+  import("../pages/ClientPortal").then((module) => ({ default: module.ClientInvitation })),
+);
+const opening = (
+  <SignInFrame>
+    <p role="status">Opening your ledger…</p>
+  </SignInFrame>
+);
 
 export function AuthBoundary({ children }: { children: ReactNode }) {
   const [invitation, setInvitation] = useState(() =>
@@ -19,6 +28,10 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AccessStatus | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Clear invitation secrets immediately, including while the portal chunk loads.
+  useEffect(() => {
+    if (invitation) window.history.replaceState(null, "", "/portal");
+  }, [invitation]);
   const retry = useCallback(() => {
     setStatus(null);
     setError(false);
@@ -71,13 +84,15 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
 
   if (invitation)
     return (
-      <ClientInvitation
-        token={invitation}
-        onComplete={() => {
-          setInvitation(null);
-          retry();
-        }}
-      />
+      <Suspense fallback={opening}>
+        <ClientInvitation
+          token={invitation}
+          onComplete={() => {
+            setInvitation(null);
+            retry();
+          }}
+        />
+      </Suspense>
     );
 
   if (error)
@@ -123,7 +138,9 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
   }
   return (
     <AuthContext.Provider value={{ status, signOut }}>
-      {status.mode === "cloud" && status.user?.role === "client" ? <ClientPortal /> : children}
+      <Suspense fallback={opening}>
+        {status.mode === "cloud" && status.user?.role === "client" ? <ClientPortal /> : children}
+      </Suspense>
     </AuthContext.Provider>
   );
 }

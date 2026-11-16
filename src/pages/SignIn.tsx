@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
 import logo from "../assets/logo.svg";
 import google from "../assets/google-g.png";
-import { Button, Card, Input, Field } from "../components/ui";
+import { Button } from "../components/ui/button";
+import { Card } from "../components/ui/card";
+import { Input, Field } from "../components/ui/controls";
 import { googleSignIn, passwordSignIn, registerAppPassword } from "../lib/auth-client";
 
 export function SignInFrame({ children }: { children: ReactNode }) {

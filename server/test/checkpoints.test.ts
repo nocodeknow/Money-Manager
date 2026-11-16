@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import app from "../index";
 import { env } from "./runtime";
 import { bootstrapLocalDatabase } from "../db/bootstrap";
@@ -7,6 +7,7 @@ import { fixture } from "../../src/test/fixtures/ledger";
 import { listCheckpoints, protectCheckpoint } from "../api/checkpoints";
 import { createBackup } from "../../shared/backup";
 import type { Transaction } from "../../src/types";
+import { saveTransaction } from "../api/ledger";
 
 const draft = (tx: Transaction) => {
   const { id, date, type, description, note, accountId, toAccountId, lines } = tx;
@@ -49,6 +50,36 @@ async function checkpoints() {
   await mark("2026-10-10");
   await mark("2026-10-20");
 }
+
+it("rejects a save if a checkpoint is created after its combined preflight read", async () => {
+  const before = await loadSnapshot(env.DB);
+  const batch = env.DB.batch.bind(env.DB);
+  let inserted = false;
+  const spy = vi.spyOn(env.DB, "batch").mockImplementation(async (statements) => {
+    const result = await batch(statements);
+    if (!inserted) {
+      inserted = true;
+      await env.DB.prepare("INSERT INTO reconciliation_checkpoints(id,date,created_at) VALUES(?,?,?)")
+        .bind(crypto.randomUUID(), "2026-10-20", new Date().toISOString())
+        .run();
+    }
+    return result;
+  });
+  try {
+    await expect(
+      saveTransaction(env.DB, { ...expense, id: "tx_racing_checkpoint" }, "create"),
+    ).rejects.toMatchObject({ status: 409 });
+  } finally {
+    spy.mockRestore();
+  }
+  expect(await loadSnapshot(env.DB)).toEqual(before);
+  expect(await activeDate()).toBe("2026-10-20");
+  expect(
+    await env.DB.prepare(
+      "SELECT id FROM transaction_history WHERE transaction_id='tx_racing_checkpoint'",
+    ).first(),
+  ).toBeNull();
+});
 
 it("starts without a checkpoint and persists ordered checkpoint history with safe create retries", async () => {
   expect(await activeDate()).toBeNull();

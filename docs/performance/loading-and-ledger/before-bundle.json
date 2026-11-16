@@ -6,32 +6,24 @@
     "js": {
       "bytes": 605056,
       "gzipBytes": 193040,
-      "files": [
-        "assets/index-CN7N7TB_.js"
-      ]
+      "files": ["assets/index-CN7N7TB_.js"]
     },
     "css": {
       "bytes": 60538,
       "gzipBytes": 15294,
-      "files": [
-        "assets/index-DP6PUG3E.css"
-      ]
+      "files": ["assets/index-DP6PUG3E.css"]
     }
   },
   "signIn": {
     "js": {
       "bytes": 605056,
       "gzipBytes": 193040,
-      "files": [
-        "assets/index-CN7N7TB_.js"
-      ]
+      "files": ["assets/index-CN7N7TB_.js"]
     },
     "css": {
       "bytes": 60538,
       "gzipBytes": 15294,
-      "files": [
-        "assets/index-DP6PUG3E.css"
-      ]
+      "files": ["assets/index-DP6PUG3E.css"]
     }
   },
   "ownerOverview": {
@@ -53,9 +45,7 @@
     "css": {
       "bytes": 60538,
       "gzipBytes": 15294,
-      "files": [
-        "assets/index-DP6PUG3E.css"
-      ]
+      "files": ["assets/index-DP6PUG3E.css"]
     }
   },
   "conditions": "Production Vite manifest static import closure; gzip per file; excludes fonts/images and speculative route preloads; not browser elapsed time"

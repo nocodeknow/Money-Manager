@@ -5,7 +5,7 @@ import type { AccountWrite, PersonWrite, TransactionWrite } from "../../shared/c
 import { categoryIsArchived } from "../../shared/categories";
 import { createDatabase, prepareQuery } from "../db/client";
 import { fromPaise, toPaise } from "../db/money";
-import { loadSnapshot, loadSnapshotWithState } from "../db/repository";
+import { loadSnapshot, loadTransactionContext } from "../db/repository";
 import { assertUndoState, commitHistoryMutation, historyInsert, type UndoContext } from "./history-storage";
 import { transactionVersion } from "../../shared/history";
 import { inboxEntries, journalLines, ledgers, transactions } from "../db/schema";
@@ -24,7 +24,7 @@ export async function saveTransaction(
     input.date > new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())
   )
     throw new ApiError(400, "Transaction date cannot be in the future.");
-  const { snapshot, state } = await loadSnapshotWithState(binding, input.id);
+  const { snapshot, state, checkpointPage } = await loadTransactionContext(binding, input.id);
   const original = snapshot.transactions[0];
   if (undo) await assertUndoState(binding, undo, original);
   const historical = undo?.before ?? original;
@@ -137,12 +137,13 @@ export async function saveTransaction(
     statements,
     original && original.date < tx.date ? original.date : tx.date,
     undo,
+    checkpointPage,
   );
   return { transaction: tx, created: mode === "create" };
 }
 
 export async function deleteTransaction(binding: LedgerDatabase, id: string, undo?: UndoContext) {
-  const { snapshot, state } = await loadSnapshotWithState(binding, id);
+  const { snapshot, state, checkpointPage } = await loadTransactionContext(binding, id);
   const original = snapshot.transactions[0];
   if (undo) await assertUndoState(binding, undo, original);
   // DELETE retries are idempotent and do not create duplicate history.
@@ -156,6 +157,7 @@ export async function deleteTransaction(binding: LedgerDatabase, id: string, und
     ],
     original.date,
     undo,
+    checkpointPage,
   );
 }
 
