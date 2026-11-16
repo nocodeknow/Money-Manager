@@ -9,7 +9,7 @@ import {
   clientStatements,
 } from "./api/client-portal";
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
-import { googleRedirect, INBOX_SCOPE, CONSENT_PATH } from "./auth/agent-oauth";
+import { googleRedirect, INBOX_SCOPE, TRANSACTIONS_READ_SCOPE, CONSENT_PATH } from "./auth/agent-oauth";
 import { authenticateOAuthAgent, verifiedConsent } from "./auth/agent-oauth-resource";
 import { handleAgentMcp } from "./agent-mcp";
 import { Hono } from "hono";
@@ -313,10 +313,17 @@ cloud.all("/api/agent/mcp", async (c) => {
     return c.body(null, 405);
   }
   const db = new D1LedgerDatabase(c.env.DB);
-  let credential: string;
+  let credential: { credentialId: string; canReadTransactions: boolean };
   try {
     credential = c.req.header("Authorization")?.startsWith("Bearer mmi_")
-      ? await authenticateAgent(db, c.req.header("Authorization"), c.get("authSettings").approvedEmails)
+      ? {
+          credentialId: await authenticateAgent(
+            db,
+            c.req.header("Authorization"),
+            c.get("authSettings").approvedEmails,
+          ),
+          canReadTransactions: true,
+        }
       : await authenticateOAuthAgent(c.req.raw, db, c.get("auth"), c.get("authSettings"));
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
@@ -328,7 +335,7 @@ cloud.all("/api/agent/mcp", async (c) => {
     }
     throw error;
   }
-  return handleAgentMcp(c.req.raw, db, credential);
+  return handleAgentMcp(c.req.raw, db, credential.credentialId, credential.canReadTransactions);
 });
 
 cloud.use(
@@ -400,7 +407,7 @@ cloud.get("/.well-known/*", async (c) => {
     return c.json({
       resource: `${settings.baseURL}/api/agent/mcp`,
       authorization_servers: [`${settings.baseURL}/api/auth`],
-      scopes_supported: [INBOX_SCOPE, "offline_access"],
+      scopes_supported: [INBOX_SCOPE, TRANSACTIONS_READ_SCOPE, "offline_access"],
       bearer_methods_supported: ["header"],
     });
   if (

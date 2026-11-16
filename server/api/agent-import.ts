@@ -135,6 +135,7 @@ export async function importAgentInbox(
         account: entry.account,
         direction: entry.direction,
         narration: entry.narration,
+        ...(entry.bankReference ? { bankReference: entry.bankReference } : {}),
       }),
     );
   });
@@ -172,6 +173,19 @@ export async function importAgentInbox(
     fresh.map(({ entry, index }, rowIndex) => ({
       sourceId: entry.id,
       fingerprint: fingerprints[index],
+      eventKey: entry.bankReference
+        ? hash(JSON.stringify([rows[rowIndex].accountId, entry.direction, entry.bankReference]))
+        : null,
+      eventFingerprint: entry.bankReference
+        ? hash(
+            JSON.stringify([
+              rows[rowIndex].accountId,
+              entry.direction,
+              entry.date,
+              rows[rowIndex].amountPaise,
+            ]),
+          )
+        : null,
       ...rows[rowIndex],
     })),
   );
@@ -184,21 +198,48 @@ export async function importAgentInbox(
         AND EXISTS (SELECT 1 FROM agent_import_state WHERE id = 1 AND enabled = 1)`,
         )
         .bind(now, credentialId),
+      // Validate the agent's comparison in the same transaction as its delivery.
+      // Exact source-ID retries remain safe even after the comparison has changed.
       db
         .prepare(
-          `INSERT INTO agent_inbox_receipts (source, source_id, fingerprint, inbox_id, owner, received_at)
+          `INSERT INTO inbox_read_state(id,revision)
+        SELECT 2,0 WHERE ?=1 AND (
+          (SELECT revision FROM ledger_state WHERE id=1)!=? OR
+          (SELECT revision FROM inbox_read_state WHERE id=1)!=? OR
+          (SELECT MAX(date) FROM reconciliation_checkpoints WHERE invalidated_at IS NULL) IS NOT ?)`,
+        )
+        .bind(
+          fresh.length > 0 && parsed.data.reviewed ? 1 : 0,
+          parsed.data.reviewed?.revision ?? 0,
+          parsed.data.reviewed?.inboxRevision ?? 0,
+          parsed.data.reviewed?.checkpointDate ?? null,
+        ),
+      db
+        .prepare(
+          `INSERT INTO agent_inbox_receipts (source, source_id, fingerprint, inbox_id, owner, received_at, event_key, event_fingerprint, bank_reference)
         SELECT ?, json_extract(value, '$.sourceId'), json_extract(value, '$.fingerprint'),
-          json_extract(value, '$.id'), ?, ? FROM json_each(?)
+          json_extract(value, '$.id'), ?, ?, json_extract(value,'$.eventKey'), json_extract(value,'$.eventFingerprint'), json_extract(value,'$.bankReference') FROM json_each(?)
         WHERE EXISTS (SELECT 1 FROM agent_import_credentials WHERE id = ? AND revoked_at IS NULL)
           AND EXISTS (SELECT 1 FROM agent_import_state WHERE id = 1 AND enabled = 1)
+        ON CONFLICT(event_key) DO NOTHING
         ON CONFLICT(source, source_id) DO UPDATE SET fingerprint = excluded.fingerprint`,
         )
         .bind(source, owner, now, input, credentialId),
       db
         .prepare(
-          `INSERT INTO inbox_entries (id, date, amount_paise, account_id, direction, narration_hint, received_at)
+          `INSERT INTO agent_inbox_receipts (source,source_id,fingerprint,inbox_id,owner,received_at,bank_reference)
+        SELECT ?,json_extract(j.value,'$.sourceId'),json_extract(j.value,'$.fingerprint'),r.inbox_id,?,?,json_extract(j.value,'$.bankReference')
+        FROM json_each(?) j JOIN agent_inbox_receipts r ON r.event_key=json_extract(j.value,'$.eventKey')
+        WHERE EXISTS (SELECT 1 FROM agent_import_credentials WHERE id=? AND revoked_at IS NULL)
+          AND EXISTS (SELECT 1 FROM agent_import_state WHERE id=1 AND enabled=1)
+        ON CONFLICT(source,source_id) DO UPDATE SET fingerprint=excluded.fingerprint`,
+        )
+        .bind(source, `alias_${owner}`, now, input, credentialId),
+      db
+        .prepare(
+          `INSERT INTO inbox_entries (id, date, amount_paise, account_id, direction, narration_hint, received_at, bank_reference)
         SELECT json_extract(j.value, '$.id'), json_extract(j.value, '$.date'), json_extract(j.value, '$.amountPaise'),
-          json_extract(j.value, '$.accountId'), json_extract(j.value, '$.direction'), json_extract(j.value, '$.narrationHint'), ?
+          json_extract(j.value, '$.accountId'), json_extract(j.value, '$.direction'), json_extract(j.value, '$.narrationHint'), ?, json_extract(j.value, '$.bankReference')
         FROM json_each(?) j JOIN agent_inbox_receipts r ON r.source = ? AND r.source_id = json_extract(j.value, '$.sourceId')
         WHERE r.owner = ?`,
         )
@@ -218,6 +259,16 @@ export async function importAgentInbox(
         .bind(source, ids),
     ]);
   } catch (error) {
+    if (error instanceof Error && error.message.includes("inbox_read_singleton"))
+      throw new ApiError(
+        409,
+        "Ledger or Inbox changed after comparison. Read both lists again and retry unresolved entries with the same IDs.",
+      );
+    if (error instanceof Error && error.message.includes("Agent bank reference conflict"))
+      throw new ApiError(
+        409,
+        "A bank reference was already received with different financial details. Review this conflict; do not invent another reference.",
+      );
     if (error instanceof Error && error.message.includes("Agent source ID conflict"))
       throw new ApiError(
         409,
@@ -228,7 +279,7 @@ export async function importAgentInbox(
   if (!results[0].meta.changes)
     throw new ApiError(403, "Agent imports are paused or this credential was revoked.");
   const receipts = new Map(
-    (results[4].results as { source_id: string; inbox_id: string; owner: string }[]).map((row) => [
+    (results[6].results as { source_id: string; inbox_id: string; owner: string }[]).map((row) => [
       row.source_id,
       row,
     ]),

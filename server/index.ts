@@ -83,7 +83,7 @@ async function jsonBody(request: Request): Promise<unknown> {
 app.get("/api/snapshot", async (c) => c.json(await loadSnapshot(c.env.DB)));
 app.get("/api/inbox", async (c) => c.json(await listInbox(c.env.DB)));
 app.delete("/api/inbox", async (c) => {
-  await clearInbox(c.env.DB);
+  await clearInbox(c.env.DB, await jsonBody(c.req.raw));
   return c.body(null, 204);
 });
 app.post("/api/inbox/:id/approve", async (c) => {

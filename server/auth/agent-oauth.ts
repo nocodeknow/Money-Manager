@@ -3,6 +3,7 @@ import { createAuthEndpoint } from "better-auth/api";
 import { z } from "zod/v4";
 
 export const INBOX_SCOPE = "inbox:submit";
+export const TRANSACTIONS_READ_SCOPE = "transactions:read";
 export const CONSENT_PATH = "/connect/agent";
 export const googleRedirect = (value: string) => {
   try {
@@ -29,11 +30,13 @@ export function agentOAuthPlugins(baseURL: string) {
     loginPage: CONSENT_PATH,
     consentPage: CONSENT_PATH,
     disableJwtPlugin: true,
-    scopes: [INBOX_SCOPE, "offline_access"],
+    scopes: [INBOX_SCOPE, TRANSACTIONS_READ_SCOPE, "offline_access"],
     grantTypes: ["authorization_code", "refresh_token"] as ("authorization_code" | "refresh_token")[],
-    resources: [{ identifier: resource, allowedScopes: [INBOX_SCOPE, "offline_access"] }],
+    resources: [
+      { identifier: resource, allowedScopes: [INBOX_SCOPE, TRANSACTIONS_READ_SCOPE, "offline_access"] },
+    ],
     clientRegistrationDefaultResources: [resource],
-    clientRegistrationDefaultScopes: [INBOX_SCOPE, "offline_access"],
+    clientRegistrationDefaultScopes: [INBOX_SCOPE, TRANSACTIONS_READ_SCOPE, "offline_access"],
     allowDynamicClientRegistration: true,
     allowUnauthenticatedClientRegistration: true,
     clientRegistrationRequirePKCE: true,

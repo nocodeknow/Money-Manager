@@ -173,8 +173,25 @@ it("approves a person-paid expense with an empty description and excludes the so
 it("clears pending entries without changing the ledger", async () => {
   const before = await loadSnapshot(env.DB);
   await ingestInbox(env.DB, { version: 1, entries: [entry, { ...entry, narration: "Second entry" }] });
-  expect((await request("/inbox", "DELETE")).status).toBe(204);
+  expect((await request("/inbox", "DELETE", { ids: (await pending()).map((item) => item.id) })).status).toBe(
+    204,
+  );
   expect(await pending()).toEqual([]);
   expect(await loadSnapshot(env.DB)).toEqual(before);
-  expect((await request("/inbox", "DELETE")).status).toBe(204);
+  expect((await request("/inbox", "DELETE", { ids: (await pending()).map((item) => item.id) })).status).toBe(
+    204,
+  );
+});
+
+it("clears only confirmed IDs, preserves later arrivals, and tolerates retries", async () => {
+  await ingest();
+  const ids = (await pending()).map((item) => item.id);
+  await ingest([{ ...entry, narration: "New arrival" }]);
+  expect((await request("/inbox", "DELETE", { ids })).status).toBe(204);
+  expect(await pending()).toMatchObject([{ narrationHint: "New arrival" }]);
+  expect((await request("/inbox", "DELETE", { ids })).status).toBe(204);
+  expect(await pending()).toHaveLength(1);
+  expect((await request("/inbox", "DELETE")).status).toBe(400);
+  expect((await request("/inbox", "DELETE", { ids: ["invalid"] })).status).toBe(400);
+  expect(await pending()).toHaveLength(1);
 });

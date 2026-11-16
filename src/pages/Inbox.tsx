@@ -1,6 +1,7 @@
+import { createInboxMatchIndex } from "../../shared/inbox-matches";
 import { Combobox } from "../components/ui/combobox";
 import { Inbox, Search, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { InboxItem } from "../../shared/inbox";
 import type { TxType } from "../types";
 import {
@@ -31,7 +32,7 @@ export default function InboxPage() {
   const [query, setQuery] = useState("");
   const [accountId, setAccountId] = useState("");
   const [discarding, setDiscarding] = useState<InboxItem | null>(null);
-  const [clearingAll, setClearingAll] = useState(false);
+  const [clearingAll, setClearingAll] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [discardError, setDiscardError] = useState("");
   const submitting = useRef(false);
@@ -77,17 +78,17 @@ export default function InboxPage() {
     }
   };
   const removeAll = async () => {
-    if (submitting.current) return;
+    if (!clearingAll || submitting.current) return;
     submitting.current = true;
     setBusy(true);
     setDiscardError("");
     try {
-      await clearInbox();
+      await clearInbox(clearingAll);
       setItems([]);
       setQuery("");
       setAccountId("");
-      setClearingAll(false);
-      toast("Inbox cleared.", "success");
+      setClearingAll(null);
+      toast("Confirmed Inbox entries cleared.", "success");
       refresh();
     } catch (failure) {
       setDiscardError(failure instanceof Error ? failure.message : "Could not clear Inbox.");
@@ -96,6 +97,10 @@ export default function InboxPage() {
       setBusy(false);
     }
   };
+  const getMatches = useMemo(
+    () => createInboxMatchIndex(state.transactions, items),
+    [state.transactions, items],
+  );
   const visible = items.filter((item) => {
     const account = state.accounts.find((a) => a.id === item.accountId);
     return (
@@ -111,7 +116,12 @@ export default function InboxPage() {
         title="Review inbox"
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" loading={loading} disabled={busy || clearingAll} onClick={refresh}>
+            <Button
+              variant="secondary"
+              loading={loading}
+              disabled={busy || clearingAll !== null}
+              onClick={refresh}
+            >
               Refresh
             </Button>
             <Button
@@ -120,7 +130,7 @@ export default function InboxPage() {
               disabled={loading || busy}
               onClick={() => {
                 setDiscardError("");
-                setClearingAll(true);
+                setClearingAll(items.map((item) => item.id));
               }}
             >
               <span className="text-danger-action-foreground">Clear all</span>
@@ -199,6 +209,7 @@ export default function InboxPage() {
               <tbody className="divide-y divide-sand-4">
                 {visible.map((item) => {
                   const account = state.accounts.find((a) => a.id === item.accountId);
+                  const matches = getMatches(item);
                   return (
                     <tr key={item.id} className="hover:bg-sand-2">
                       <td className="px-4 py-3 whitespace-nowrap text-sand-11">{fmtDate(item.date)}</td>
@@ -214,6 +225,23 @@ export default function InboxPage() {
                         <p className="truncate text-sand-11" title={item.narrationHint}>
                           {item.narrationHint || "No reference"}
                         </p>
+                        {item.reconciledThrough && (
+                          <p className="mt-1 text-xs text-amber-11">
+                            Within reconciled books through {fmtDate(item.reconciledThrough)}. Review earlier
+                            history.
+                          </p>
+                        )}
+                        {item.bankReference && (
+                          <p className="mt-1 truncate text-xs text-sand-11" title={item.bankReference}>
+                            Bank reference: {item.bankReference}
+                          </p>
+                        )}
+                        {(matches.transactions.length > 0 || matches.inbox.length > 0) && (
+                          <p className="mt-1 text-xs text-amber-11" role="note">
+                            Possible duplicate · {matches.transactions.length} ledger, {matches.inbox.length}{" "}
+                            Inbox matches. Review before approving.
+                          </p>
+                        )}
                       </td>
                       <td
                         className={`px-4 py-3 text-right font-medium whitespace-nowrap tabular-nums ${item.direction === "credit" ? "text-jade-11" : "text-violet-11"}`}
@@ -272,12 +300,12 @@ export default function InboxPage() {
       </Card>
       {clearingAll && (
         <Modal
-          title="Clear all Inbox entries?"
-          onClose={() => setClearingAll(false)}
+          title={`Clear ${clearingAll.length} Inbox ${clearingAll.length === 1 ? "entry" : "entries"}?`}
+          onClose={() => setClearingAll(null)}
           busy={busy}
           footer={
             <>
-              <Button variant="ghost" disabled={busy} onClick={() => setClearingAll(false)}>
+              <Button variant="ghost" disabled={busy} onClick={() => setClearingAll(null)}>
                 Cancel
               </Button>
               <Button variant="danger" loading={busy} onClick={() => void removeAll()}>
@@ -287,7 +315,9 @@ export default function InboxPage() {
           }
         >
           <p className="text-sm text-sand-11">
-            Remove all pending entries? Approved transactions stay in your ledger. This cannot be undone.
+            Remove {clearingAll.length} pending {clearingAll.length === 1 ? "entry" : "entries"} from the
+            loaded Inbox, including filtered entries? Entries arriving after this list was loaded will stay.
+            Approved transactions stay in your ledger. This cannot be undone.
           </p>
           {discardError && (
             <p role="alert" className="mt-3 text-sm text-red-11">

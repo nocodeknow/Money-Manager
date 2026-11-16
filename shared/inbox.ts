@@ -12,6 +12,7 @@ export const inboxSubmissionSchema = z.strictObject({
         account: z.string().min(1).max(120),
         direction: z.enum(["debit", "credit"]),
         narration: z.string().max(500),
+        bankReference: z.string().trim().min(1).max(200).optional(),
       }),
     )
     .min(1)
@@ -24,8 +25,13 @@ export const inboxItemSchema = z.strictObject({
   accountId: ledgerId,
   direction: z.enum(["debit", "credit"]),
   narrationHint: z.string().max(500),
+  bankReference: z.string().max(200).optional(),
   receivedAt: z.string().datetime(),
+  reconciledThrough: calendarDate.optional(),
 });
 export const inboxResponseSchema = z.array(inboxItemSchema);
 export type InboxItem = z.infer<typeof inboxItemSchema>;
 export type InboxSubmission = z.infer<typeof inboxSubmissionSchema>;
+
+// Bound each delete request; clients can retry the same IDs safely.
+export const inboxClearSchema = z.strictObject({ ids: z.array(z.string().uuid()).max(1000) });

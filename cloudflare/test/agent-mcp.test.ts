@@ -25,6 +25,7 @@ const endpoint = "https://money.test/api/agent/mcp";
 const input = {
   version: 1,
   source: "gmail:primary",
+  reviewed: { revision: 0, inboxRevision: 0, checkpointDate: null as string | null },
   entries: [
     {
       id: "message-1:transaction-1",
@@ -77,6 +78,14 @@ beforeEach(async () => {
   const credential = await createAgentCredential(db, { name: "Gemini MCP" }, "owner@example.test");
   token = credential.token;
   credentialId = credential.credential.id;
+  input.reviewed = (await db
+    .prepare(
+      `SELECT revision,
+    (SELECT revision FROM inbox_read_state WHERE id=1) AS inboxRevision,
+    (SELECT MAX(date) FROM reconciliation_checkpoints WHERE invalidated_at IS NULL) AS checkpointDate
+    FROM ledger_state WHERE id=1`,
+    )
+    .first()) as typeof input.reviewed;
 });
 
 it("connects with the official MCP client, discovers scoped tools and delivers duplicate-safe entries", async () => {
@@ -87,6 +96,8 @@ it("connects with the official MCP client, discovers scoped tools and delivers d
     expect(tools.map((tool) => tool.name)).toEqual([
       "how_to_instructions",
       "get_checkpoint",
+      "list_transactions",
+      "list_inbox",
       "submit_inbox_entries",
     ]);
     expect(tools.find((tool) => tool.name === "submit_inbox_entries")?.annotations).toMatchObject({
@@ -152,10 +163,10 @@ it("exposes only the latest valid reconciliation date and refreshes the strict c
     const current = await instructions();
     expect(current.checkpointDate).toBe("2026-10-31");
     expect(current.instructions).toContain("strictly after 2026-10-31");
-    expect(current.instructions).toContain("exclude that date and earlier");
+    expect(current.instructions).toContain("Late alerts on that date or earlier require comparison");
     expect(current.instructions).toContain("Filter by transaction date, not email arrival date");
     expect(current.instructions).toContain("separate mailbox cursor");
-    expect(current.instructions).toContain("recheck it before submitting");
+    expect(current.instructions).toContain("Recheck get_checkpoint before submitting");
     expect(current.revision).not.toBe(empty.revision);
     expect(
       (await db.prepare("SELECT * FROM reconciliation_checkpoints ORDER BY date").all()).results,
@@ -276,6 +287,58 @@ it("returns brief current instructions and refreshes exact active ledger names w
   } finally {
     await db.prepare("UPDATE ledgers SET name = 'HDFC' WHERE id = 'acc_hdfc'").run();
     await db.prepare("UPDATE ledgers SET archived = 0 WHERE id = 'acc_kotak'").run();
+    await client.close();
+  }
+});
+
+it("provides paginated read-only ledger and Inbox comparisons and rejects stale submission context", async () => {
+  const client = await connect();
+  try {
+    const tools = (await client.listTools()).tools;
+    for (const name of ["list_transactions", "list_inbox"])
+      expect(tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint).toBe(true);
+    const before = await loadSnapshot(db);
+    const first = await client.callTool({ name: "list_transactions", arguments: { limit: 1 } });
+    expect(first.isError).not.toBe(true);
+    const page = first.structuredContent as {
+      transactions: { id: string }[];
+      nextCursor: string;
+      revision: number;
+      inboxRevision: number;
+      checkpointDate: string | null;
+    };
+    expect(page.transactions).toHaveLength(1);
+    expect(page.nextCursor).toBeTruthy();
+    const inbox = await client.callTool({ name: "list_inbox", arguments: {} });
+    expect(inbox.isError).not.toBe(true);
+    expect(inbox.structuredContent).toMatchObject({
+      revision: page.revision,
+      inboxRevision: page.inboxRevision,
+      entries: [],
+    });
+    expect(await loadSnapshot(db)).toEqual(before);
+    const { reviewed: _reviewed, ...unreviewed } = input;
+    void _reviewed;
+    expect((await client.callTool({ name: "submit_inbox_entries", arguments: unreviewed })).isError).toBe(
+      true,
+    );
+    const accepted = await client.callTool({ name: "submit_inbox_entries", arguments: input });
+    expect(accepted.isError).not.toBe(true);
+    const stale = await client.callTool({
+      name: "list_transactions",
+      arguments: { cursor: page.nextCursor },
+    });
+    expect(stale.isError).toBe(true);
+    expect(JSON.stringify(stale.content)).toContain("409");
+    const fresh = await client.callTool({
+      name: "submit_inbox_entries",
+      arguments: { ...input, entries: [{ ...input.entries[0], id: "another" }] },
+    });
+    expect(fresh.isError).toBe(true);
+    expect(JSON.stringify(fresh.content)).toContain("409");
+    expect((await client.callTool({ name: "edit_transaction", arguments: {} })).isError).toBe(true);
+    expect(await loadSnapshot(db)).toEqual(before);
+  } finally {
     await client.close();
   }
 });

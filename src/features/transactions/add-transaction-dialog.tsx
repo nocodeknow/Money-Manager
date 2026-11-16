@@ -1,3 +1,4 @@
+import { findInboxMatches } from "../../../shared/inbox-matches";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useId, useRef, useState, useEffect, useImperativeHandle, type Ref, type FormEvent } from "react";
 import { ArrowLeftRight } from "lucide-react";
@@ -58,7 +59,10 @@ export function AddTransactionDialog({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const deleting = useRef(false);
-  const { deleteTransaction } = useLedgerStore();
+  const { state, deleteTransaction } = useLedgerStore();
+  const matchingTransactions = review
+    ? findInboxMatches(review.item, state.transactions, []).transactions
+    : [];
   const remove = async () => {
     if (!transaction || deleting.current) return;
     deleting.current = true;
@@ -150,6 +154,31 @@ export function AddTransactionDialog({
         </>
       }
     >
+      {review?.item.reconciledThrough && !confirmDelete && (
+        <p role="note" className="mb-4 rounded-lg border border-amber-6 bg-amber-2 p-3 text-sm text-sand-12">
+          This alert falls within reconciled books through {review.item.reconciledThrough}. Check earlier
+          transactions before approving; changes may require checkpoint rollback.
+        </p>
+      )}
+      {review && matchingTransactions.length > 0 && !confirmDelete && (
+        <div
+          className="mb-4 rounded-lg border border-amber-6 bg-amber-2 p-3 text-sm text-sand-12"
+          role="note"
+        >
+          <p className="font-medium">Check possible duplicates before approving</p>
+          <p className="mt-1 text-sand-11">
+            These transactions have the same date, account and money movement. Cancel and discard this Inbox
+            entry if it is already accounted for.
+          </p>
+          <ul className="mt-2 list-inside list-disc">
+            {matchingTransactions.slice(0, 5).map((tx) => (
+              <li key={tx.id}>
+                {tx.description || "No description"} · {tx.date} · {inr(review.item.amount)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {confirmDelete && (
         <div className="space-y-3">
           <p className="text-sm text-sand-11">

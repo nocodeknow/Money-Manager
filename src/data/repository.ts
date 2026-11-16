@@ -57,7 +57,7 @@ export interface FrontendRepository {
   revokeAgentCredential: (id: string) => Promise<void>;
   approveInbox: (id: string, transaction: Transaction) => Promise<Transaction>;
   discardInbox: (id: string) => Promise<void>;
-  clearInbox: () => Promise<void>;
+  clearInbox: (ids: string[]) => Promise<void>;
   exportBackup: () => Promise<LedgerBackup>;
   previewRestore: (backup: LedgerBackup) => Promise<RestorePreview>;
   restoreBackup: (request: RestoreRequest) => Promise<AppState>;
@@ -179,7 +179,11 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
       transactionResponseSchema.parse(
         await request(`/inbox/${encodeURIComponent(id)}/approve`, "POST", draft(tx)),
       ),
-    clearInbox: () => request<void>("/inbox", "DELETE"),
+    clearInbox: async (ids) => {
+      // Keep large inboxes within the server's body and batch-size limits.
+      for (let offset = 0; offset < ids.length; offset += 1000)
+        await request<void>("/inbox", "DELETE", { ids: ids.slice(offset, offset + 1000) });
+    },
     discardInbox: (id) => request<void>(`/inbox/${encodeURIComponent(id)}`, "DELETE"),
     createTransaction: async (tx) =>
       transactionResponseSchema.parse(await request("/transactions", "POST", draft(tx))),

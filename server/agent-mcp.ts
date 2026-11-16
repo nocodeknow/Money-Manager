@@ -1,3 +1,9 @@
+import {
+  agentReviewQuerySchema,
+  agentTransactionPageSchema,
+  agentInboxPageSchema,
+} from "../shared/agent-review";
+import { readAgentReviewPage } from "./api/agent-review";
 import { z } from "zod/v4";
 import {
   getAgentInstructions,
@@ -13,12 +19,17 @@ import { ApiError } from "./api/errors";
 import type { LedgerDatabase } from "./db/sqlite";
 
 /** Stateless JSON transport: no isolate-global sessions, SSE connections or browser cookies. */
-export async function handleAgentMcp(request: Request, db: LedgerDatabase, credentialId: string) {
+export async function handleAgentMcp(
+  request: Request,
+  db: LedgerDatabase,
+  credentialId: string,
+  canReadTransactions = false,
+) {
   const server = new McpServer(
     { name: "money-manager-inbox", version: "1.0.0" },
     {
       instructions:
-        "Call how_to_instructions at the start of every run for current Gmail ingestion rules, reconciliation cutoff and exact ledger names. Recheck get_checkpoint before delivery; only parse and submit transactions dated strictly after the latest valid checkpoint date. Submit transaction hints to Inbox for owner review. Never post ledger transactions. Use stable source/message transaction IDs and retry identical payloads after uncertain delivery. Conflicting source IDs require owner review. Empty entries records a successful mailbox check.",
+        "Call how_to_instructions, then read every list_transactions and list_inbox page before submitting missing alerts. Use consistent revision/inboxRevision/checkpointDate and attach reviewed to submissions. Recheck get_checkpoint; handle late alerts and checkpoint rollback with earlier comparisons. Never post or edit ledger transactions. Stable source IDs and bankReference protect retries; similar amounts are only possible matches.",
     },
   );
   server.registerTool(
@@ -53,7 +64,7 @@ export async function handleAgentMcp(request: Request, db: LedgerDatabase, crede
     {
       title: "Read the current reconciliation checkpoint",
       description:
-        "Returns only the latest valid reconciled-through date, YYYY-MM-DD, or null if none exists. Only parse and push transactions dated strictly after this date; exclude the checkpoint day. Invalidated checkpoints are ignored. Recheck before submitting. If null, ask the owner for a start date. This is not the agent's mailbox cursor and cannot be changed through MCP.",
+        "Returns the latest valid reconciled-through date, YYYY-MM-DD, or null. Normal scans start after it. Late alerts and checkpoint rollback require earlier comparison; never treat a checkpoint as delivery history. Recheck before submitting. If null, ask the owner for a start date. This is separate from the mailbox cursor and cannot be changed through MCP.",
       inputSchema: z.strictObject({}),
       outputSchema: agentCheckpointSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -70,12 +81,60 @@ export async function handleAgentMcp(request: Request, db: LedgerDatabase, crede
       }
     },
   );
+  for (const kind of ["transactions", "inbox"] as const) {
+    server.registerTool(
+      kind === "transactions" ? "list_transactions" : "list_inbox",
+      {
+        title:
+          kind === "transactions"
+            ? "Read ledger transactions for comparison"
+            : "Read pending Inbox entries for comparison",
+        description:
+          "Read-only comparison page. Defaults to dates strictly after the current checkpoint, or all dates if none exists. Supply after to inspect an earlier interval after rollback or a late alert. Follow every nextCursor; restart on 409. Compare journal account movements, not just total amounts. No write access is granted.",
+        inputSchema: agentReviewQuerySchema,
+        outputSchema: kind === "transactions" ? agentTransactionPageSchema : agentInboxPageSchema,
+        annotations: {
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+      async (input) => {
+        try {
+          if (!canReadTransactions)
+            throw new ApiError(
+              403,
+              "Reconnect and approve transactions:read to compare ledger and Inbox entries.",
+            );
+          const result = await readAgentReviewPage(db, kind, input);
+          return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
+        } catch (error) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  status: error instanceof ApiError ? error.status : 503,
+                  error:
+                    error instanceof ApiError
+                      ? error.message
+                      : "Could not read comparison data. Retry before submitting.",
+                }),
+              },
+            ],
+          };
+        }
+      },
+    );
+  }
   server.registerTool(
     "submit_inbox_entries",
     {
       title: "Deliver transactions to Money Manager Inbox",
       description:
-        "Read how_to_instructions first and recheck get_checkpoint before delivery. Submit only transactions dated strictly after its reconciled-through date. Stage up to 100 extracted transaction alerts for owner review. No balances change. Use a stable provider/mailbox source and immutable per-message transaction IDs. Identical retries return already_received, even after approval/discard; changed content for an existing ID fails with 409. Supply an empty entries array only after a successful mailbox check with nothing to deliver.",
+        "Read how_to_instructions and both paginated comparison tools first. Attach reviewed from the complete read; 409 means refresh both reads. Stage up to 100 missing alerts for owner review. Use immutable source/message IDs; include a real unique bankReference when available. Confirmed retries return already_received; conflicting contents fail closed. Never suppress uncertain matches based only on date and amount. No ledger transactions can be written.",
       inputSchema: agentSubmissionSchema,
       outputSchema: agentReceiptSchema,
       annotations: {
@@ -87,6 +146,11 @@ export async function handleAgentMcp(request: Request, db: LedgerDatabase, crede
     },
     async (input) => {
       try {
+        if (canReadTransactions && input.entries.length > 0 && !input.reviewed)
+          throw new ApiError(
+            400,
+            "Read list_transactions and list_inbox, then attach reviewed: { revision, inboxRevision, checkpointDate } before submitting.",
+          );
         const receipt = await deliverAgentInbox(db, credentialId, input);
         return { structuredContent: receipt, content: [{ type: "text", text: JSON.stringify(receipt) }] };
       } catch (error) {

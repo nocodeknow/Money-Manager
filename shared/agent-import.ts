@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { calendarDate } from "./contracts";
 import { inboxSubmissionSchema } from "./inbox";
 const agentEntriesSchema = z.strictObject({
   version: z.literal(1),
@@ -14,6 +15,13 @@ const agentEntriesSchema = z.strictObject({
 export const agentSubmissionSchema = agentEntriesSchema
   .extend({
     source: z.string().trim().min(1).max(120),
+    reviewed: z
+      .strictObject({
+        revision: z.number().int().nonnegative(),
+        inboxRevision: z.number().int().nonnegative(),
+        checkpointDate: calendarDate.nullable(),
+      })
+      .optional(),
   })
   .refine((value) => new Set(value.entries.map((entry) => entry.id)).size === value.entries.length, {
     message: "Each entry must have a unique source ID within the batch.",

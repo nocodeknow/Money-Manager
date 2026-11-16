@@ -174,3 +174,80 @@ it("pauses agent imports and revokes access immediately", async () => {
     (await request("/api/agent/inbox", "POST", input, { Authorization: `Bearer ${token}` })).status,
   ).toBe(401);
 });
+
+it("clears only reviewed Inbox IDs on D1 and retains later arrivals and receipts", async () => {
+  const headers = { Cookie: cookie };
+  const selected = crypto.randomUUID();
+  const later = crypto.randomUUID();
+  for (const id of [selected, later])
+    await db
+      .prepare(
+        `INSERT INTO inbox_entries
+      (id,date,amount_paise,account_id,direction,narration_hint,received_at)
+      VALUES (?,'2026-10-03',100,'acc_hdfc','debit','Clear review test',?)`,
+      )
+      .bind(id, new Date().toISOString())
+      .run();
+  const receiptCount = await db.prepare("SELECT count(*) AS n FROM agent_inbox_receipts").first("n");
+  expect((await request("/api/inbox", "DELETE", { ids: [selected] }, headers)).status).toBe(204);
+  expect(await db.prepare("SELECT id FROM inbox_entries WHERE id=?").bind(selected).first()).toBeNull();
+  expect(await db.prepare("SELECT id FROM inbox_entries WHERE id=?").bind(later).first()).toBeTruthy();
+  expect((await request("/api/inbox", "DELETE", { ids: [selected] }, headers)).status).toBe(204);
+  expect((await request("/api/inbox", "DELETE", undefined, headers)).status).toBe(400);
+  expect(await db.prepare("SELECT count(*) AS n FROM agent_inbox_receipts").first("n")).toBe(receiptCount);
+});
+
+it("guards concurrent reviewed deliveries and deduplicates immutable bank references across source IDs on D1", async () => {
+  const created = await request(
+    "/api/agent-import/credentials",
+    "POST",
+    { name: "Hybrid delivery" },
+    { Cookie: cookie },
+  );
+  const credential = (await created.json()) as { token: string };
+  const headers = { Authorization: `Bearer ${credential.token}` };
+  const { readAgentReviewPage } = await import("../../server/api/agent-review");
+  const comparison = await readAgentReviewPage(db, "transactions", {});
+  const reviewed = {
+    revision: comparison.revision,
+    inboxRevision: comparison.inboxRevision,
+    checkpointDate: comparison.checkpointDate,
+  };
+  const payloads = ["one", "two"].map((id) => ({
+    ...input,
+    source: `gmail:hybrid-${id}`,
+    reviewed,
+    entries: [{ ...input.entries[0], id, bankReference: "UNIQUE-BANK-REFERENCE" }],
+  }));
+  const results = await Promise.all(
+    payloads.map((payload) => request("/api/agent/inbox", "POST", payload, headers)),
+  );
+  expect(results.map((response) => response.status).sort()).toEqual([200, 409]);
+  const loser = results.findIndex((response) => response.status === 409);
+  const latest = await readAgentReviewPage(db, "inbox", {});
+  const retry = await request(
+    "/api/agent/inbox",
+    "POST",
+    {
+      ...payloads[loser],
+      reviewed: {
+        revision: latest.revision,
+        inboxRevision: latest.inboxRevision,
+        checkpointDate: latest.checkpointDate,
+      },
+    },
+    headers,
+  );
+  expect(retry.status).toBe(200);
+  const receipt = (await retry.json()) as { entries: { inboxId: string }[] };
+  expect(receipt).toMatchObject({ imported: 0, alreadyReceived: 1 });
+  expect(
+    await db
+      .prepare("SELECT count(*) AS n FROM inbox_entries WHERE bank_reference=?")
+      .bind("UNIQUE-BANK-REFERENCE")
+      .first("n"),
+  ).toBe(1);
+  await request("/api/inbox", "DELETE", { ids: [receipt.entries[0].inboxId] }, { Cookie: cookie });
+  const originalRetry = await request("/api/agent/inbox", "POST", payloads[loser], headers);
+  expect(await originalRetry.json()).toMatchObject({ imported: 0, alreadyReceived: 1 });
+});

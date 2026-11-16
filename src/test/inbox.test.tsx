@@ -263,3 +263,37 @@ it("Ctrl+Enter from dropdown search validates the form without selecting or post
   await waitFor(() => expect(screen.getByText("Choose a category.")).toBeInTheDocument());
   expect(approve).not.toHaveBeenCalled();
 });
+
+it("confirms the loaded IDs and count, leaving new arrivals for the next refresh", async () => {
+  const { repository, user } = renderInbox();
+  const clear = vi.spyOn(repository, "clearInbox");
+  const later = { ...item, id: "10000000-0000-4000-8000-000000000002", narrationHint: "Later arrival" };
+  await screen.findByRole("table");
+  await user.click(screen.getByRole("button", { name: "Clear all" }));
+  expect(screen.getByRole("dialog", { name: "Clear 1 Inbox entry?" })).toHaveTextContent(
+    "Entries arriving after this list was loaded will stay",
+  );
+  vi.spyOn(repository, "loadInbox").mockResolvedValue([later]);
+  await user.click(screen.getByRole("button", { name: "Clear Inbox" }));
+  expect(clear).toHaveBeenCalledWith([item.id]);
+  expect(await screen.findByText("Later arrival")).toBeInTheDocument();
+});
+
+it("shows possible matches without hiding a legitimate same-amount Inbox entry", async () => {
+  const transaction = (await memoryRepository().loadSnapshot()).transactions.find(
+    (tx) => tx.type === "expense",
+  )!;
+  const pending = {
+    ...item,
+    date: transaction.date,
+    amount: transaction.amount,
+    accountId: transaction.accountId,
+    bankReference: "BANK-REVIEW",
+  };
+  const { user } = renderInbox(memoryRepository([pending]));
+  expect(await screen.findByText(/Possible duplicate/)).toBeInTheDocument();
+  expect(screen.getByText("Bank reference: BANK-REVIEW")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Expense Imported reference" }));
+  expect(await screen.findByText("Check possible duplicates before approving")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Approve transaction" })).toBeEnabled();
+});

@@ -202,3 +202,24 @@ it("rejects fractional paise in an opening balance and retains a failed account 
   expect(save.mock.calls[0][0].id).toBe(save.mock.calls[1][0].id);
   expect(save.mock.calls[1][0].openingBalance).toBe(1.01);
 });
+
+it("clears large Inbox selections using bounded ID batches without widening a retry", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
+  const repository = createApiRepository(fetcher);
+  const ids = Array.from({ length: 1001 }, () => crypto.randomUUID());
+  await repository.clearInbox(ids);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(
+    fetcher.mock.calls.map(([url, init]) => ({
+      url,
+      method: init?.method,
+      body: JSON.parse(String(init?.body)),
+    })),
+  ).toEqual([
+    { url: "/api/inbox", method: "DELETE", body: { ids: ids.slice(0, 1000) } },
+    { url: "/api/inbox", method: "DELETE", body: { ids: ids.slice(1000) } },
+  ]);
+  fetcher.mockClear();
+  await repository.clearInbox([]);
+  expect(fetcher).not.toHaveBeenCalled();
+});

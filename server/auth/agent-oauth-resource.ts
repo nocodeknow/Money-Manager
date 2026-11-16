@@ -5,7 +5,7 @@ import type { createMoneyManagerAuth, AuthSettings } from "./config";
 import type { LedgerDatabase } from "../db/sqlite";
 import { authorizeAgentCredential } from "../api/agent-import";
 import { ApiError } from "../api/errors";
-import { googleRedirect, INBOX_SCOPE } from "./agent-oauth";
+import { googleRedirect, INBOX_SCOPE, TRANSACTIONS_READ_SCOPE } from "./agent-oauth";
 
 type Auth = ReturnType<typeof createMoneyManagerAuth>;
 export async function verifiedConsent(raw: string, auth: Auth) {
@@ -67,5 +67,8 @@ export async function authenticateOAuthAgent(
       new Date().toISOString(),
     )
     .run();
-  return authorizeAgentCredential(db, id, settings.approvedEmails);
+  return {
+    credentialId: await authorizeAgentCredential(db, id, settings.approvedEmails),
+    canReadTransactions: payload.scope.split(" ").includes(TRANSACTIONS_READ_SCOPE),
+  };
 }

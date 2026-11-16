@@ -182,6 +182,7 @@ export const inboxEntries = sqliteTable(
       .references(() => ledgers.id, { onDelete: "restrict" }),
     direction: text("direction", { enum: ["debit", "credit"] }).notNull(),
     narrationHint: text("narration_hint").notNull(),
+    bankReference: text("bank_reference"),
     receivedAt: text("received_at").notNull(),
   },
   (t) => [
@@ -280,12 +281,25 @@ export const agentInboxReceipts = sqliteTable(
     source: text("source").notNull(),
     sourceId: text("source_id").notNull(),
     fingerprint: text("fingerprint").notNull(),
+    eventKey: text("event_key"),
+    eventFingerprint: text("event_fingerprint"),
+    bankReference: text("bank_reference"),
     inboxId: text("inbox_id").notNull(),
     owner: text("owner").notNull(),
     receivedAt: text("received_at").notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.source, t.sourceId] }),
-    uniqueIndex("agent_receipt_inbox_idx").on(t.inboxId),
+    index("agent_receipt_inbox_idx").on(t.inboxId),
+    uniqueIndex("agent_receipt_event_idx").on(t.eventKey),
   ],
+);
+
+export const inboxReadState = sqliteTable(
+  "inbox_read_state",
+  {
+    id: integer("id").primaryKey(),
+    revision: integer("revision").notNull().default(0),
+  },
+  (t) => [check("inbox_read_singleton", sql`${t.id}=1`), check("inbox_read_revision", sql`${t.revision}>=0`)],
 );

@@ -41,7 +41,7 @@ interface StoreApi {
   revokeAgentCredential: (id: string) => Promise<void>;
   approveInbox: (id: string, input: NewTransactionInput) => Promise<Transaction>;
   discardInbox: (id: string) => Promise<void>;
-  clearInbox: () => Promise<void>;
+  clearInbox: (ids: string[]) => Promise<void>;
   exportBackup: () => Promise<LedgerBackup>;
   previewRestore: (backup: LedgerBackup) => Promise<RestorePreview>;
   restoreBackup: (request: RestoreRequest) => Promise<void>;
@@ -124,7 +124,7 @@ export function StoreProvider({
     },
     [repository],
   );
-  const clearInbox = useCallback(() => repository.clearInbox(), [repository]);
+  const clearInbox = useCallback((ids: string[]) => repository.clearInbox(ids), [repository]);
   const loadAgentSettings = useCallback(() => repository.loadAgentSettings(), [repository]);
   const setAgentEnabled = useCallback(
     (enabled: boolean) => repository.setAgentEnabled(enabled),

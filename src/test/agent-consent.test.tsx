@@ -59,3 +59,21 @@ it("offers cancellation and restricts sign-in return paths to the specific conse
   expect(safeReturnTo("/connect/agent?sig=test")).toBe("/connect/agent?sig=test");
   expect(safeReturnTo("/api/agent/mcp")).toBe("/");
 });
+
+it("explains transaction comparison access only when the read scope was requested", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      Response.json({
+        name: "Gemini",
+        callbackHost: "oauth-redirect.googleusercontent.com",
+        scope: "inbox:submit transactions:read offline_access",
+      }),
+    ),
+  );
+  render(<AgentConsent />);
+  expect(await screen.findByText(/read ledger transactions and pending Inbox entries/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/cannot approve entries, edit transactions or change balances/),
+  ).toBeInTheDocument();
+});

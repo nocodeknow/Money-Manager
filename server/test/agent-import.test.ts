@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { SqliteDatabase } from "../db/sqlite";
-import { ingestInbox } from "./seed-inbox";
 import { beforeEach, expect, it, vi } from "vitest";
 import { env } from "./runtime";
 import { bootstrapLocalDatabase } from "../db/bootstrap";
@@ -76,7 +75,7 @@ it("stages entries without changing the ledger, reports duplicates and preserves
   await env.DB.prepare("DELETE FROM inbox_entries WHERE id = ?").bind(result.entries[0].inboxId).run();
   expect((await deliver()).imported).toBe(0);
   await deliver(batch([{ ...entry, id: "message-2:transaction-1" }]));
-  await clearInbox(env.DB);
+  await clearInbox(env.DB, { ids: (await listInbox(env.DB)).map((item) => item.id) });
   expect((await deliver(batch([entry, { ...entry, id: "message-2:transaction-1" }]))).alreadyReceived).toBe(
     2,
   );
@@ -246,19 +245,42 @@ it("adds agent imports to the previous schema without changing manual settings, 
       .run();
     const { id: _id, ...hint } = entry;
     void _id;
-    await ingestInbox(prior, { version: 1, entries: [hint] });
+    await prior
+      .prepare(
+        `INSERT INTO inbox_entries
+      (id,date,amount_paise,account_id,direction,narration_hint,received_at) VALUES (?,?,?,?,?,?,?)`,
+      )
+      .bind(
+        crypto.randomUUID(),
+        hint.date,
+        12550,
+        "acc_hdfc",
+        hint.direction,
+        hint.narration,
+        new Date().toISOString(),
+      )
+      .run();
     const before = await loadSnapshot(prior);
-    const pending = await listInbox(prior);
+    const legacyInbox = async () =>
+      (
+        await prior
+          .prepare(
+            `SELECT id,date,amount_paise/100.0 AS amount,
+      account_id AS accountId,direction,narration_hint AS narrationHint,received_at AS receivedAt FROM inbox_entries`,
+          )
+          .all()
+      ).results;
+    const pending = await legacyInbox();
     prior.connection.exec(readFileSync(directory + "0015_agent_inbox_imports.sql", "utf8"));
     expect(await loadSnapshot(prior)).toEqual(before);
-    expect(await listInbox(prior)).toEqual(pending);
+    expect(await legacyInbox()).toEqual(pending);
     expect(
       await prior.prepare("SELECT enabled_methods FROM import_preferences").first("enabled_methods"),
     ).toBe('["google-sheets"]');
     expect(await getAgentSettings(prior)).toMatchObject({ enabled: true, credentials: [] });
     prior.connection.exec(readFileSync(directory + "0016_stormy_khan.sql", "utf8"));
     expect(await loadSnapshot(prior)).toEqual(before);
-    expect(await listInbox(prior)).toEqual(pending);
+    expect(await legacyInbox()).toEqual(pending);
     expect(await getAgentSettings(prior)).toMatchObject({ enabled: true, credentials: [] });
     expect(
       prior.connection
@@ -267,8 +289,90 @@ it("adds agent imports to the previous schema without changing manual settings, 
         )
         .all(),
     ).toEqual([]);
+    prior.connection.exec(readFileSync(directory + "0017_agent_review_safe_delivery.sql", "utf8"));
+    expect(await listInbox(prior)).toEqual(pending);
+    expect(await loadSnapshot(prior)).toEqual(before);
     expect(prior.connection.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     prior.close();
   }
+});
+
+it("deduplicates the same bank event across sources, within batches and concurrent calls", async () => {
+  const referenced = { ...entry, bankReference: "BANK-UNIQUE-123" };
+  const first = await deliver(
+    batch([referenced, { ...referenced, id: "other-message", narration: "Other wording" }]),
+  );
+  expect(first).toMatchObject({ imported: 1, alreadyReceived: 1 });
+  expect(first.entries[0].inboxId).toBe(first.entries[1].inboxId);
+  expect(await listInbox(env.DB)).toHaveLength(1);
+  const concurrent = await Promise.all([
+    deliver({ ...batch([{ ...referenced, id: "message-3" }]), source: "gmail:other-alias" }),
+    deliver(batch([{ ...referenced, id: "message-4" }])),
+  ]);
+  expect(concurrent.every((receipt) => receipt.alreadyReceived === 1)).toBe(true);
+  expect(await listInbox(env.DB)).toHaveLength(1);
+  await clearInbox(env.DB, { ids: first.entries.map((row) => row.inboxId) });
+  expect((await deliver(batch([{ ...referenced, id: "message-5" }]))).alreadyReceived).toBe(1);
+  expect(await listInbox(env.DB)).toHaveLength(0);
+});
+
+it("rejects conflicting bank references atomically and keeps distinct same-amount payments", async () => {
+  const referenced = { ...entry, bankReference: "BANK-UNIQUE-123" };
+  await deliver(batch([referenced]));
+  await expect(deliver(batch([{ ...referenced, id: "changed", amount: 999 }]))).rejects.toMatchObject({
+    status: 409,
+  });
+  expect(await listInbox(env.DB)).toHaveLength(1);
+  expect(
+    (await deliver(batch([{ ...referenced, id: "another-payment", bankReference: "BANK-UNIQUE-456" }])))
+      .imported,
+  ).toBe(1);
+  expect(
+    (
+      await deliver(
+        batch([
+          { ...entry, id: "without-ref-1" },
+          { ...entry, id: "without-ref-2" },
+        ]),
+      )
+    ).imported,
+  ).toBe(2);
+});
+
+it("deduplicates concurrent first deliveries with one bank reference", async () => {
+  const referenced = { ...entry, bankReference: "BANK-RACE" };
+  const results = await Promise.all([
+    deliver(batch([referenced])),
+    deliver({ ...batch([{ ...referenced, id: "other-alert" }]), source: "other-mailbox-alias" }),
+  ]);
+  expect(results.reduce((sum, result) => sum + result.imported, 0)).toBe(1);
+  expect(results.reduce((sum, result) => sum + result.alreadyReceived, 0)).toBe(1);
+  expect(await listInbox(env.DB)).toHaveLength(1);
+});
+
+it("deduplicates simultaneous new message IDs with one bank reference atomically", async () => {
+  const make = (id: string) => batch([{ ...entry, id, bankReference: "BANK-CONCURRENT" }]);
+  const receipts = await Promise.all([deliver(make("first")), deliver(make("second"))]);
+  expect(receipts.reduce((sum, receipt) => sum + receipt.imported, 0)).toBe(1);
+  expect(receipts.reduce((sum, receipt) => sum + receipt.alreadyReceived, 0)).toBe(1);
+  expect(receipts[0].entries[0].inboxId).toBe(receipts[1].entries[0].inboxId);
+  expect(await listInbox(env.DB)).toHaveLength(1);
+});
+
+it("rejects conflicting reference details atomically while retaining distinct legitimate events", async () => {
+  await deliver(batch([{ ...entry, bankReference: "BANK-REFERENCE" }]));
+  await expect(
+    deliver(
+      batch([
+        { ...entry, id: "unrelated", bankReference: "BANK-NEW" },
+        { ...entry, id: "conflict", amount: 999, bankReference: "BANK-REFERENCE" },
+      ]),
+    ),
+  ).rejects.toMatchObject({ status: 409 });
+  expect(await listInbox(env.DB)).toHaveLength(1);
+  expect(
+    (await deliver(batch([{ ...entry, id: "distinct", bankReference: "BANK-DISTINCT" }]))).imported,
+  ).toBe(1);
+  expect(await listInbox(env.DB)).toHaveLength(2);
 });
