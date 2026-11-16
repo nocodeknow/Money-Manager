@@ -197,7 +197,7 @@ export default function Accounts() {
           </Card>
         </div>
 
-        <Card className="flex min-h-0 flex-col overflow-hidden" style={{ height: previewCardHeight }}>
+        <Card className="flex min-h-0 flex-col overflow-hidden" style={{ maxHeight: previewCardHeight }}>
           {account || person ? (
             <>
               <div
@@ -230,7 +230,7 @@ export default function Accounts() {
                 </Button>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-hidden">
+              <div className="min-h-0 overflow-hidden">
                 <LedgerStatement
                   ledger={account ?? person!}
                   isPerson={!!person}

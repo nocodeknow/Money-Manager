@@ -28,6 +28,7 @@ export function LedgerStatement({
   const chromeRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const [limit, setLimit] = useState(8);
+  const [headerSpace, setHeaderSpace] = useState(0);
   const statement = useMemo(() => {
     if (preview) return accountLedgerPreview(ledger, state.transactions, TODAY, limit);
     const full = accountLedger(ledger, state.transactions, TODAY);
@@ -39,25 +40,32 @@ export function LedgerStatement({
     const table = tableRef.current;
     if (!chrome || !table || !preview) return;
     const measure = () => {
-      const rowHeight = table.querySelector("tbody tr")?.getBoundingClientRect().height;
-      const headerHeight = table.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-      setLimit(
-        availableHeight && rowHeight
-          ? Math.max(
-              1,
-              Math.floor(
-                (availableHeight - chrome.getBoundingClientRect().height - headerHeight) / rowHeight,
-              ),
-            )
-          : 8,
+      const rowHeights = [...table.querySelectorAll("tbody tr")].map(
+        (row) => row.getBoundingClientRect().height,
       );
+      const rowHeight = Math.max(0, ...rowHeights);
+      if (availableHeight === undefined || !rowHeight) {
+        setLimit(8);
+        setHeaderSpace(0);
+        return;
+      }
+      // Exclude the spacer so observing its resize doesn't feed back into the budget.
+      const chromeHeight =
+        chrome.getBoundingClientRect().height - parseFloat(getComputedStyle(chrome).paddingBottom);
+      const tableChrome =
+        table.getBoundingClientRect().height - rowHeights.reduce((sum, height) => sum + height, 0);
+      const budget = Math.max(0, availableHeight - chromeHeight - tableChrome - 1);
+      const nextLimit = Math.max(1, Math.floor(budget / rowHeight));
+      setLimit(nextLimit);
+      // Put the fractional-row remainder above the table, never inside the last row.
+      setHeaderSpace(statement.totalEntries > nextLimit ? Math.max(0, budget - nextLimit * rowHeight) : 0);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(chrome);
     observer.observe(table);
     return () => observer.disconnect();
-  }, [availableHeight, preview, ledger.id]);
+  }, [availableHeight, preview, ledger.id, statement.totalEntries]);
   const displayedEntries = preview ? [...entries].reverse() : entries;
   const rows = displayedEntries.map(({ transaction, debit, credit, balance }) => {
     const meta = typeMeta[transaction.type];
@@ -95,7 +103,7 @@ export function LedgerStatement({
 
   return (
     <>
-      <div ref={chromeRef}>
+      <div ref={chromeRef} style={preview ? { paddingBottom: headerSpace } : undefined}>
         {!preview && (
           <dl className="grid grid-cols-3 gap-3 px-5 py-4">
             <div>

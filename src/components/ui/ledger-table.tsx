@@ -52,7 +52,7 @@ export function LedgerTable({
                     onOpen(row.id);
                   }}
                   title={`${row.detail.join(" + ")}${row.description.trim() ? ` ${row.description}` : ""}`}
-                  className="block max-w-full truncate text-left font-medium text-sand-12 hover:text-teal-11"
+                  className="block h-6 max-w-full truncate text-left leading-6 font-medium text-sand-12 hover:text-teal-11"
                 >
                   {row.detailContent ??
                     (row.detail.length
