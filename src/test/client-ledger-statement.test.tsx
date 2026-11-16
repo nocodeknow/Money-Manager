@@ -1,8 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ClientLedgerStatement } from "../components/client-ledger-statement";
-import { inr, statementDate } from "../lib/format";
+import { TODAY, inr, statementDate } from "../lib/format";
 
 describe("Client person ledger", () => {
   it("formats statement dates with ordinal suffixes", () => {
@@ -77,7 +77,10 @@ describe("Client person ledger", () => {
         }}
       />,
     );
-    expect(screen.getByRole("button", { name: "All time" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "7 Days" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "15 Days" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "30 Days" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Ledger opening balance")).toHaveTextContent(inr(-100, { paise: false }));
     expect(screen.getByLabelText("Ledger opening balance")).toHaveTextContent("Opening balance");
     expect(screen.getByLabelText("Ledger opening balance").previousElementSibling).toHaveTextContent(
@@ -94,7 +97,54 @@ describe("Client person ledger", () => {
     await user.clear(screen.getByRole("searchbox"));
     await user.type(screen.getByRole("searchbox"), "missing");
     expect(screen.getByText("No transactions match these filters")).toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: "Clear filters" })[0]);
+    expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+    await user.clear(screen.getByRole("searchbox"));
+    await user.click(screen.getByRole("button", { name: "30 Days" }));
+    expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "All" }));
     expect(screen.getByText("Lunch")).toBeInTheDocument();
   });
+});
+
+it("filters from a single native start date through today", async () => {
+  const user = userEvent.setup();
+  render(
+    <ClientLedgerStatement
+      statement={{
+        id: "person",
+        name: "Client",
+        openedOn: "2020-01-01",
+        openingBalance: 100,
+        closingBalance: 150,
+        entries: [
+          { id: "a", date: "2020-01-02", description: "Earlier entry", debit: 25, credit: 0, balance: 125 },
+          {
+            id: "b",
+            date: "2020-01-03",
+            description: "Start date entry",
+            debit: 25,
+            credit: 0,
+            balance: 150,
+          },
+          { id: "c", date: TODAY, description: "Today entry", debit: 0, credit: 0, balance: 150 },
+          { id: "d", date: "2099-01-01", description: "Future entry", debit: 0, credit: 0, balance: 150 },
+        ],
+      }}
+    />,
+  );
+  const date = screen.getByLabelText("Start date");
+  expect(date).toHaveAttribute("type", "date");
+  expect(date).toHaveAttribute("inputmode", "none");
+  expect(date).toHaveAttribute("max", TODAY);
+  fireEvent.change(date, { target: { value: "2020-01-03" } });
+  expect(screen.queryByText("Earlier entry")).not.toBeInTheDocument();
+  expect(screen.getByText("Start date entry")).toBeInTheDocument();
+  expect(screen.getByText("Today entry")).toBeInTheDocument();
+  expect(screen.queryByText("Future entry")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Ledger opening balance")).toHaveTextContent(inr(-125, { paise: false }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.change(date, { target: { value: "2099-01-01" } });
+  expect(screen.getByText("Start date entry")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "All" }));
+  expect(screen.getByText("Earlier entry")).toBeInTheDocument();
 });

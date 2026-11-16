@@ -4,15 +4,25 @@ import google from "../assets/google-g.png";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Input, Field } from "../components/ui/controls";
-import { googleSignIn, passwordSignIn, registerAppPassword } from "../lib/auth-client";
+import { googleSignIn, registerAppPassword } from "../lib/auth-client";
 
-export function SignInFrame({ children }: { children: ReactNode }) {
+export function SignInFrame({ children, login = false }: { children: ReactNode; login?: boolean }) {
   return (
-    <main className="flex min-h-screen items-center justify-center px-10 py-12">
-      <Card className="w-[440px] p-8">
+    <main
+      className={
+        login
+          ? "flex min-h-screen min-h-dvh items-center justify-center px-4 py-6 sm:px-10 sm:py-12"
+          : "flex min-h-screen items-center justify-center px-10 py-12"
+      }
+    >
+      <Card className={login ? "w-full max-w-[440px] p-6 sm:p-8" : "w-[440px] p-8"}>
         <div className="mb-9 flex items-center gap-3">
           <img src={logo} alt="" className="size-10" />
-          <span className="text-[15px] font-semibold tracking-tight text-sand-12">Money Manager</span>
+          {login ? (
+            <h1 className="text-[15px] font-semibold tracking-tight text-sand-12">Money Manager</h1>
+          ) : (
+            <span className="text-[15px] font-semibold tracking-tight text-sand-12">Money Manager</span>
+          )}
         </div>
         {children}
       </Card>
@@ -24,17 +34,12 @@ export default function SignIn({
   configured,
   returnTo,
   onRetry,
-  onSignedIn = onRetry,
 }: {
   configured: boolean;
   returnTo: string;
   onRetry: () => void;
-  onSignedIn?: () => void;
 }) {
-  const [registering, setRegistering] = useState(false);
-  const [busy, setBusy] = useState<"google" | "password" | null>(null);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState<"google" | null>(null);
   const callbackError = new URLSearchParams(window.location.search).get("error");
   const [error, setError] = useState(
     callbackError ? "Sign-in could not be completed. Try your approved account." : "",
@@ -51,69 +56,30 @@ export default function SignIn({
     }
   };
   return (
-    <SignInFrame>
-      <h1 className="mb-7 text-2xl font-semibold tracking-tight text-sand-12">
-        {registering ? "Register your account" : "Sign in to your ledger"}
-      </h1>
-      {!registering && (
-        <form
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (busy || !configured) return;
-            setBusy("password");
-            setError("");
-            void passwordSignIn(email.trim(), password)
-              .then(() => {
-                setPassword("");
-                onSignedIn();
-              })
-              .catch(() => {
-                setError("Could not sign in. Check your email and app password.");
-                setBusy(null);
-              });
-          }}
-        >
-          <Field label="Email address" htmlFor="sign-in-email">
-            <Input
-              type="email"
-              autoComplete="username"
-              required
-              maxLength={254}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              disabled={!!busy || !configured}
-            />
-          </Field>
-          <Field label="App password" htmlFor="sign-in-password">
-            <Input
-              type="password"
-              autoComplete="current-password"
-              required
-              maxLength={128}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              disabled={!!busy || !configured}
-            />
-          </Field>
-          <Button
-            type="submit"
-            variant="primary"
-            className="h-11 w-full"
-            loading={busy === "password"}
-            disabled={!!busy || !configured}
-          >
-            Sign in
-          </Button>
-        </form>
-      )}
-      {!registering && (
-        <div className="my-5 flex items-center gap-3 text-xs text-sand-10">
-          <span className="h-px flex-1 bg-sand-5" />
-          <span>or</span>
-          <span className="h-px flex-1 bg-sand-5" />
-        </div>
-      )}
+    <SignInFrame login>
+      <div className="space-y-4" aria-describedby="google-sign-in-note">
+        <Field label="Email address" htmlFor="sign-in-email">
+          <Input type="email" autoComplete="username" className="h-11 text-base sm:h-9 sm:text-sm" disabled />
+        </Field>
+        <Field label="Password" htmlFor="sign-in-password">
+          <Input
+            type="password"
+            autoComplete="current-password"
+            className="h-11 text-base sm:h-9 sm:text-sm"
+            disabled
+          />
+        </Field>
+        <Button type="button" variant="primary" className="h-11 w-full" disabled>
+          Sign in
+        </Button>
+        <p id="google-sign-in-note" className="text-sm leading-6 text-sand-11">
+          Sign in with Google to continue. Email and password sign-in is unavailable.
+        </p>
+      </div>
+      <div className="my-5 flex items-center gap-3 text-xs text-sand-10">
+        <span className="h-px flex-1 bg-sand-5" />
+        <span className="h-px flex-1 bg-sand-5" />
+      </div>
       <Button
         variant="secondary"
         className="h-11 w-full gap-3"
@@ -122,17 +88,8 @@ export default function SignIn({
         onClick={() => void signInGoogle()}
       >
         {busy !== "google" && <img src={google} alt="" className="size-5 object-contain" />}
-        {busy === "google"
-          ? "Connecting to Google…"
-          : registering
-            ? "Register with Google"
-            : "Continue with Google"}
+        {busy === "google" ? "Connecting to Google…" : "Continue with Google"}
       </Button>
-      {registering && (
-        <p className="mt-4 text-sm leading-6 text-sand-11">
-          For email registration, use your admin’s invitation link.
-        </p>
-      )}
       {error && (
         <p role="alert" className="mt-4 text-sm leading-6 text-red-11">
           {error}
@@ -146,19 +103,6 @@ export default function SignIn({
           </Button>
         </div>
       )}
-      <div className="mt-5 text-center">
-        <Button
-          variant="ghost"
-          disabled={!!busy}
-          onClick={() => {
-            setRegistering((value) => !value);
-            setError("");
-            setPassword("");
-          }}
-        >
-          {registering ? "Back to sign in" : "Register"}
-        </Button>
-      </div>
     </SignInFrame>
   );
 }

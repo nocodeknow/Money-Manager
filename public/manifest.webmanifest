@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Money Manager",
+  "short_name": "Money Manager",
+  "description": "Your personal ledger and client statements.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f7f5",
+  "theme_color": "#008577",
+  "icons": [
+    { "src": "/icons/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

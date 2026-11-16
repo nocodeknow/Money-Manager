@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { initializePwa } from "./lib/pwa";
 import "@fontsource-variable/manrope";
 import "./index.css";
 import {
@@ -20,6 +21,7 @@ if (
     `https://money-manager.meegonemad.qzz.io${window.location.pathname}${window.location.search}${window.location.hash}`,
   );
 } else {
+  initializePwa();
   applyTheme(readTheme());
   applyBackground(readBackground());
   applyBackgroundOpacity(readBackgroundOpacity());

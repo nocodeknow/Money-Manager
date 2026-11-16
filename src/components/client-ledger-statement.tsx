@@ -1,19 +1,19 @@
 import { Search, SearchX } from "lucide-react";
 import { Fragment, useState } from "react";
 import type { PortalStatement } from "../../shared/portal";
-import { TODAY, statementDate, inr } from "../lib/format";
+import { TODAY, statementDate, inr, fmtDate } from "../lib/format";
 import { ledgerDatePresets, ledgerDateRange } from "../lib/ledger-date-range";
 import { cn } from "../utils/cn";
 import { Button, Card, EmptyState, Input, Th } from "./ui";
-import { DateRangePicker } from "./ui/date-range-picker";
+import { variants } from "./ui/button-variants";
 
 /** The ledger module's person perspective, using only the client's permitted statement. */
 export function ClientLedgerStatement({ statement }: { statement: PortalStatement }) {
   const [q, setQ] = useState("");
   const [period, setPeriod] = useState("all");
-  const [range, setRange] = useState({ from: "", to: "" });
+  const [startDate, setStartDate] = useState("");
   const [limit, setLimit] = useState(25);
-  const [from, to] = ledgerDateRange(period, range.from, range.to, TODAY);
+  const [from, to] = ledgerDateRange(period, startDate, TODAY, TODAY);
   const opening = from
     ? (statement.entries.filter((e) => e.date < from).at(-1)?.balance ?? statement.openingBalance)
     : statement.openingBalance;
@@ -27,15 +27,9 @@ export function ClientLedgerStatement({ statement }: { statement: PortalStatemen
     )
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   const active = !!q || period !== "all";
-  const reset = () => {
-    setQ("");
-    setPeriod("all");
-    setRange({ from: "", to: "" });
-    setLimit(25);
-  };
   return (
     <Card className="client-ledger">
-      <div className="space-y-3 border-b border-sand-5 px-5 py-4">
+      <div className="client-ledger-toolbar space-y-2 border-b border-sand-5 px-4 py-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-0 basis-full sm:basis-0 flex-1">
             <Search
@@ -51,42 +45,63 @@ export function ClientLedgerStatement({ statement }: { statement: PortalStatemen
                 setQ(e.target.value);
                 setLimit(25);
               }}
-              className="pl-9 text-base sm:text-sm"
+              className="pl-9 text-sm"
             />
           </div>
-          {active && (
-            <Button variant="ghost" size="sm" onClick={reset}>
-              Clear filters
-            </Button>
-          )}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
           {ledgerDatePresets
-            .filter((preset) => preset.value !== "30")
-            .map((preset) => (
-              <Button
-                key={preset.value}
-                variant={period === preset.value ? "primary" : "secondary"}
-                aria-pressed={period === preset.value}
-                onClick={() => {
-                  setPeriod(preset.value);
-                  setLimit(25);
-                }}
-              >
-                {preset.label}
-              </Button>
-            ))}
-          {period === "custom" && (
-            <DateRangePicker
-              from={range.from}
-              to={range.to}
-              max={TODAY}
-              onChange={(value) => {
-                setRange(value);
-                setLimit(25);
-              }}
-            />
-          )}
+            .filter((preset) => preset.value !== "7")
+            .map((preset) =>
+              preset.value === "custom" ? (
+                <label
+                  key={preset.value}
+                  className={cn(
+                    "relative inline-flex h-9 cursor-pointer items-center rounded-[var(--control-radius)] px-3 text-[13px] font-medium motion-interactive focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-teal-9",
+                    variants[period === "custom" ? "primary" : "secondary"],
+                  )}
+                >
+                  {period === "custom" && startDate ? fmtDate(startDate) : "Custom"}
+                  <Input
+                    type="date"
+                    aria-label="Start date"
+                    title="Show entries from this date through today"
+                    inputMode="none"
+                    max={TODAY}
+                    value={startDate}
+                    className="absolute inset-0 size-full cursor-pointer opacity-0"
+                    onClick={(event) => {
+                      // Native activation remains available when showPicker is unsupported.
+                      try {
+                        event.currentTarget.showPicker?.();
+                      } catch {
+                        // Some browsers only allow their default date input activation.
+                      }
+                    }}
+                    onChange={(event) => {
+                      const date = event.target.value;
+                      if (!date || date > TODAY) return;
+                      setStartDate(date);
+                      setPeriod("custom");
+                      setLimit(25);
+                    }}
+                  />
+                </label>
+              ) : (
+                <Button
+                  key={preset.value}
+                  size="sm"
+                  variant={period === preset.value ? "primary" : "secondary"}
+                  aria-pressed={period === preset.value}
+                  onClick={() => {
+                    setPeriod(preset.value);
+                    setLimit(25);
+                  }}
+                >
+                  {preset.value === "all" ? "All" : preset.label}
+                </Button>
+              ),
+            )}
         </div>
       </div>
       <>
@@ -201,13 +216,6 @@ export function ClientLedgerStatement({ statement }: { statement: PortalStatemen
           <EmptyState
             icon={SearchX}
             title={statement.entries.length ? "No transactions match these filters" : "No ledger entries yet"}
-            action={
-              active ? (
-                <Button size="sm" onClick={reset}>
-                  Clear filters
-                </Button>
-              ) : undefined
-            }
           />
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-sand-5 bg-sand-2 px-5 py-3 text-[13px] text-sand-11">

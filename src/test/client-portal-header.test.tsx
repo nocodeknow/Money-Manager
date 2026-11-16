@@ -12,6 +12,8 @@ describe("Client portal header", () => {
     const user = userEvent.setup();
     render(<ClientPortal />);
     await screen.findByText("No ledger assigned");
+    const install = screen.getByRole("button", { name: "Install app" });
+    expect(install.nextElementSibling).toHaveAttribute("aria-label", "Theme: system. Switch to dark");
     expect(screen.getByRole("heading", { name: "Money Manager" })).toBeInTheDocument();
     expect(screen.getByText("Client Statement")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Money Manager" })).toBeInTheDocument();

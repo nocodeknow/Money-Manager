@@ -56,7 +56,7 @@ it("opens the ledger for an approved session and removes it when an API requires
   );
   await screen.findByText("Private ledger");
   act(() => window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT)));
-  expect(await screen.findByRole("heading", { name: "Sign in to your ledger" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Money Manager" })).toBeInTheDocument();
   expect(screen.queryByText("Private ledger")).toBeNull();
 });
 
@@ -141,32 +141,26 @@ it.each(["https://evil.test", "//evil.test", "/\\evil.test", "/api/backup", "/si
   (value) => expect(safeReturnTo(value)).toBe("/"),
 );
 
-it("supports manual app-password sign-in and keeps the login free of helper copy", async () => {
-  const fetcher = vi.fn().mockResolvedValue(Response.json({ success: true }));
+it("retains disabled email and password fields with Google as the only sign-in option", async () => {
+  const fetcher = vi.fn();
   vi.stubGlobal("fetch", fetcher);
-  const complete = vi.fn();
-  render(<SignIn configured returnTo="/accounts" onRetry={vi.fn()} onSignedIn={complete} />);
+  render(<SignIn configured returnTo="/accounts" onRetry={vi.fn()} />);
   const user = userEvent.setup();
-  await user.type(screen.getByRole("textbox", { name: "Email address" }), "owner@example.test");
-  await user.type(screen.getByLabelText("App password"), "My app password 2026!");
-  await user.click(screen.getByRole("button", { name: "Sign in" }));
-  await waitFor(() => expect(complete).toHaveBeenCalledOnce());
-  expect(fetcher).toHaveBeenCalledWith(
-    "/api/auth/sign-in/email",
-    expect.objectContaining({
-      method: "POST",
-      body: JSON.stringify({ email: "owner@example.test", password: "My app password 2026!" }),
-    }),
-  );
-  expect(screen.queryByText(/Only approved accounts|Use your approved Google/)).toBeNull();
-});
-
-it("starts registration through Google", async () => {
-  render(<SignIn configured returnTo="/" onRetry={vi.fn()} />);
-  await userEvent.setup().click(screen.getByRole("button", { name: "Register" }));
-  expect(screen.getByRole("heading", { name: "Register your account" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Register with Google" })).toBeEnabled();
-  expect(screen.queryByLabelText("App password")).toBeNull();
+  const email = screen.getByRole("textbox", { name: "Email address" });
+  const password = screen.getByLabelText("Password");
+  const signIn = screen.getByRole("button", { name: "Sign in" });
+  expect(email).toBeDisabled();
+  expect(password).toBeDisabled();
+  expect(signIn).toBeDisabled();
+  await user.type(email, "owner@example.test");
+  await user.type(password, "My app password 2026!");
+  await user.click(signIn);
+  expect(email).toHaveValue("");
+  expect(password).toHaveValue("");
+  expect(fetcher).not.toHaveBeenCalled();
+  await user.tab();
+  expect(screen.getByRole("button", { name: "Continue with Google" })).toHaveFocus();
+  expect(screen.getByText(/Sign in with Google to continue/)).toBeInTheDocument();
 });
 
 it("requires a separate app password after Google registration before mounting the ledger", async () => {

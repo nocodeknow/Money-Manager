@@ -9,6 +9,7 @@ import type { PortalStatement } from "../../shared/portal";
 import { useAuth } from "../auth-context";
 import { Button, Card, Field, Input, MetricCard, PageHeader } from "../components/ui";
 import { clientAccess } from "../lib/portal-client";
+import { InstallApp } from "../components/install-app";
 import { SignInFrame } from "./SignIn";
 
 export function ClientInvitation({ token, onComplete }: { token: string; onComplete: () => void }) {
@@ -139,12 +140,13 @@ function ClientPortalContent() {
   }, [attempt]);
   return (
     <main className="client-portal mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
-      <div className="mb-6 flex items-center justify-between gap-2">
+      <div className="mb-4 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 [&_h1]:text-base [&_h1]:whitespace-nowrap [&>div]:mb-0 sm:gap-3 sm:[&_h1]:text-2xl">
           <img src={logo} alt="Money Manager" className="size-9 shrink-0 sm:size-12" />
           <PageHeader title="Money Manager" subtitle="Client Statement" />
         </div>
         <div className="flex gap-2">
+          <InstallApp />
           <Button
             size="icon"
             icon={ThemeIcon}
@@ -185,7 +187,7 @@ function ClientPortalContent() {
       )}
       <div className="space-y-6">
         {statements?.map((statement) => (
-          <section key={statement.id} className="space-y-6" aria-label="Client statement">
+          <section key={statement.id} className="space-y-4" aria-label="Client statement">
             <MetricCard
               label={
                 statement.closingBalance > 0

@@ -623,6 +623,18 @@ textarea:focus-visible {
   }
 }
 
+/* Keep the client search and filter toolbar proportional to its statement. */
+.client-portal .client-ledger-toolbar input {
+  min-height: 36px;
+  height: 36px;
+  font-size: 14px;
+}
+.client-portal .client-ledger-toolbar button {
+  min-height: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+
 /* A steady, indeterminate indicator without pulsing the entire page. */
 @keyframes loading-progress {
   from {
