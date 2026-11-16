@@ -197,7 +197,10 @@ export default function Accounts() {
           </Card>
         </div>
 
-        <Card className="flex min-h-0 flex-col overflow-hidden" style={{ maxHeight: previewCardHeight }}>
+        <Card
+          className="flex min-h-0 flex-col overflow-hidden xl:sticky xl:top-6"
+          style={{ maxHeight: previewCardHeight }}
+        >
           {account || person ? (
             <>
               <div
