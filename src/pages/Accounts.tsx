@@ -62,18 +62,21 @@ export default function Accounts() {
   const listRef = useRef<HTMLDivElement>(null);
   const previewHeaderRef = useRef<HTMLDivElement>(null);
   const [previewHeight, setPreviewHeight] = useState<number>();
+  const [previewCardHeight, setPreviewCardHeight] = useState<number>();
   useLayoutEffect(() => {
     const list = listRef.current;
     const header = previewHeaderRef.current;
     if (!list || !header) return;
     const desktop = window.matchMedia?.("(min-width: 1280px)");
     if (!desktop) return;
-    const measure = () =>
+    const measure = () => {
+      setPreviewCardHeight(desktop.matches ? list.getBoundingClientRect().height : undefined);
       setPreviewHeight(
         desktop.matches
           ? Math.max(0, list.getBoundingClientRect().height - header.getBoundingClientRect().height - 2)
           : undefined,
       );
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(list);
@@ -194,12 +197,12 @@ export default function Accounts() {
           </Card>
         </div>
 
-        <Card className="xl:sticky xl:top-6">
+        <Card className="flex min-h-0 flex-col overflow-hidden" style={{ height: previewCardHeight }}>
           {account || person ? (
             <>
               <div
                 ref={previewHeaderRef}
-                className="flex flex-wrap items-start justify-between gap-4 px-5 py-5"
+                className="flex shrink-0 flex-wrap items-start justify-between gap-4 px-5 py-5"
               >
                 <div className="flex items-center gap-3">
                   {account ? (
@@ -227,13 +230,15 @@ export default function Accounts() {
                 </Button>
               </div>
 
-              <LedgerStatement
-                ledger={account ?? person!}
-                isPerson={!!person}
-                onOpen={openTx}
-                preview
-                availableHeight={previewHeight}
-              />
+              <div className="min-h-0 flex-1 overflow-hidden">
+                <LedgerStatement
+                  ledger={account ?? person!}
+                  isPerson={!!person}
+                  onOpen={openTx}
+                  preview
+                  availableHeight={previewHeight}
+                />
+              </div>
             </>
           ) : (
             <EmptyState icon={Info} title="Select an account or person" />

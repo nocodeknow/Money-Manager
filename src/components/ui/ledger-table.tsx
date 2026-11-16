@@ -42,7 +42,7 @@ export function LedgerTable({
         </thead>
         <tbody className="divide-y divide-sand-4">
           {rows.map((row) => (
-            <tr key={row.id} onClick={() => onOpen(row.id)} className="cursor-pointer hover:bg-sand-2">
+            <tr key={row.id} onClick={() => onOpen(row.id)} className="h-12 cursor-pointer hover:bg-sand-2">
               <td className="px-4 py-3 whitespace-nowrap text-sand-11">{fmtDate(row.date)}</td>
               <td className="px-4 py-3">
                 <button
