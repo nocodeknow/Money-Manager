@@ -1,3 +1,4 @@
+import { LoadingState } from "./components/ui/loading-state";
 import type { AgentSettings, AgentCredentialCreated } from "../shared/agent-import";
 import type { CheckpointPage, CheckpointWrite } from "../shared/checkpoints";
 import type { HistoryPage } from "../shared/history";
@@ -292,13 +293,12 @@ export function StoreProvider({
       restoreBackup,
     ],
   );
-  if (status !== "ready")
+  if (status === "loading") return <LoadingState fullScreen label="Loading your ledger…" />;
+  if (status === "error")
     return (
       <main className="flex min-h-screen items-center justify-center bg-sand-1 p-6 text-sand-12">
-        <div className="max-w-md text-center" role={status === "error" ? "alert" : "status"}>
-          <h1 className="text-lg font-semibold">
-            {status === "loading" ? "Loading your ledger…" : "Could not load your ledger"}
-          </h1>
+        <div className="max-w-md text-center" role="alert">
+          <h1 className="text-lg font-semibold">Could not load your ledger</h1>
           {status === "error" && (
             <>
               <p className="mt-2 text-sm text-sand-11">{error}</p>

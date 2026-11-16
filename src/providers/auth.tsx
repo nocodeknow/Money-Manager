@@ -1,3 +1,4 @@
+import { LoadingState } from "../components/ui/loading-state";
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { AccessStatus } from "../../shared/auth";
 import { safeReturnTo } from "../../shared/auth";
@@ -15,11 +16,7 @@ const ClientPortal = lazy(() => import("../pages/ClientPortal"));
 const ClientInvitation = lazy(() =>
   import("../pages/ClientPortal").then((module) => ({ default: module.ClientInvitation })),
 );
-const opening = (
-  <SignInFrame>
-    <p role="status">Opening your ledger…</p>
-  </SignInFrame>
-);
+const opening = <LoadingState fullScreen label="Opening your ledger…" />;
 
 export function AuthBoundary({ children }: { children: ReactNode }) {
   const [invitation, setInvitation] = useState(() =>
@@ -107,14 +104,7 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
         </Button>
       </SignInFrame>
     );
-  if (!status)
-    return (
-      <SignInFrame>
-        <p role="status" className="text-sm text-sand-11">
-          Checking your session…
-        </p>
-      </SignInFrame>
-    );
+  if (!status) return <LoadingState fullScreen label="Checking your session…" />;
   const returnTo = safeReturnTo(
     window.location.pathname === "/sign-in"
       ? new URLSearchParams(window.location.search).get("returnTo")
@@ -130,11 +120,7 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
       />
     );
   if (window.location.pathname === "/sign-in") {
-    return (
-      <SignInFrame>
-        <p role="status">Opening your ledger…</p>
-      </SignInFrame>
-    );
+    return opening;
   }
   return (
     <AuthContext.Provider value={{ status, signOut }}>

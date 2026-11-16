@@ -491,7 +491,7 @@ textarea:focus-visible {
   animation: slide-up var(--motion-enter) var(--motion-ease) both;
 }
 .anim-page {
-  animation: slide-up var(--motion-enter) var(--motion-ease);
+  animation: fade-in 160ms var(--motion-ease);
 }
 
 .motion-popover {
@@ -620,5 +620,23 @@ textarea:focus-visible {
   }
   .client-ledger table td[colspan] {
     font-size: 12px;
+  }
+}
+
+/* A steady, indeterminate indicator without pulsing the entire page. */
+@keyframes loading-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}
+.loading-track-bar {
+  animation: loading-progress 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-track-bar {
+    transform: translateX(50%);
   }
 }

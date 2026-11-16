@@ -1,3 +1,4 @@
+import { PageLoadingState } from "./components/ui/loading-state";
 import {
   createHashHistory,
   createRootRoute,
@@ -82,11 +83,10 @@ export function createAppRouter(history?: RouterHistory) {
     routeTree,
     history: history ?? (import.meta.env.MODE === "demo" ? createHashHistory() : undefined),
     scrollRestoration: true,
-    defaultPendingComponent: () => (
-      <p role="status" className="py-8 text-sand-11">
-        Loading…
-      </p>
-    ),
+    defaultPreload: "intent",
+    defaultPendingMs: 200,
+    defaultPendingMinMs: 300,
+    defaultPendingComponent: PageLoadingState,
   });
 }
 export const router = createAppRouter();
