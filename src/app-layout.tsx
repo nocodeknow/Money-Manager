@@ -1,3 +1,4 @@
+import { scheduleLedgerReady } from "./lib/startup-performance";
 import { useInbox } from "./inbox-context";
 import { CheckpointProvider, CheckpointStatus } from "./features/checkpoints/checkpoints";
 import { Link, Outlet } from "@tanstack/react-router";
@@ -34,6 +35,7 @@ const NAV: { page: Page; label: string; icon: typeof Inbox }[] = [
 ];
 
 function Shell() {
+  useEffect(scheduleLedgerReady, []);
   const { items: inboxItems, loading: inboxLoading, error: inboxError } = useInbox();
   const { route, navigate, openAdd } = useUI();
   const [collapsed, setCollapsed] = useState(() => {

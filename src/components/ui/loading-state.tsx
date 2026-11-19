@@ -1,3 +1,5 @@
+import { useContext, useLayoutEffect } from "react";
+import { FullScreenLoadingContext } from "./full-screen-loading-context";
 import logo from "../../assets/logo.svg";
 
 /** Shared feedback for session checks, ledger hydration, and lazy routes. */
@@ -8,6 +10,12 @@ export function LoadingState({
   label?: string;
   fullScreen?: boolean;
 }) {
+  const register = useContext(FullScreenLoadingContext);
+  useLayoutEffect(() => {
+    if (fullScreen && register) return register(label);
+  }, [fullScreen, register, label]);
+
+  if (fullScreen && register) return null;
   if (fullScreen) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-sand-1 p-8 text-sand-12">

@@ -21,7 +21,7 @@ Test locally, then merge a finished change into `main`. Cloudflare Workers Build
 | Build command             | `npm ci && npm run cloud:build`    |
 | Deploy command            | `npm run cloud:publish`            |
 | Build variable            | `SKIP_DEPENDENCY_INSTALL=1`        |
-| Node version              | `22`, from `.nvmrc`                |
+| Node version              | `22.23.3`, from `.nvmrc`           |
 | Dependency caching        | Enabled                            |
 | Excluded paths            | `docs/*`, `README.md`, `AGENTS.md` |
 | Other branches / Previews | Disabled                           |
@@ -58,3 +58,7 @@ References: [Build configuration](https://developers.cloudflare.com/workers/ci-c
 The live URL is `https://money-manager.meegonemad.qzz.io`. The custom domain and canonical auth origin are declared in `wrangler.jsonc`, so GitHub deployments retain them. Cloudflare manages DNS and HTTPS for the custom domain. The local simulation explicitly has no routes.
 
 The workers.dev address remains available for old browser bookmarks, which redirect to the new origin before auth or ledger loading. Static assets remain served directly from Cloudflare; API access requires the canonical origin and approved authentication. No database migration, account recreation or password reset is needed for the domain change.
+
+## Release guards and startup timing
+
+`cloud:publish` now checks production ledger and auth migration registrations before deploying, then runs an anonymous production smoke check against the built entry asset. Missing migrations stop publication; no migrations are applied automatically. See [startup and release safeguards](startup-and-releases.md) for failure handling, runtime selection, timing definitions and baseline collection.

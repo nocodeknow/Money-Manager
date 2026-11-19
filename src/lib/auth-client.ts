@@ -1,3 +1,4 @@
+import { measureStartupPhase } from "./startup-performance";
 import { z } from "zod/v4";
 import { accessStatusSchema, safeReturnTo } from "../../shared/auth";
 
@@ -19,7 +20,9 @@ async function authRequest(path: string, body?: unknown, signal?: AbortSignal) {
   return response;
 }
 export async function loadAccessStatus(signal?: AbortSignal) {
-  return accessStatusSchema.parse(await (await authRequest("/api/session", undefined, signal)).json());
+  return measureStartupPhase("session", async () =>
+    accessStatusSchema.parse(await (await authRequest("/api/session", undefined, signal)).json()),
+  );
 }
 export async function googleSignIn(returnTo: string) {
   const response = await authRequest("/api/auth/sign-in/social", {

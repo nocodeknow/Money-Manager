@@ -1,3 +1,4 @@
+import { measureStartupPhase } from "../lib/startup-performance";
 import {
   agentSettingsSchema,
   agentCredentialCreatedSchema,
@@ -162,10 +163,12 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
         await request("/backup/restore", "POST", restoreRequestSchema.parse(input), 45_000),
       ),
     loadSnapshot: async () => {
-      const snapshot: unknown = await request("/snapshot");
-      const parsed = snapshotResponseSchema.safeParse(snapshot);
-      if (!parsed.success) throw new Error("The ledger returned an invalid snapshot. Please retry.");
-      return parsed.data;
+      const snapshot: unknown = await measureStartupPhase("snapshot-download", () => request("/snapshot"));
+      return measureStartupPhase("snapshot-validation", async () => {
+        const parsed = snapshotResponseSchema.safeParse(snapshot);
+        if (!parsed.success) throw new Error("The ledger returned an invalid snapshot. Please retry.");
+        return parsed.data;
+      });
     },
     loadAgentSettings: async () => agentSettingsSchema.parse(await request("/agent-import/settings")),
     setAgentEnabled: async (enabled) =>

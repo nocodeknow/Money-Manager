@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { FullScreenLoadingProvider } from "./components/ui/full-screen-loading-provider";
 import { initializePwa } from "./lib/pwa";
 import "@fontsource-variable/manrope";
 import "./index.css";
@@ -28,7 +29,9 @@ if (
 
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <App />
+      <FullScreenLoadingProvider>
+        <App />
+      </FullScreenLoadingProvider>
     </StrictMode>,
   );
 }
