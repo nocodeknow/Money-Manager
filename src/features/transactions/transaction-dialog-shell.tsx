@@ -28,7 +28,13 @@ export function TransactionDialogShell({
     <FormKeyboardProvider scope={scope}>
       <div
         onKeyDownCapture={(event) => {
-          if (event.key === "Enter" && event.ctrlKey && !event.nativeEvent.isComposing) {
+          if (
+            event.key === "Enter" &&
+            (event.ctrlKey || event.metaKey) &&
+            !event.altKey &&
+            !event.shiftKey &&
+            !event.nativeEvent.isComposing
+          ) {
             event.preventDefault();
             event.stopPropagation();
             if (!busy && !event.repeat) {

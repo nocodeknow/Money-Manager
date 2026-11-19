@@ -1,3 +1,4 @@
+import { canUseAppShortcut } from "../hooks/use-keyboard-shortcut";
 import type { InboxItem } from "../../shared/inbox";
 import {
   createContext,
@@ -68,7 +69,6 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   // Global shortcut: "n" opens the add-transaction dialog when nothing is focused
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
       if (
         e.key.toLowerCase() !== "n" ||
         e.metaKey ||
@@ -79,7 +79,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
         e.defaultPrevented
       )
         return;
-      if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable) return;
+      if (!canUseAppShortcut(e)) return;
       if (!dialog) {
         e.preventDefault();
         open({ kind: "add", type: "expense" });

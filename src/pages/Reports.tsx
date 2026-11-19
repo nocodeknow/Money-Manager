@@ -1,3 +1,4 @@
+import { useMonthShortcuts } from "../hooks/use-keyboard-shortcut";
 import { useMemo } from "react";
 import { PageHeader, Select, Tabs } from "../components/ui";
 import { AccountsTab } from "../features/reports/accounts-panel";
@@ -26,6 +27,11 @@ export default function Reports() {
     [dataStart, through],
   );
   const period = params.month && allMonths.includes(params.month) ? params.month : "all";
+  useMonthShortcuts(
+    allMonths.filter((month) => month <= TODAY.slice(0, 7)),
+    period,
+    setPeriod,
+  );
   const months = useMemo(() => (period === "all" ? allMonths : [period]), [period, allMonths]);
   const flows = useMemo(() => monthlyFlows(state.transactions, months), [state.transactions, months]);
 
@@ -39,7 +45,7 @@ export default function Reports() {
       <PageHeader
         title="Reports"
         actions={
-          <div className="w-44">
+          <div className="w-44" title="Change month with ← / → when the menu is closed">
             <Select aria-label="Report period" value={period} onValueChange={setPeriod}>
               <option value="all">All time</option>
               {[...allMonths].reverse().map((month) => (

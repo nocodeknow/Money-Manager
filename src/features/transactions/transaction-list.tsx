@@ -230,6 +230,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
               <Input
                 type="search"
                 aria-label="Search transactions"
+                aria-keyshortcuts="/"
                 placeholder={
                   personView
                     ? "Search description or amount"

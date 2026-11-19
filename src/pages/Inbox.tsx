@@ -116,7 +116,7 @@ export default function InboxPage() {
         <CardHeader
           title={
             <span className="flex items-center gap-2">
-              Pending entries <Badge tone="amber">{items.length}</Badge>
+              Pending entries {items.length > 0 && <Badge tone="amber">{items.length}</Badge>}
             </span>
           }
         />
@@ -128,6 +128,7 @@ export default function InboxPage() {
             />
             <Input
               aria-label="Search Inbox"
+              aria-keyshortcuts="/"
               placeholder="Search references, accounts or amounts…"
               className="pl-9"
               value={query}

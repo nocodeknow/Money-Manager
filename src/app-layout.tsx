@@ -1,3 +1,5 @@
+import { canUseAppShortcut } from "./hooks/use-keyboard-shortcut";
+import { KeyboardShortcuts } from "./components/keyboard-shortcuts";
 import { scheduleLedgerReady } from "./lib/startup-performance";
 import { useInbox } from "./inbox-context";
 import { CheckpointProvider, CheckpointStatus } from "./features/checkpoints/checkpoints";
@@ -60,7 +62,8 @@ function Shell() {
         !event.metaKey &&
         !event.altKey &&
         !event.shiftKey &&
-        event.key.toLowerCase() === "b"
+        event.key.toLowerCase() === "b" &&
+        canUseAppShortcut(event, { allowModifiers: true })
       ) {
         event.preventDefault();
         if (!event.repeat) setCollapsed((value) => !value);
@@ -117,6 +120,7 @@ function Shell() {
 
         <Button
           variant="primary"
+          aria-keyshortcuts="n"
           className={cn("mb-5 w-full max-lg:px-0", collapsed && "justify-center px-0")}
           onClick={() => openAdd()}
           aria-label="Add transaction"
@@ -191,7 +195,7 @@ function Shell() {
                     aria-hidden
                   />
                   <span className={cn("max-lg:hidden", collapsed && "hidden")}>{n.label}</span>
-                  {n.page === "inbox" && !inboxLoading && !inboxError && (
+                  {n.page === "inbox" && !inboxLoading && !inboxError && inboxItems.length > 0 && (
                     <Badge tone="amber" className={cn("ml-auto", collapsed && "absolute -top-1 -right-1")}>
                       {inboxItems.length}
                     </Badge>
@@ -201,6 +205,7 @@ function Shell() {
             );
           })}
         </nav>
+        <KeyboardShortcuts collapsed={collapsed} />
       </aside>
 
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">

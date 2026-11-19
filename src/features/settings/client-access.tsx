@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { useEffect, useState, useRef } from "react";
 import type { ClientSettings, ClientWrite, PortalClient } from "../../../shared/portal";
 import { useAuth } from "../../auth-context";
-import { Button, Field, Input, Select } from "../../components/ui";
+import { Button, Field, Input, Select, Modal } from "../../components/ui";
+import { SettingsSection } from "./settings-section";
 import { clientAccess } from "../../lib/portal-client";
 
 const blank: ClientWrite = {
@@ -13,6 +15,8 @@ const blank: ClientWrite = {
   ledgerIds: [],
 };
 export function ClientAccessCard() {
+  const router = useRouter({ warn: false });
+  const navigationDecision = useRef<((block: boolean) => void) | null>(null);
   const auth = useAuth();
   const cloud = auth?.status.mode === "cloud";
   const [data, setData] = useState<ClientSettings | null>(null);
@@ -22,6 +26,12 @@ export function ClientAccessCard() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [invite, setInvite] = useState("");
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [baseline, setBaseline] = useState(JSON.stringify(blank));
+  const [discarding, setDiscarding] = useState(false);
+  const [confirmation, setConfirmation] = useState<"remove" | "signOut" | null>(null);
+  const submitting = useRef(false);
+  const dirty = JSON.stringify(draft) !== baseline;
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!cloud) return;
@@ -42,6 +52,8 @@ export function ClientAccessCard() {
     };
   }, [cloud, attempt]);
   const perform = async (action: () => Promise<void>) => {
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError("");
     setMessage("");
@@ -51,6 +63,7 @@ export function ClientAccessCard() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save client access.");
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
@@ -64,259 +77,437 @@ export function ClientAccessCard() {
       passwordEnabled: client.passwordEnabled,
       ledgerIds: client.ledgerIds,
     });
+    setBaseline(
+      JSON.stringify({
+        name: client.name,
+        email: client.email,
+        enabled: client.enabled,
+        googleEnabled: client.googleEnabled,
+        passwordEnabled: client.passwordEnabled,
+        ledgerIds: client.ledgerIds,
+      }),
+    );
+    setEditorOpen(true);
     setInvite("");
     setMessage("");
     setError("");
   };
+
+  useEffect(() => {
+    if (!editorOpen || !dirty) return;
+    const guard = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [editorOpen, dirty]);
+  useEffect(() => {
+    if (!router || !editorOpen || !dirty) return;
+    const unblock = router.history.block({
+      blockerFn: () =>
+        new Promise<boolean>((resolve) => {
+          if (busy || navigationDecision.current) {
+            resolve(true);
+            return;
+          }
+          navigationDecision.current = resolve;
+          setDiscarding(true);
+        }),
+      enableBeforeUnload: false,
+    });
+    return () => {
+      unblock();
+      navigationDecision.current?.(true);
+      navigationDecision.current = null;
+    };
+  }, [router, editorOpen, dirty, busy]);
+  const keepEditing = () => {
+    navigationDecision.current?.(true);
+    navigationDecision.current = null;
+    setDiscarding(false);
+  };
+  const closeEditor = () => {
+    if (busy) return;
+    if (dirty) setDiscarding(true);
+    else {
+      setEditorOpen(false);
+      setInvite("");
+      setError("");
+    }
+  };
+  const selected = data?.clients.find((client) => client.id === editId);
+  const feedback = (
+    <>
+      {error && (
+        <p role="alert" className="text-sm text-red-11">
+          {error}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="text-sm text-teal-11">
+          {message}
+        </p>
+      )}
+    </>
+  );
   return (
-    <section className="p-6">
-      <h2 className="text-lg font-semibold text-sand-12">Client access</h2>
-      <p className="mt-2 text-sm leading-6 text-sand-11">Clients can view only their assigned ledger.</p>
+    <SettingsSection
+      title="Client access"
+      description="Clients can view only their assigned ledger."
+      action={
+        cloud &&
+        data && (
+          <Button
+            variant="primary"
+            onClick={() => {
+              setDraft(blank);
+              setBaseline(JSON.stringify(blank));
+              setEditId(null);
+              setEditorOpen(true);
+              setError("");
+              setMessage("");
+              setInvite("");
+            }}
+          >
+            Add client
+          </Button>
+        )
+      }
+    >
       {!cloud ? (
-        <p className="mt-6 text-sm text-sand-11">Client access is available on the signed-in cloud app.</p>
+        <p className="py-5 text-sm text-sand-11">Client access is available on the signed-in cloud app.</p>
       ) : (
         <>
-          {error && (
-            <div role="alert" className="mt-4 text-sm text-red-11">
-              {error}{" "}
-              {!data && (
-                <Button variant="ghost" onClick={() => setAttempt((v) => v + 1)}>
-                  Try again
-                </Button>
-              )}
+          {!editorOpen && (error || message) && (
+            <div className="space-y-3 py-4">
+              {feedback}
+              {!data && error && <Button onClick={() => setAttempt((v) => v + 1)}>Try again</Button>}
             </div>
           )}
-          {message && (
-            <p role="status" className="mt-4 text-sm text-teal-11">
-              {message}
-            </p>
-          )}
           {!data && !error && (
-            <p role="status" className="mt-6 text-sm text-sand-11">
+            <p role="status" className="pb-5 text-sm text-sand-11">
               Loading client access…
             </p>
           )}
-          {data && (
-            <div className="mt-6 grid grid-cols-[240px_minmax(0,1fr)] gap-6">
-              <div className="space-y-2 border-r border-sand-5 pr-5">
-                <Button
-                  disabled={busy}
-                  onClick={() => {
-                    setDraft(blank);
-                    setEditId(null);
-                    setInvite("");
-                    setError("");
-                    setMessage("");
-                  }}
-                >
-                  Add client
-                </Button>
-                {!data.clients.length && (
-                  <p className="py-3 text-sm text-sand-11">No clients have access yet.</p>
-                )}
+          {data &&
+            (data.clients.length ? (
+              <ul className="divide-y divide-sand-5" aria-label="Clients">
                 {data.clients.map((client) => (
-                  <button
-                    key={client.id}
-                    disabled={busy}
-                    onClick={() => select(client)}
-                    aria-pressed={editId === client.id}
-                    className="block w-full rounded-lg border border-sand-5 p-3 text-left hover:bg-sand-2 aria-pressed:border-teal-7 aria-pressed:bg-teal-2 focus-visible:outline-2 focus-visible:outline-teal-9"
-                  >
-                    <span className="block truncate text-sm font-medium text-sand-12">{client.name}</span>
-                    <span className="block truncate text-xs text-sand-11">{client.email}</span>
-                    <span className="mt-1 block text-xs text-sand-11">
-                      {!client.enabled
-                        ? "Suspended"
-                        : client.registered
-                          ? "Registered"
-                          : "Awaiting registration"}{" "}
-                      ·{" "}
-                      {client.ledgerIds.length === 1
-                        ? (data.ledgers.find((ledger) => ledger.id === client.ledgerIds[0])?.name ??
-                          "Ledger unavailable")
-                        : client.ledgerIds.length === 0
-                          ? "No ledger assigned"
-                          : "Choose one ledger"}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <form
-                className="min-w-0 space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (draft.ledgerIds.length !== 1) {
-                    setError("Choose one person ledger for this client.");
-                    return;
-                  }
-                  void perform(async () => {
-                    const next = await clientAccess.save(draft, editId);
-                    setData(next);
-                    const saved = next.clients.find((v) => v.email === draft.email.trim().toLowerCase());
-                    if (saved) select(saved);
-                    setMessage("Access saved. Existing sessions and invitation links were revoked.");
-                  });
-                }}
-              >
-                <h3 className="font-semibold text-sand-12">{editId ? "Manage client" : "New client"}</h3>
-                <fieldset disabled={busy} className="space-y-4">
-                  <Field label="Client name" htmlFor="client-name">
-                    <Input
-                      value={draft.name}
-                      required
-                      maxLength={120}
-                      onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                    />
-                  </Field>
-                  <Field
-                    label="Email address"
-                    htmlFor="client-email"
-                    hint={
-                      editId
-                        ? "To change the email, add a new client."
-                        : draft.googleEnabled
-                          ? "Use the client’s verified Google email."
-                          : undefined
-                    }
-                  >
-                    <Input
-                      type="email"
-                      required
-                      maxLength={254}
-                      readOnly={!!editId}
-                      value={draft.email}
-                      onChange={(e) => setDraft({ ...draft, email: e.target.value })}
-                    />
-                  </Field>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={draft.enabled}
-                      onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
-                    />
-                    Access enabled
-                  </label>
-                  <fieldset className="space-y-2">
-                    <legend className="mb-2 text-sm font-medium">Allowed sign-in methods</legend>
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={draft.googleEnabled}
-                        onChange={(e) => setDraft({ ...draft, googleEnabled: e.target.checked })}
-                      />
-                      Google
-                    </label>
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={draft.passwordEnabled}
-                        onChange={(e) => setDraft({ ...draft, passwordEnabled: e.target.checked })}
-                      />
-                      Email and password
-                    </label>
-                  </fieldset>
-                  <Field
-                    label="Assigned ledger"
-                    htmlFor="client-ledger"
-                    hint={
-                      draft.ledgerIds.length > 1
-                        ? "Choose one ledger to replace this client's existing assignments."
-                        : undefined
-                    }
-                  >
-                    <Select
-                      value={draft.ledgerIds.length === 1 ? draft.ledgerIds[0] : ""}
-                      onValueChange={(id) => setDraft({ ...draft, ledgerIds: id ? [id] : [] })}
-                      disabled={busy || data.ledgers.length === 0}
-                    >
-                      <option value="" disabled>
-                        Choose a person ledger
-                      </option>
-                      {data.ledgers.map((ledger) => (
-                        <option key={ledger.id} value={ledger.id}>
-                          {ledger.name}
-                        </option>
-                      ))}
-                    </Select>
-                    {!data.ledgers.length && (
-                      <p className="mt-2 text-sm text-sand-11">Add a person ledger first.</p>
-                    )}
-                  </Field>
-                  {editId && (
-                    <p className="text-xs leading-5 text-sand-11">
-                      Saving revokes existing sessions and invitation links.
-                    </p>
-                  )}
-                  <Button variant="primary" type="submit" loading={busy}>
-                    Save access
-                  </Button>
-                </fieldset>
-                {editId && (
-                  <div className="space-y-3 border-t border-sand-5 pt-4">
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        disabled={busy}
-                        onClick={() =>
-                          void perform(async () => {
-                            setInvite(await clientAccess.createInvitation(editId));
-                            setMessage("New link created. Previous links no longer work.");
-                          })
-                        }
-                      >
-                        Create registration / reset link
-                      </Button>
-                      <Button
-                        disabled={busy}
-                        onClick={() =>
-                          void perform(async () => {
-                            await clientAccess.signOut(editId);
-                            setMessage("Client signed out on all devices.");
-                          })
-                        }
-                      >
-                        Sign out all devices
-                      </Button>
-                      <Button
-                        disabled={busy}
-                        onClick={() =>
-                          void perform(async () => {
-                            setData(await clientAccess.remove(editId));
-                            setDraft(blank);
-                            setEditId(null);
-                            setMessage("Client access removed. Ledger entries are preserved.");
-                          })
-                        }
-                      >
-                        Remove access
-                      </Button>
+                  <li key={client.id} className="flex items-center gap-5 py-5">
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-sm font-medium text-sand-12">{client.name}</p>
+                      <p className="mt-1 break-all text-sm text-sand-11">{client.email}</p>
                     </div>
-                    {invite && (
-                      <Field
-                        label="Private registration link"
-                        htmlFor="client-invite"
-                        hint="Share privately. Expires in 24 hours; one use. Also resets an existing password."
-                      >
-                        <Input readOnly value={invite} onFocus={(e) => e.target.select()} />
-                        <Button
-                          className="mt-2"
-                          onClick={() =>
-                            void navigator.clipboard
-                              .writeText(invite)
-                              .then(() => setMessage("Link copied."))
-                              .catch(() => setError("Select and copy the link manually."))
-                          }
-                        >
-                          Copy link
-                        </Button>
-                      </Field>
-                    )}
-                  </div>
-                )}
-              </form>
-            </div>
-          )}
+                    <div className="min-w-0 flex-1 text-sm">
+                      <p className="break-words text-sand-12">
+                        {client.ledgerIds.length === 1
+                          ? (data.ledgers.find((ledger) => ledger.id === client.ledgerIds[0])?.name ??
+                            "Ledger unavailable")
+                          : "No ledger assigned"}
+                      </p>
+                      <p className="mt-1 text-sand-11">
+                        {!client.enabled
+                          ? "Suspended"
+                          : client.registered
+                            ? "Registered"
+                            : "Awaiting registration"}
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      aria-label={`Edit ${client.name} (${client.email})`}
+                      onClick={() => select(client)}
+                    >
+                      Edit
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-8 text-sm text-sand-11">
+                No clients have access yet. Add a client to share a person ledger.
+              </p>
+            ))}
         </>
       )}
-    </section>
+      {editorOpen && data && (
+        <Modal
+          title={editId ? "Edit client access" : "Add client"}
+          onClose={closeEditor}
+          busy={busy}
+          scrollBody
+          footer={
+            <>
+              <Button disabled={busy} onClick={closeEditor}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                form="client-access-form"
+                loading={busy}
+                disabled={!!editId && !dirty}
+              >
+                Save access
+              </Button>
+            </>
+          }
+        >
+          {(error || message) && <div className="mb-4 space-y-3">{feedback}</div>}
+          <form
+            id="client-access-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (draft.ledgerIds.length !== 1) {
+                setError("Choose one person ledger for this client.");
+                return;
+              }
+              void perform(async () => {
+                const next = await clientAccess.save(draft, editId);
+                setData(next);
+                const saved = next.clients.find(
+                  (client) => client.email === draft.email.trim().toLowerCase(),
+                );
+                if (saved) select(saved);
+                setMessage("Access saved. Existing sessions and invitation links were revoked.");
+              });
+            }}
+          >
+            <fieldset disabled={busy} className="space-y-4">
+              <Field label="Client name" htmlFor="client-name">
+                <Input
+                  value={draft.name}
+                  required
+                  maxLength={120}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                />
+              </Field>
+              <Field
+                label="Email address"
+                htmlFor="client-email"
+                hint={
+                  editId
+                    ? "To change the email, add a new client."
+                    : draft.googleEnabled
+                      ? "Use the client’s verified Google email."
+                      : undefined
+                }
+              >
+                <Input
+                  type="email"
+                  required
+                  maxLength={254}
+                  readOnly={!!editId}
+                  value={draft.email}
+                  onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+                />
+              </Field>
+              <Field
+                label="Assigned ledger"
+                htmlFor="client-ledger"
+                hint={
+                  draft.ledgerIds.length > 1
+                    ? "Choose one ledger to replace this client's existing assignments."
+                    : undefined
+                }
+              >
+                <Select
+                  value={draft.ledgerIds.length === 1 ? draft.ledgerIds[0] : ""}
+                  onValueChange={(id) => setDraft({ ...draft, ledgerIds: id ? [id] : [] })}
+                  disabled={busy || data.ledgers.length === 0}
+                >
+                  <option value="" disabled>
+                    Choose a person ledger
+                  </option>
+                  {data.ledgers.map((ledger) => (
+                    <option key={ledger.id} value={ledger.id}>
+                      {ledger.name}
+                    </option>
+                  ))}
+                </Select>
+                {!data.ledgers.length && (
+                  <p className="mt-2 text-sm text-sand-11">Add a person ledger first.</p>
+                )}
+              </Field>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={draft.enabled}
+                  onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
+                />
+                Access enabled
+              </label>
+              <fieldset className="space-y-2">
+                <legend className="mb-2 text-sm font-medium">Allowed sign-in methods</legend>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={draft.googleEnabled}
+                    onChange={(e) => setDraft({ ...draft, googleEnabled: e.target.checked })}
+                  />
+                  Google
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={draft.passwordEnabled}
+                    onChange={(e) => setDraft({ ...draft, passwordEnabled: e.target.checked })}
+                  />
+                  Email and password
+                </label>
+              </fieldset>
+            </fieldset>
+            {editId && (
+              <p className="mt-4 text-xs leading-5 text-sand-11">
+                Saving changes signs this client out and revokes existing invitation links.
+              </p>
+            )}
+          </form>
+          {selected && (
+            <div className="mt-6 space-y-4 border-t border-sand-5 pt-5">
+              <div>
+                <h3 className="text-sm font-medium text-sand-12">
+                  {selected.registered ? "Password recovery" : "Invitation"}
+                </h3>
+                <p className="mt-1 text-sm text-sand-11">
+                  {selected.registered
+                    ? "Create a private link to reset this client’s password."
+                    : "Create a private link so this client can register."}
+                </p>
+                <Button
+                  className="mt-3"
+                  disabled={busy || dirty}
+                  onClick={() =>
+                    void perform(async () => {
+                      setInvite(await clientAccess.createInvitation(selected.id));
+                      setMessage("New link created. Previous links no longer work.");
+                    })
+                  }
+                >
+                  {selected.registered ? "Reset password" : "Create invitation"}
+                </Button>
+              </div>
+              {invite && (
+                <Field
+                  label="Private registration link"
+                  htmlFor="client-invite"
+                  hint="Share privately. Expires in 24 hours; one use. Also resets an existing password."
+                >
+                  <Input readOnly value={invite} onFocus={(event) => event.target.select()} />
+                  <Button
+                    className="mt-2"
+                    onClick={() =>
+                      void Promise.resolve()
+                        .then(() => navigator.clipboard.writeText(invite))
+                        .then(() => setMessage("Link copied."))
+                        .catch(() => setError("Select and copy the link manually."))
+                    }
+                  >
+                    Copy link
+                  </Button>
+                </Field>
+              )}
+              <details className="border-t border-sand-5 pt-4">
+                <summary className="cursor-pointer text-sm font-medium text-sand-11">
+                  Access management
+                </summary>
+                <p className="mt-3 text-sm text-sand-11">
+                  These actions affect this client’s access. Ledger entries are preserved.
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <Button disabled={busy || dirty} onClick={() => setConfirmation("signOut")}>
+                    Sign out all devices
+                  </Button>
+                  <Button variant="danger" disabled={busy || dirty} onClick={() => setConfirmation("remove")}>
+                    Remove access
+                  </Button>
+                </div>
+              </details>
+              {dirty && (
+                <p className="text-xs text-sand-11">
+                  Save or discard your edits before managing invitations or access.
+                </p>
+              )}
+            </div>
+          )}
+        </Modal>
+      )}
+      {discarding && (
+        <Modal
+          title="Discard unsaved changes?"
+          onClose={keepEditing}
+          footer={
+            <>
+              <Button onClick={keepEditing}>Keep editing</Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  navigationDecision.current?.(false);
+                  navigationDecision.current = null;
+                  setDiscarding(false);
+                  setEditorOpen(false);
+                  setInvite("");
+                  setError("");
+                }}
+              >
+                Discard changes
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-sand-11">
+            Your edits have not been saved. Existing client access is unchanged.
+          </p>
+        </Modal>
+      )}
+      {confirmation && selected && (
+        <Modal
+          title={confirmation === "remove" ? "Remove client access?" : "Sign out this client?"}
+          onClose={() => {
+            if (!busy) setConfirmation(null);
+          }}
+          busy={busy}
+          footer={
+            <>
+              <Button disabled={busy} onClick={() => setConfirmation(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                loading={busy}
+                onClick={() =>
+                  void perform(async () => {
+                    if (confirmation === "remove") {
+                      setData(await clientAccess.remove(selected.id));
+                      setEditorOpen(false);
+                      setInvite("");
+                      setMessage("Client access removed. Ledger entries are preserved.");
+                    } else {
+                      await clientAccess.signOut(selected.id);
+                      setMessage("Client signed out on all devices.");
+                    }
+                    setConfirmation(null);
+                  })
+                }
+              >
+                Confirm {confirmation === "remove" ? "removal" : "sign out"}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-sand-11">
+            {confirmation === "remove"
+              ? `${selected.name} will lose access and need a new invitation to return. Their ledger entries will be preserved.`
+              : `${selected.name} will be signed out on every device. Their access settings and ledger entries will be preserved.`}
+          </p>
+          {error && (
+            <p role="alert" className="mt-3 text-sm text-red-11">
+              {error}
+            </p>
+          )}
+        </Modal>
+      )}
+    </SettingsSection>
   );
 }

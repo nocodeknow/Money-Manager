@@ -1,3 +1,4 @@
+import { useMonthShortcuts } from "../hooks/use-keyboard-shortcut";
 import { MetricGrid } from "../components/ui/metric-card";
 import {
   ArrowDownLeft,
@@ -49,6 +50,7 @@ export default function Overview() {
   const month = hasExplicitMonth ? params.month! : defaultMonth;
   const asOf = TODAY;
   const setMonth = (month: string) => patch({ month });
+  useMonthShortcuts(months, month, setMonth);
 
   const nw = useMemo(
     () => netWorthAsOf(accounts, people, transactions, asOf),
@@ -124,6 +126,8 @@ export default function Overview() {
               variant="secondary"
               size="md"
               aria-label="Previous month"
+              aria-keyshortcuts="ArrowLeft"
+              title="Previous month (←)"
               disabled={idx <= 0}
               onClick={() => setMonth(months[idx - 1])}
               className="w-9 px-0"
@@ -148,6 +152,8 @@ export default function Overview() {
               variant="secondary"
               size="md"
               aria-label="Next month"
+              aria-keyshortcuts="ArrowRight"
+              title="Next month (→)"
               disabled={idx >= months.length - 1}
               onClick={() => setMonth(months[idx + 1])}
               className="w-9 px-0"
