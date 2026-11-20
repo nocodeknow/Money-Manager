@@ -1,6 +1,5 @@
 import { useContext, useLayoutEffect } from "react";
 import { FullScreenLoadingContext } from "./full-screen-loading-context";
-import logo from "../../assets/logo.svg";
 
 /** Shared feedback for session checks, ledger hydration, and lazy routes. */
 export function LoadingState({
@@ -20,23 +19,19 @@ export function LoadingState({
     return (
       <main className="flex min-h-screen items-center justify-center bg-sand-1 p-8 text-sand-12">
         <div role="status" aria-live="polite" className="initial-loading">
+          <span className="sr-only">{label}</span>
           <div className="initial-loading-art" aria-hidden="true">
             <div className="initial-loading-ground" />
             <div className="initial-loading-book">
-              <div className="initial-loading-page initial-loading-page-back" />
-              <div className="initial-loading-page initial-loading-page-front" />
-              <div className="initial-loading-cover">
-                <img src={logo} alt="" width={58} height={58} />
-                <div className="initial-loading-cover-lines" />
+              <div className="initial-loading-cover" />
+              <div className="initial-loading-spread">
+                <div className="initial-loading-page initial-loading-page-left" />
+                <div className="initial-loading-page initial-loading-page-right" />
               </div>
+              <div className="initial-loading-spine" />
+              <div className="initial-loading-turn initial-loading-turn-one" />
+              <div className="initial-loading-turn initial-loading-turn-two" />
             </div>
-          </div>
-          <p className="initial-loading-title">{label}</p>
-          <p className="initial-loading-caption">A little order for your money.</p>
-          <div className="initial-loading-activity" aria-hidden="true">
-            <span />
-            <span />
-            <span />
           </div>
         </div>
       </main>
