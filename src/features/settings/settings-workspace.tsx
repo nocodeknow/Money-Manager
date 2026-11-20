@@ -1,3 +1,4 @@
+import { KeyboardShortcutsButton } from "../../components/keyboard-shortcuts";
 import { ClientAccessCard } from "./client-access";
 import { ImportMethodsCard } from "./import-methods";
 import { useNavigate } from "@tanstack/react-router";
@@ -60,7 +61,7 @@ export function SettingsWorkspace() {
 
   return (
     <>
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings" actions={<KeyboardShortcutsButton />} />
       <div className="grid items-start gap-4 lg:grid-cols-[210px_minmax(0,1fr)]">
         <Card className="rounded-2xl p-3 shadow-none lg:sticky lg:top-8">
           <div

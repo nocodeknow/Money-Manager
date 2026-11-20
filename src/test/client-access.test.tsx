@@ -93,7 +93,7 @@ it("keeps the overview free of forms and protects a changed draft when closing",
     vi.fn().mockImplementation(() => Promise.resolve(Response.json(settings))),
   );
   renderClients();
-  await screen.findByRole("list", { name: "Clients" });
+  await screen.findByRole("table", { name: "Clients" });
   expect(screen.queryByRole("textbox", { name: "Client name" })).toBeNull();
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Add client" }));

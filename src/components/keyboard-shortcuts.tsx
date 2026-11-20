@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { Keyboard } from "lucide-react";
 import { Button, Modal } from "./ui";
 import { useKeyboardShortcut } from "../hooks/use-keyboard-shortcut";
@@ -12,7 +12,25 @@ const shortcuts = [
   ["?", "Show keyboard shortcuts"],
   ["Esc", "Close a menu or dialog"],
 ];
-export function KeyboardShortcuts({ collapsed }: { collapsed: boolean }) {
+const ShortcutsContext = createContext<(() => void) | null>(null);
+
+export function KeyboardShortcutsButton() {
+  const open = useContext(ShortcutsContext);
+  if (!open) return null;
+  return (
+    <Button
+      variant="secondary"
+      icon={Keyboard}
+      aria-keyshortcuts="Shift+/"
+      title="Keyboard shortcuts (?)"
+      onClick={open}
+    >
+      Keyboard shortcuts
+    </Button>
+  );
+}
+
+export function KeyboardShortcuts({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   useKeyboardShortcut("?", () => setOpen(true));
   useKeyboardShortcut("/", () => {
@@ -28,17 +46,7 @@ export function KeyboardShortcuts({ collapsed }: { collapsed: boolean }) {
   });
   return (
     <>
-      <Button
-        variant="ghost"
-        icon={Keyboard}
-        aria-label="Keyboard shortcuts"
-        aria-keyshortcuts="Shift+/"
-        title="Keyboard shortcuts (?)"
-        onClick={() => setOpen(true)}
-        className="mt-2 w-full"
-      >
-        {!collapsed && <span className="max-lg:hidden">Shortcuts</span>}
-      </Button>
+      <ShortcutsContext.Provider value={() => setOpen(true)}>{children}</ShortcutsContext.Provider>
       {open && (
         <Modal title="Keyboard shortcuts" onClose={() => setOpen(false)}>
           <dl className="space-y-4">

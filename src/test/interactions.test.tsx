@@ -91,6 +91,25 @@ describe("searchable dropdown preview", () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
+  it.each([
+    { isComposing: true, keyCode: 13 },
+    { isComposing: false, keyCode: 229 },
+  ])("keeps IME confirmation from selecting an option (%j)", async (composition) => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Combobox label="Account" value="" onChange={onChange} options={[{ value: "cash", label: "Cash" }]} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Account" }));
+    const search = screen.getByRole("combobox");
+    fireEvent.keyDown(search, { key: "Enter", ...composition });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(search).toHaveFocus();
+    expect(screen.getByRole("option", { name: "Cash" })).toBeInTheDocument();
+    fireEvent.keyDown(search, { key: "Enter", isComposing: false, keyCode: 13 });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("cash");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Account" })).toHaveFocus());
+  });
 });
 
 it("validates a transaction form and submits a valid entry once", async () => {
@@ -145,7 +164,10 @@ it("accepts displayed dates and rejects dates outside its bounds", async () => {
   fireEvent.change(input, { target: { value: "29-02-2024" } });
   expect(screen.getByLabelText("Stored date")).toHaveTextContent("2024-02-29");
   fireEvent.change(input, { target: { value: "02-03-2024" } });
+  expect(input).not.toHaveAttribute("aria-invalid");
+  fireEvent.blur(input);
   expect(input).toHaveAttribute("aria-invalid", "true");
+  expect(input).toHaveAccessibleDescription("Enter a date on or before 01-03-2024.");
   expect(screen.getByLabelText("Stored date")).toBeEmptyDOMElement();
 });
 
@@ -169,6 +191,8 @@ it("applies and clears a range using displayed dates", async () => {
   expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-05-18" } });
   fireEvent.change(screen.getByLabelText("To"), { target: { value: "17-05-2026" } });
+  expect(screen.getByLabelText("To")).not.toHaveAttribute("aria-invalid");
+  fireEvent.blur(screen.getByLabelText("To"));
   expect(screen.getByLabelText("To")).toHaveAttribute("aria-invalid", "true");
   expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-06-17" } });
@@ -190,6 +214,7 @@ it("rejects future dates even without a max", async () => {
   const input = screen.getByLabelText("Date");
   expect(input).toHaveAttribute("placeholder", "DD-MM-YYYY");
   fireEvent.change(input, { target: { value: addDays(TODAY, 1) } });
+  fireEvent.blur(input);
   expect(input).toHaveAttribute("aria-invalid", "true");
   expect(onChange).toHaveBeenLastCalledWith("");
 });

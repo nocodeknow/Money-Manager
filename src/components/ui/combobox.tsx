@@ -202,6 +202,9 @@ export function Combobox({
                 }
                 if (event.key === "Enter") {
                   event.preventDefault();
+                  // Enter confirms an IME candidate before it selects an option.
+                  // Safari can clear isComposing before this keydown arrives.
+                  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                   if (filtered[index] && !filtered[index].disabled) {
                     selectedWithEnter.current = !!advance;
                     choose(filtered[index].value);

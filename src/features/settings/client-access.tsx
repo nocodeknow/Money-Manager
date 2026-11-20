@@ -192,38 +192,82 @@ export function ClientAccessCard() {
           )}
           {data &&
             (data.clients.length ? (
-              <ul className="divide-y divide-sand-5" aria-label="Clients">
-                {data.clients.map((client) => (
-                  <li key={client.id} className="flex items-center gap-5 py-5">
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words text-sm font-medium text-sand-12">{client.name}</p>
-                      <p className="mt-1 break-all text-sm text-sand-11">{client.email}</p>
-                    </div>
-                    <div className="min-w-0 flex-1 text-sm">
-                      <p className="break-words text-sand-12">
-                        {client.ledgerIds.length === 1
-                          ? (data.ledgers.find((ledger) => ledger.id === client.ledgerIds[0])?.name ??
-                            "Ledger unavailable")
-                          : "No ledger assigned"}
-                      </p>
-                      <p className="mt-1 text-sand-11">
-                        {!client.enabled
-                          ? "Suspended"
-                          : client.registered
-                            ? "Registered"
-                            : "Awaiting registration"}
-                      </p>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      aria-label={`Edit ${client.name} (${client.email})`}
-                      onClick={() => select(client)}
-                    >
-                      Edit
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+              <table className="w-full table-fixed text-left text-sm" aria-label="Clients">
+                <colgroup>
+                  <col className="w-[18%]" />
+                  <col className="w-[28%]" />
+                  <col className="w-[20%]" />
+                  <col className="w-[24%]" />
+                  <col className="w-[10%]" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-sand-5 text-xs font-medium text-sand-11">
+                    <th scope="col" className="py-3 pr-3 font-medium">
+                      Client
+                    </th>
+                    <th scope="col" className="py-3 pr-3 font-medium">
+                      Email
+                    </th>
+                    <th scope="col" className="py-3 pr-3 font-medium">
+                      Assigned ledger
+                    </th>
+                    <th scope="col" className="py-3 pr-3 font-medium">
+                      Status
+                    </th>
+                    <th scope="col" className="py-3 font-medium">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-sand-5">
+                  {data.clients.map((client) => {
+                    const ledger =
+                      client.ledgerIds.length === 1
+                        ? (data.ledgers.find((ledger) => ledger.id === client.ledgerIds[0])?.name ??
+                          "Ledger unavailable")
+                        : "No ledger assigned";
+                    const status = !client.enabled
+                      ? "Suspended"
+                      : client.registered
+                        ? "Registered"
+                        : "Awaiting registration";
+                    return (
+                      <tr key={client.id}>
+                        <th scope="row" className="py-3 pr-3 text-left font-medium text-sand-12">
+                          <span className="block truncate" title={client.name}>
+                            {client.name}
+                          </span>
+                        </th>
+                        <td className="py-3 pr-3 text-sand-11">
+                          <span className="block truncate" title={client.email}>
+                            {client.email}
+                          </span>
+                        </td>
+                        <td className="py-3 pr-3 text-sand-12">
+                          <span className="block truncate" title={ledger}>
+                            {ledger}
+                          </span>
+                        </td>
+                        <td className="py-3 pr-3 text-sand-11">
+                          <span className="block truncate" title={status}>
+                            {status}
+                          </span>
+                        </td>
+                        <td className="py-3 text-right">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Edit ${client.name} (${client.email})`}
+                            onClick={() => select(client)}
+                          >
+                            Edit
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             ) : (
               <p className="py-8 text-sm text-sand-11">
                 No clients have access yet. Add a client to share a person ledger.

@@ -1,6 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import { CalendarDays } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { TODAY, dateFromDisplay, fmtDate, parseDate, toISO } from "../../lib/format";
 import { cn } from "../../utils/cn";
 import { Calendar } from "./calendar";
@@ -31,14 +31,26 @@ export function DatePicker({
   disabled?: boolean;
 }) {
   const field = useField();
+  const errorId = useId();
   const content = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const lastDate = max && max < TODAY ? max : TODAY;
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<{ source: string; value: string } | null>(null);
+  const [draft, setDraft] = useState<{ source: string; value: string; validated: boolean } | null>(null);
   const date = draft?.source === value ? draft.value : value ? fmtDate(value) : "";
   const parsed = dateFromDisplay(date);
   const inputInvalid = !!date && (!parsed || !!(min && parsed < min) || parsed > lastDate);
+  const localInvalid = draft?.source === value && draft.validated && inputInvalid;
+  const error =
+    localInvalid && !invalid && !field?.invalid
+      ? !parsed
+        ? "Enter a valid date in DD-MM-YYYY format."
+        : min && parsed < min
+          ? `Enter a date on or after ${fmtDate(min)}.`
+          : `Enter a date on or before ${fmtDate(lastDate)}.`
+      : undefined;
+  const description =
+    [describedBy ?? field?.describedBy, error ? errorId : undefined].filter(Boolean).join(" ") || undefined;
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Anchor asChild>
@@ -60,8 +72,15 @@ export function DatePicker({
                   ? text
                   : dateFromDisplay(text);
               const nextValue = iso && (!min || iso >= min) && iso <= lastDate ? iso : "";
-              setDraft({ source: nextValue, value: iso ? fmtDate(iso) : text });
+              setDraft({
+                source: nextValue,
+                value: iso ? fmtDate(iso) : text,
+                validated: nextValue || !text ? false : (draft?.validated ?? false),
+              });
               onChange(nextValue);
+            }}
+            onBlur={() => {
+              setDraft((current) => (current?.source === value ? { ...current, validated: true } : current));
             }}
             onKeyDown={(event) => {
               if (event.key === "ArrowDown") {
@@ -70,8 +89,8 @@ export function DatePicker({
                 setOpen(true);
               }
             }}
-            aria-invalid={invalid || field?.invalid || inputInvalid || undefined}
-            aria-describedby={describedBy ?? field?.describedBy}
+            aria-invalid={invalid || field?.invalid || localInvalid || undefined}
+            aria-describedby={description}
             className="pr-10 tabular-nums"
           />
           <Popover.Trigger asChild>
@@ -86,6 +105,11 @@ export function DatePicker({
           </Popover.Trigger>
         </div>
       </Popover.Anchor>
+      {error && (
+        <p id={errorId} className="mt-1.5 text-xs font-medium text-red-11">
+          {error}
+        </p>
+      )}
       <Popover.Portal>
         <Popover.Content
           ref={content}

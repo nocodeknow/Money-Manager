@@ -107,10 +107,42 @@ it("rejects invalid calendar dates and supports clearing typed dates", () => {
   const change = vi.fn();
   render(<DatePicker label="Date" value="" onChange={change} />);
   fireEvent.change(screen.getByLabelText("Date"), { target: { value: "31-02-2024" } });
+  expect(screen.getByLabelText("Date")).not.toHaveAttribute("aria-invalid");
+  fireEvent.blur(screen.getByLabelText("Date"));
   expect(screen.getByLabelText("Date")).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByLabelText("Date")).toHaveAccessibleDescription(
+    "Enter a valid date in DD-MM-YYYY format.",
+  );
   expect(change).toHaveBeenLastCalledWith("");
   fireEvent.change(screen.getByLabelText("Date"), { target: { value: "" } });
   expect(screen.getByLabelText("Date")).not.toHaveAttribute("aria-invalid");
+});
+
+it("waits until blur to flag a date and clears feedback as soon as it is corrected", async () => {
+  const user = userEvent.setup();
+  function Example() {
+    const [value, setValue] = useState("");
+    return (
+      <Field label="Date" htmlFor="date" hint="Date of the transaction.">
+        <DatePicker label="Date" value={value} onChange={setValue} />
+      </Field>
+    );
+  }
+  render(<Example />);
+  const input = screen.getByLabelText("Date");
+  await user.type(input, "29-02");
+  expect(input).not.toHaveAttribute("aria-invalid");
+  expect(input).toHaveAccessibleDescription("Date of the transaction.");
+  await user.tab();
+  expect(input).toHaveAttribute("aria-invalid", "true");
+  expect(input).toHaveAccessibleDescription(
+    "Date of the transaction. Enter a valid date in DD-MM-YYYY format.",
+  );
+  await user.type(input, "-2024");
+  expect(input).toHaveValue("29-02-2024");
+  expect(input).not.toHaveAttribute("aria-invalid");
+  expect(input).toHaveAccessibleDescription("Date of the transaction.");
+  expect(screen.queryByText("Enter a valid date in DD-MM-YYYY format.")).not.toBeInTheDocument();
 });
 
 it("scrolls months with a wheel, contains page scrolling, and respects date limits", async () => {
