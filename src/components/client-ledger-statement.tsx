@@ -10,7 +10,7 @@ import { variants } from "./ui/button-variants";
 /** The ledger module's person perspective, using only the client's permitted statement. */
 export function ClientLedgerStatement({ statement }: { statement: PortalStatement }) {
   const [q, setQ] = useState("");
-  const [period, setPeriod] = useState("all");
+  const [period, setPeriod] = useState("30");
   const [startDate, setStartDate] = useState("");
   const [limit, setLimit] = useState(25);
   const [from, to] = ledgerDateRange(period, startDate, TODAY, TODAY);

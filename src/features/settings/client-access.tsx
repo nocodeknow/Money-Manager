@@ -154,7 +154,6 @@ export function ClientAccessCard() {
   return (
     <SettingsSection
       title="Client access"
-      description="Clients can view only their assigned ledger."
       action={
         cloud &&
         data && (

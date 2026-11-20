@@ -83,7 +83,6 @@ export function AgentImportControls() {
         <>
           <SettingRow
             label="Agent import"
-            description="Allow connected agents to deliver entries to your review inbox."
           >
             <Switch
               label="Agent import"
@@ -100,7 +99,6 @@ export function AgentImportControls() {
           )}
           <SettingsGroup
             title="Connect your agent"
-            description="Add this MCP server address in your agent app."
           >
             <label htmlFor="agent-endpoint" className="text-sm font-medium text-sand-12">
               MCP server URL
@@ -144,7 +142,6 @@ export function AgentImportControls() {
             </summary>
             <SettingsGroup
               title="Token credentials"
-              description="Optional tokens for clients that use token headers. Gemini connects through sign-in."
             >
               <div className="flex max-w-2xl items-end gap-3">
                 <div className="min-w-0 flex-1">

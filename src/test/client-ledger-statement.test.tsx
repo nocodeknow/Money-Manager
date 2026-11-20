@@ -27,7 +27,7 @@ describe("Client person ledger", () => {
     expect(inr(-353.7, { paise: false })).toBe("−₹354");
     expect(inr(353.7)).toBe("₹353.70");
   });
-  it("keeps signed person balances and preserves unsigned colored amounts", () => {
+  it("keeps signed person balances and preserves unsigned colored amounts", async () => {
     render(
       <ClientLedgerStatement
         statement={{
@@ -50,6 +50,7 @@ describe("Client person ledger", () => {
         }}
       />,
     );
+    await userEvent.click(screen.getByRole("button", { name: "All" }));
     const creditRow = screen.getByText("Credit remaining").closest("tr")!;
     const owedRow = screen.getByText("Amount owed").closest("tr")!;
     expect(within(creditRow).getByTitle("You are owed")).toHaveTextContent("₹5");
@@ -80,7 +81,9 @@ describe("Client person ledger", () => {
     expect(screen.queryByRole("button", { name: "7 Days" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "15 Days" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "30 Days" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "30 Days" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Lunch")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "All" }));
     expect(screen.getByLabelText("Ledger opening balance")).toHaveTextContent(inr(-100, { paise: false }));
     expect(screen.getByLabelText("Ledger opening balance")).toHaveTextContent("Opening balance");
     expect(screen.getByLabelText("Ledger opening balance").previousElementSibling).toHaveTextContent(
