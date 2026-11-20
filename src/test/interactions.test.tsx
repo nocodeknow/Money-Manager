@@ -7,6 +7,33 @@ import { Combobox } from "../components/ui/combobox";
 import { AddTransactionDialog } from "../features/transactions/add-transaction-dialog";
 import { StoreProvider } from "../store";
 
+it.each(["expense", "income", "transfer", "split"] as const)(
+  "accepts decimal money and rejects non-numeric paste in %s entries",
+  async (initialType) => {
+    const user = userEvent.setup();
+    render(
+      <StoreProvider>
+        <AddTransactionDialog initialType={initialType} onClose={vi.fn()} toast={vi.fn()} />
+      </StoreProvider>,
+    );
+    const amount = screen.getByRole("textbox", {
+      name: initialType === "split" ? "From 1 amount (INR)" : "Amount (INR)",
+    });
+    await user.click(amount);
+    await user.type(amount, "abc");
+    expect(amount).toHaveValue("");
+    await user.paste("1e3");
+    expect(amount).toHaveValue("");
+    await user.paste("0x10");
+    expect(amount).toHaveValue("");
+    await user.paste("₹1,234.50");
+    expect(amount).toHaveValue("₹1,234.50");
+    await user.clear(amount);
+    await user.type(amount, "0.123");
+    expect(amount).toHaveValue("0.12");
+  },
+);
+
 function ModalExample({ busy = false }: { busy?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
@@ -121,10 +148,13 @@ it("validates a transaction form and submits a valid entry once", async () => {
       <AddTransactionDialog onClose={onClose} toast={toast} />
     </StoreProvider>,
   );
+  expect(screen.queryByText("Enter an amount.")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Add expense" }));
   expect(await screen.findByText("Enter an amount.")).toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "Amount (INR)" })).toHaveFocus();
   await user.type(screen.getByRole("textbox", { name: "Amount (INR)" }), "100");
+  await waitFor(() => expect(screen.queryByText("Enter an amount.")).not.toBeInTheDocument());
+  expect(screen.getByRole("textbox", { name: "Amount (INR)" })).not.toHaveAttribute("aria-invalid");
   await user.type(screen.getByLabelText("Merchant / description"), "Test merchant");
   await user.click(screen.getByRole("button", { name: "Category" }));
   await user.type(screen.getByRole("combobox"), "Others");

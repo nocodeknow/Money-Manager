@@ -1,6 +1,6 @@
 import { Plus, Trash2 } from "lucide-react";
 import type { Control, FieldErrors, UseFormSetValue } from "react-hook-form";
-import { Button, Field, Input } from "../../components/ui";
+import { AmountInput, Button, Field } from "../../components/ui";
 import { Combobox, type ComboboxOption } from "../../components/ui/combobox";
 import { inr } from "../../lib/format";
 import { parsePaise, type SplitFormValues } from "./split-schema";
@@ -81,18 +81,17 @@ export function AllocationSide({
                   htmlFor={`${uid}-${side}-${index}-amount`}
                   error={error?.amount?.message}
                 >
-                  <Input
+                  <AmountInput
                     id={`${uid}-${side}-${index}-amount`}
                     aria-label={`${title} ${index + 1} amount (INR)`}
                     inputMode="decimal"
                     placeholder="0.00"
                     className="tabular-nums"
-                    {...control.register(`${side}.${index}.amount`)}
+                    value={allocation.amount}
+                    {...control.register(`${side}.${index}.amount`, {
+                      onChange: (event) => onAmountChange?.(index, event.target.value),
+                    })}
                     readOnly={readOnlyAmount?.(index)}
-                    onChange={(event) => {
-                      setValue(`${side}.${index}.amount`, event.target.value, { shouldDirty: true });
-                      onAmountChange?.(index, event.target.value);
-                    }}
                   />
                 </Field>
                 <Button

@@ -4,7 +4,7 @@ import { useId, useRef, useState, useEffect, useImperativeHandle, type Ref, type
 import { ArrowLeftRight } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { AccountSelect, CategorySelect } from "../../components/shared";
-import { Button, Field, Input, typeMeta } from "../../components/ui";
+import { AmountInput, Button, Field, Input, typeMeta } from "../../components/ui";
 import { DatePicker } from "../../components/ui/date-picker";
 import { TODAY, inr } from "../../lib/format";
 import { nextId } from "../../state/store-model";
@@ -290,13 +290,15 @@ function SimpleTransactionForm({
     account: accountId,
     to: toAccountId,
   } = useWatch({ control }) as TransactionFormValues;
-  const setDate = (value: string) => setValue("date", value);
-  const setAmount = (value: string) => setValue("amount", value);
-  const setDescription = (value: string) => setValue("description", value);
+  const setDate = (value: string) => setValue("date", value, { shouldValidate: formState.isSubmitted });
+  const setAmount = (value: string) => setValue("amount", value, { shouldValidate: formState.isSubmitted });
+  const setDescription = (value: string) =>
+    setValue("description", value, { shouldValidate: formState.isSubmitted });
   const setCategoryId = (value: string) =>
     setValue("category", value, { shouldValidate: formState.isSubmitted });
-  const setAccountId = (value: string) => setValue("account", value);
-  const setToAccountId = (value: string) => setValue("to", value);
+  const setAccountId = (value: string) =>
+    setValue("account", value, { shouldValidate: formState.isSubmitted });
+  const setToAccountId = (value: string) => setValue("to", value, { shouldValidate: formState.isSubmitted });
   useImperativeHandle(draftRef, () => ({
     read: () => {
       const draft = getValues();
@@ -389,7 +391,7 @@ function SimpleTransactionForm({
         <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-sand-11">
           ₹
         </span>
-        <Input
+        <AmountInput
           id={f("amount")}
           data-autofocus
           inputMode="decimal"

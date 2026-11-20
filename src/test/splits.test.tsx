@@ -138,6 +138,14 @@ it("opens Split alongside the simple modes, fills a remainder, and saves one bal
   await user.click(screen.getByRole("button", { name: "Add split" }));
   expect(await screen.findByText("Enter a positive amount with at most two decimals.")).toBeInTheDocument();
   expect(close).not.toHaveBeenCalled();
+  const allocationAmount = screen.getByLabelText("To 2 amount (INR)");
+  await user.type(allocationAmount, "770");
+  await waitFor(() =>
+    expect(screen.queryByText("Enter a positive amount with at most two decimals.")).not.toBeInTheDocument(),
+  );
+  expect(allocationAmount).not.toHaveAttribute("aria-invalid");
+  await user.clear(allocationAmount);
+  expect(await screen.findByText("Enter a positive amount with at most two decimals.")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Use remaining ₹770.00" }));
   expect(screen.getByLabelText("To 2 amount (INR)")).toHaveValue("770.00");
   await user.click(screen.getByRole("button", { name: "Add split" }));

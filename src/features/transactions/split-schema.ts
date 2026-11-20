@@ -4,7 +4,7 @@ import { TODAY } from "../../lib/format";
 /** Parse decimal input directly into paise, without floating-point summation. */
 export function parsePaise(value: string): number | null {
   const clean = value.replace(/[,₹\s]/g, "");
-  if (!/^\d+(?:\.\d{1,2})?$/.test(clean)) return null;
+  if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(clean)) return null;
   const [whole, fraction = ""] = clean.split(".");
   const result = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
   return Number.isSafeInteger(result) && result > 0 ? result : null;

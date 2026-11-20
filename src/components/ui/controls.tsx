@@ -19,6 +19,24 @@ export function Input({ className, ...rest }: ComponentProps<"input">) {
   );
 }
 
+/** Controlled money entry: allow decimal editing and formatted currency paste. */
+export function AmountInput({
+  onChange,
+  ...props
+}: Omit<ComponentProps<"input">, "value" | "type"> & { value: string }) {
+  return (
+    <Input
+      {...props}
+      type="text"
+      inputMode="decimal"
+      onChange={(event) => {
+        const decimal = event.target.value.replace(/[,₹\s]/g, "");
+        if (/^\d*(?:\.\d{0,2})?$/.test(decimal)) onChange?.(event);
+      }}
+    />
+  );
+}
+
 export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const field = useField();
   return (
