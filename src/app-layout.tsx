@@ -1,4 +1,5 @@
 import { canUseAppShortcut } from "./hooks/use-keyboard-shortcut";
+import { useIsMobileShell } from "./hooks/use-media-query";
 import { KeyboardShortcuts } from "./components/keyboard-shortcuts";
 import { scheduleLedgerReady } from "./lib/startup-performance";
 import { useInbox } from "./inbox-context";
@@ -6,6 +7,7 @@ import { CheckpointProvider, CheckpointStatus } from "./features/checkpoints/che
 import { Link, Outlet } from "@tanstack/react-router";
 import {
   ChartNoAxesCombined,
+  Ellipsis,
   Inbox,
   House,
   ArrowLeftRight,
@@ -18,7 +20,7 @@ import {
 } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import logo from "./assets/logo.svg";
-import { Badge, Button } from "./components/ui";
+import { Badge, Button, Modal } from "./components/ui";
 import { pagePaths } from "./navigation";
 import { StoreProvider } from "./store";
 import { ThemeProvider } from "./providers/theme";
@@ -26,20 +28,25 @@ import type { Page } from "./types";
 import { UIProvider, useUI } from "./ui-context";
 import { cn } from "./utils/cn";
 
-const NAV: { page: Page; label: string; icon: typeof Inbox }[] = [
-  { page: "overview", label: "Overview", icon: House },
-  { page: "inbox", label: "Review inbox", icon: Inbox },
-  { page: "transactions", label: "Transactions", icon: ArrowLeftRight },
-  { page: "ledger", label: "Ledger", icon: BookOpen },
-  { page: "reports", label: "Reports", icon: ChartNoAxesCombined },
-  { page: "accounts", label: "Accounts & people", icon: WalletCards },
-  { page: "settings", label: "Settings", icon: Settings2 },
+const NAV: { page: Page; label: string; shortLabel: string; icon: typeof Inbox }[] = [
+  { page: "overview", label: "Overview", shortLabel: "Overview", icon: House },
+  { page: "inbox", label: "Review inbox", shortLabel: "Inbox", icon: Inbox },
+  { page: "transactions", label: "Transactions", shortLabel: "Activity", icon: ArrowLeftRight },
+  { page: "ledger", label: "Ledger", shortLabel: "Ledger", icon: BookOpen },
+  { page: "reports", label: "Reports", shortLabel: "Reports", icon: ChartNoAxesCombined },
+  { page: "accounts", label: "Accounts & people", shortLabel: "Accounts", icon: WalletCards },
+  { page: "settings", label: "Settings", shortLabel: "Settings", icon: Settings2 },
 ];
+
+const MOBILE_PRIMARY_PAGES: Page[] = ["overview", "inbox", "transactions", "accounts"];
+const MOBILE_MORE_PAGES: Page[] = ["ledger", "reports", "settings"];
 
 function Shell() {
   useEffect(scheduleLedgerReady, []);
+  const isMobileShell = useIsMobileShell();
   const { items: inboxItems, loading: inboxLoading, error: inboxError } = useInbox();
   const { route, navigate, openAdd } = useUI();
+  const [moreOpen, setMoreOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem("money-manager.sidebar-collapsed") === "true";
@@ -72,6 +79,199 @@ function Shell() {
     window.addEventListener("keydown", toggleSidebar);
     return () => window.removeEventListener("keydown", toggleSidebar);
   }, []);
+
+  const isMoreActive =
+    route.page === "ledger" ||
+    route.page === "reports" ||
+    route.page === "checkpoints" ||
+    route.page === "settings";
+
+  const go = (page: Page) => {
+    setMoreOpen(false);
+    navigate(page);
+  };
+
+  if (isMobileShell) {
+    const primaryNav = MOBILE_PRIMARY_PAGES.map((page) => NAV.find((item) => item.page === page)!);
+    const moreNav = MOBILE_MORE_PAGES.map((page) => NAV.find((item) => item.page === page)!);
+
+    return (
+      <KeyboardShortcuts>
+        <div className="flex min-h-dvh flex-col">
+          <a
+            href="#main"
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById("main")?.focus();
+            }}
+            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow-pop"
+          >
+            Skip to content
+          </a>
+
+          <header className="glass-sidebar sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-sand-5 bg-sand-1/95 px-3 backdrop-blur-md">
+            <Link
+              to={pagePaths.overview}
+              search={{}}
+              onClick={(event) => {
+                if (
+                  event.button === 0 &&
+                  !event.metaKey &&
+                  !event.ctrlKey &&
+                  !event.shiftKey &&
+                  !event.altKey
+                ) {
+                  event.preventDefault();
+                  go("overview");
+                }
+              }}
+              className="flex min-w-0 items-center gap-2.5 rounded-lg py-1"
+            >
+              <img src={logo} alt="" className="size-8 shrink-0 rounded-xl shadow-sm" />
+              <span className="truncate text-[15px] font-semibold tracking-tight text-sand-12">
+                Money Manager
+              </span>
+            </Link>
+
+            <Button
+              variant="primary"
+              size="sm"
+              className="h-9 px-3"
+              onClick={() => openAdd()}
+              aria-label="Add transaction"
+            >
+              <Plus className="size-4 shrink-0" strokeWidth={2} aria-hidden />
+              <span>Add</span>
+            </Button>
+          </header>
+
+          <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+            <div
+              key={route.page}
+              className="anim-page mx-auto w-full max-w-[1280px] px-3 pt-4 pb-24 sm:px-6 sm:pt-6"
+            >
+              <Outlet />
+            </div>
+          </main>
+
+          <nav
+            id="main-navigation"
+            aria-label="Main"
+            className="fixed inset-x-0 bottom-0 z-40 border-t border-sand-5 bg-surface/95 px-1 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md"
+          >
+            <div className="mx-auto grid max-w-lg grid-cols-5 gap-0.5">
+              {primaryNav.map((n) => {
+                const active = route.page === n.page;
+                const Icon = n.icon;
+                return (
+                  <Link
+                    key={n.page}
+                    to={pagePaths[n.page]}
+                    search={{}}
+                    aria-label={n.label}
+                    aria-current={active ? "page" : undefined}
+                    onClick={(event) => {
+                      if (
+                        event.button === 0 &&
+                        !event.metaKey &&
+                        !event.ctrlKey &&
+                        !event.shiftKey &&
+                        !event.altKey
+                      ) {
+                        event.preventDefault();
+                        go(n.page);
+                      }
+                    }}
+                    className={cn(
+                      "relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[11px] font-medium transition-colors",
+                      active ? "bg-teal-3 text-teal-12" : "text-sand-11 active:bg-sand-3",
+                    )}
+                  >
+                    <span className="relative inline-flex">
+                      <Icon
+                        className={cn("size-5", active ? "text-teal-11" : "text-sand-10")}
+                        strokeWidth={1.85}
+                        aria-hidden
+                      />
+                      {n.page === "inbox" && !inboxLoading && !inboxError && inboxItems.length > 0 && (
+                        <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-amber-9 px-1 text-[10px] leading-4 font-semibold text-amber-12 tabular-nums">
+                          {inboxItems.length > 99 ? "99+" : inboxItems.length}
+                        </span>
+                      )}
+                    </span>
+                    <span className="max-w-full truncate leading-none">{n.shortLabel}</span>
+                  </Link>
+                );
+              })}
+
+              <button
+                type="button"
+                aria-label="More sections"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen(true)}
+                className={cn(
+                  "flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[11px] font-medium transition-colors",
+                  isMoreActive || moreOpen ? "bg-teal-3 text-teal-12" : "text-sand-11 active:bg-sand-3",
+                )}
+              >
+                <Ellipsis
+                  className={cn("size-5", isMoreActive || moreOpen ? "text-teal-11" : "text-sand-10")}
+                  strokeWidth={1.85}
+                  aria-hidden
+                />
+                <span className="leading-none">More</span>
+              </button>
+            </div>
+          </nav>
+
+          {moreOpen && (
+            <Modal title="More" onClose={() => setMoreOpen(false)} width="max-w-sm">
+              <div className="space-y-1.5">
+                {moreNav.map((n) => {
+                  const active = route.page === n.page;
+                  const Icon = n.icon;
+                  return (
+                    <Link
+                      key={n.page}
+                      to={pagePaths[n.page]}
+                      search={{}}
+                      aria-current={active ? "page" : undefined}
+                      onClick={(event) => {
+                        if (
+                          event.button === 0 &&
+                          !event.metaKey &&
+                          !event.ctrlKey &&
+                          !event.shiftKey &&
+                          !event.altKey
+                        ) {
+                          event.preventDefault();
+                          go(n.page);
+                        }
+                      }}
+                      className={cn(
+                        "flex min-h-12 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
+                        active ? "bg-teal-3 text-teal-12" : "text-sand-12 hover:bg-sand-3",
+                      )}
+                    >
+                      <Icon
+                        className={cn("size-5 shrink-0", active ? "text-teal-11" : "text-sand-10")}
+                        strokeWidth={1.75}
+                        aria-hidden
+                      />
+                      <span>{n.label}</span>
+                    </Link>
+                  );
+                })}
+                <div className="border-t border-sand-4 pt-2" onClick={() => setMoreOpen(false)}>
+                  <CheckpointStatus showLabels />
+                </div>
+              </div>
+            </Modal>
+          )}
+        </div>
+      </KeyboardShortcuts>
+    );
+  }
 
   return (
     <KeyboardShortcuts>

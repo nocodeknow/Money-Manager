@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
+import { useIsCompactViewport } from "../../hooks/use-media-query";
 import { fmtDate, inr } from "../../lib/format";
 import { cn } from "../../utils/cn";
 import { Th } from "./layout";
@@ -24,6 +25,46 @@ export function LedgerTable({
   rows: LedgerTableRow[];
   onOpen: (id: string) => void;
 }) {
+  const isCompact = useIsCompactViewport();
+  if (isCompact) {
+    return (
+      <ul aria-label={`${name} ledger`} className="divide-y divide-sand-4">
+        {rows.map((row) => (
+          <li key={row.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(row.id)}
+              className="flex w-full flex-col gap-1.5 px-4 py-3 text-left transition-colors active:bg-sand-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-sand-12">
+                  {row.detailContent ?? (row.detail.length ? row.detail.join(" + ") : "—")}
+                </span>
+                <span className="shrink-0 text-right text-sm font-semibold whitespace-nowrap">
+                  {row.amount}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 text-xs text-sand-11">
+                <span className="min-w-0 truncate">
+                  {fmtDate(row.date)}
+                  {row.description.trim() ? ` · ${row.description}` : ""}
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0 font-medium whitespace-nowrap tabular-nums",
+                    row.balance < 0 ? "text-red-11" : "text-sand-11",
+                  )}
+                >
+                  Bal {inr(row.balance)}
+                </span>
+              </div>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   return (
     <div className="relative max-w-full scroll-thin overflow-x-auto">
       <table className="w-full min-w-[480px] table-fixed text-sm">
