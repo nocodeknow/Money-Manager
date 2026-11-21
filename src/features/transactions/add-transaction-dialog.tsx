@@ -415,7 +415,7 @@ function SimpleTransactionForm({
         </p>
       )}
       <fieldset disabled={posting} className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Date" htmlFor={f("date")} error={err("date")}>
             <DatePicker
               id={f("date")}
@@ -451,7 +451,7 @@ function SimpleTransactionForm({
 
         {type !== "transfer" ? (
           <>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Category" htmlFor={f("category")} error={err("category")}>
                 <CategorySelect
                   id={f("category")}
@@ -502,7 +502,7 @@ function SimpleTransactionForm({
           </>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="From" htmlFor={f("account")} error={err("account")}>
                 <AccountSelect
                   label="From"
