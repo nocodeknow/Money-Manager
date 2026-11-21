@@ -63,20 +63,20 @@ export function SettingsWorkspace() {
     <>
       <PageHeader title="Settings" actions={<KeyboardShortcutsButton />} />
       <div className="grid items-start gap-4 lg:grid-cols-[210px_minmax(0,1fr)]">
-        <Card className="rounded-2xl p-3 shadow-none lg:sticky lg:top-8">
+        <Card className="rounded-2xl p-2 shadow-none lg:sticky lg:top-8 lg:p-3">
           <div
             role="tablist"
             aria-label="Settings sections"
             aria-orientation="vertical"
             onKeyDown={onKeyDown}
-            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 lg:content-start"
+            className="flex gap-1.5 overflow-x-auto scroll-thin pb-0.5 lg:grid lg:grid-cols-1 lg:content-start lg:gap-4 lg:overflow-visible lg:pb-0"
           >
             {groups.map((group) => (
-              <div key={group} role="presentation">
-                <p className="mb-1.5 px-2 text-[11px] font-medium tracking-wide text-sand-11 uppercase">
+              <div key={group} role="presentation" className="flex shrink-0 gap-1.5 lg:block">
+                <p className="mb-1.5 hidden px-2 text-[11px] font-medium tracking-wide text-sand-11 uppercase lg:block">
                   {group}
                 </p>
-                <div className="space-y-1" role="presentation">
+                <div className="flex gap-1.5 lg:block lg:space-y-1" role="presentation">
                   {sections
                     .filter((section) => section.group === group)
                     .map(({ id, label, icon: Icon }) => (
@@ -93,7 +93,7 @@ export function SettingsWorkspace() {
                         }}
                         onClick={() => select(id)}
                         className={cn(
-                          "flex w-full items-center h-10 gap-2.5 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors",
+                          "flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-sm whitespace-nowrap transition-colors lg:h-10 lg:w-full lg:gap-2.5 lg:px-2.5 lg:py-2",
                           selected === id
                             ? "border-teal-6 bg-teal-3 font-medium text-teal-12"
                             : "border-transparent text-sand-11 hover:bg-sand-2 hover:text-sand-12",

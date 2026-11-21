@@ -43,7 +43,15 @@ export default function Accounts() {
     activeAccounts[0]?.id ??
     activePeople[0]?.id ??
     "";
-  const setSelected = (selected: string) => patch({ selected });
+  const previewCardRef = useRef<HTMLDivElement>(null);
+  const setSelected = (selected: string) => {
+    patch({ selected });
+    if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 1279px)").matches) {
+      requestAnimationFrame(() => {
+        previewCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  };
 
   const balances = useMemo(
     () => balancesAsOf(accounts, people, transactions, TODAY),
@@ -197,56 +205,55 @@ export default function Accounts() {
           </Card>
         </div>
 
-        <Card
-          className="flex min-h-0 flex-col overflow-hidden xl:sticky xl:top-6"
-          style={{ maxHeight: previewCardHeight }}
-        >
-          {account || person ? (
-            <>
-              <div
-                ref={previewHeaderRef}
-                className="flex shrink-0 flex-wrap items-start justify-between gap-4 px-5 py-5"
-              >
-                <div className="flex items-center gap-3">
-                  {account ? (
-                    <AccountChip kind={account.kind} account={account} className="size-11" />
-                  ) : (
-                    <PersonChip
-                      name={person!.name}
-                      balance={balances.get(person!.id)}
-                      className="size-11 text-sm"
-                    />
-                  )}
-                  <div>
-                    <h2 className="text-lg font-semibold tracking-tight text-sand-12">
-                      {account?.name ?? person!.name}
-                    </h2>
-                    <p className="text-[13px] text-sand-11">
-                      {account
-                        ? `${accountKindLabel[account.kind]}${accountDetail(account.detail) ? ` · ${accountDetail(account.detail)}` : ""}`
-                        : "Person account"}
-                    </p>
+        <div ref={previewCardRef} className="min-w-0 scroll-mt-16 xl:sticky xl:top-6">
+          <Card className="flex min-h-0 flex-col overflow-hidden" style={{ maxHeight: previewCardHeight }}>
+            {account || person ? (
+              <>
+                <div
+                  ref={previewHeaderRef}
+                  className="flex shrink-0 flex-wrap items-start justify-between gap-4 px-5 py-5"
+                >
+                  <div className="flex items-center gap-3">
+                    {account ? (
+                      <AccountChip kind={account.kind} account={account} className="size-11" />
+                    ) : (
+                      <PersonChip
+                        name={person!.name}
+                        balance={balances.get(person!.id)}
+                        className="size-11 text-sm"
+                      />
+                    )}
+                    <div>
+                      <h2 className="text-lg font-semibold tracking-tight text-sand-12">
+                        {account?.name ?? person!.name}
+                      </h2>
+                      <p className="text-[13px] text-sand-11">
+                        {account
+                          ? `${accountKindLabel[account.kind]}${accountDetail(account.detail) ? ` · ${accountDetail(account.detail)}` : ""}`
+                          : "Person account"}
+                      </p>
+                    </div>
                   </div>
+                  <Button size="sm" onClick={() => navigate("ledger", { ledgerId: selected })}>
+                    Open Ledger <ArrowRight className="size-3.5" aria-hidden />
+                  </Button>
                 </div>
-                <Button size="sm" onClick={() => navigate("ledger", { ledgerId: selected })}>
-                  Open Ledger <ArrowRight className="size-3.5" aria-hidden />
-                </Button>
-              </div>
 
-              <div className="min-h-0 overflow-hidden">
-                <LedgerStatement
-                  ledger={account ?? person!}
-                  isPerson={!!person}
-                  onOpen={openTx}
-                  preview
-                  availableHeight={previewHeight}
-                />
-              </div>
-            </>
-          ) : (
-            <EmptyState icon={Info} title="Select an account or person" />
-          )}
-        </Card>
+                <div className="min-h-0 overflow-hidden">
+                  <LedgerStatement
+                    ledger={account ?? person!}
+                    isPerson={!!person}
+                    onOpen={openTx}
+                    preview
+                    availableHeight={previewHeight}
+                  />
+                </div>
+              </>
+            ) : (
+              <EmptyState icon={Info} title="Select an account or person" />
+            )}
+          </Card>
+        </div>
       </div>
     </>
   );

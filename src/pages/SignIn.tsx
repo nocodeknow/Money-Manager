@@ -8,14 +8,8 @@ import { googleSignIn, registerAppPassword } from "../lib/auth-client";
 
 export function SignInFrame({ children, login = false }: { children: ReactNode; login?: boolean }) {
   return (
-    <main
-      className={
-        login
-          ? "flex min-h-screen min-h-dvh items-center justify-center px-4 py-6 sm:px-10 sm:py-12"
-          : "flex min-h-screen items-center justify-center px-10 py-12"
-      }
-    >
-      <Card className={login ? "w-full max-w-[440px] p-6 sm:p-8" : "w-[440px] p-8"}>
+    <main className="flex min-h-screen min-h-dvh items-center justify-center px-4 py-6 sm:px-10 sm:py-12">
+      <Card className="w-full max-w-[440px] p-6 sm:p-8">
         <div className="mb-9 flex items-center gap-3">
           <img src={logo} alt="" className="size-10" />
           {login ? (
