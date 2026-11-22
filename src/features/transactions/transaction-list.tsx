@@ -10,6 +10,7 @@ import {
   ClipboardCopy,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useIsCompactViewport } from "../../hooks/use-media-query";
 import { AccountLabel, TransactionMoney, useAccountLabel } from "../../components/txlist";
 import { AccountSelect } from "../../components/shared";
 import { CounterLedgerLabel } from "../../components/counter-ledger-label";
@@ -47,6 +48,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
   const { state } = useLedgerStore();
   const { openTx, openAdd, toast } = useUI();
   const [exporting, setExporting] = useState(false);
+  const isCompact = useIsCompactViewport();
   const { transactions, categories, accounts, people } = state;
   const defaultLedger = accounts.find(
     (account) => !account.archived && (account.id === "acc_hdfc" || /\bhdfc\b/i.test(account.name)),
@@ -265,21 +267,23 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                 />
               </div>
             ) : (
-              <Segmented
-                label="Transaction type"
-                value={type}
-                onChange={(v) => {
-                  setType(v);
-                  setLimit(PAGE);
-                }}
-                options={[
-                  { value: "all", label: "All" },
-                  { value: "expense", label: "Expense" },
-                  { value: "income", label: "Income" },
-                  { value: "transfer", label: "Transfer" },
-                  { value: "split", label: "Split" },
-                ]}
-              />
+              <div className="max-w-full overflow-x-auto scroll-thin">
+                <Segmented
+                  label="Transaction type"
+                  value={type}
+                  onChange={(v) => {
+                    setType(v);
+                    setLimit(PAGE);
+                  }}
+                  options={[
+                    { value: "all", label: "All" },
+                    { value: "expense", label: "Expense" },
+                    { value: "income", label: "Income" },
+                    { value: "transfer", label: "Transfer" },
+                    { value: "split", label: "Split" },
+                  ]}
+                />
+              </div>
             )}
             {selectedPerson && (
               <Switch
@@ -295,7 +299,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
             )}
           </div>
           {ledger && (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               {ledgerDatePresets.map((preset) => (
                 <Button
                   key={preset.value}
@@ -363,6 +367,100 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
               ) : undefined
             }
           />
+        ) : isCompact ? (
+          <>
+            <ul aria-label={ledger ? "Ledger" : "Transactions"} className="divide-y divide-sand-4">
+              {rows.slice(0, limit).map((t) => {
+                const category = categories.find((c) => c.id === t.categoryId);
+                const ledgerAmount = ledgerAmounts.get(t.id) ?? 0;
+                const runBal = runningBalances.get(t.id);
+                return (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      onClick={() => openTx(t.id)}
+                      className="flex w-full flex-col gap-1.5 px-4 py-3 text-left transition-colors active:bg-sand-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium text-sand-12">
+                          {ledger && selectedId ? (
+                            personView ? (
+                              <span className="truncate">{t.description.trim() || "View entry"}</span>
+                            ) : (
+                              <span className="truncate">
+                                <CounterLedgerLabel transaction={t} selectedId={selectedId} />
+                              </span>
+                            )
+                          ) : (
+                            <>
+                              {(t.type === "expense" || t.type === "income") && category && (
+                                <CategoryChip category={category} className="size-5 shrink-0" />
+                              )}
+                              <span className="truncate">
+                                {t.type === "expense" || t.type === "income" ? (
+                                  t.categoryIds && t.categoryIds.length > 1 ? (
+                                    "Multiple categories"
+                                  ) : (
+                                    (category?.name ?? "—")
+                                  )
+                                ) : (
+                                  <AccountLabel tx={t} transactionIcons />
+                                )}
+                              </span>
+                            </>
+                          )}
+                        </span>
+                        <span className="shrink-0 text-right tabular-nums">
+                          {ledger && selected ? (
+                            <span
+                              className={cn(
+                                "text-sm font-semibold whitespace-nowrap tabular-nums",
+                                ledgerAmount > 0
+                                  ? "text-jade-11"
+                                  : ledgerAmount < 0
+                                    ? "text-red-11"
+                                    : "text-sand-11",
+                              )}
+                            >
+                              {inr(Math.abs(ledgerAmount))}
+                            </span>
+                          ) : (
+                            <TransactionMoney tx={t} compact />
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-xs text-sand-11">
+                        <span className="min-w-0 truncate">
+                          {fmtDate(t.date)}
+                          {!ledger && (t.type === "expense" || t.type === "income") && ` · ${label(t)}`}
+                          {!personView && t.description.trim() ? ` · ${t.description}` : ""}
+                        </span>
+                        {ledger && runBal !== undefined ? (
+                          <span
+                            className={cn(
+                              "shrink-0 font-medium whitespace-nowrap tabular-nums",
+                              runBal < 0 ? "text-red-11" : "text-sand-11",
+                            )}
+                          >
+                            Bal {inr(runBal)}
+                          </span>
+                        ) : (
+                          showType && <TypeBadge type={t.type} />
+                        )}
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {rows.length > limit && (
+              <div className="border-t border-sand-4 px-4 py-3 text-center">
+                <Button variant="secondary" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
+                  Show more ({rows.length - limit} remaining)
+                </Button>
+              </div>
+            )}
+          </>
         ) : (
           <>
             <div className="relative max-w-full overflow-x-auto scroll-thin">

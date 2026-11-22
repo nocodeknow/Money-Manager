@@ -81,9 +81,7 @@ export function AgentImportControls() {
         <p className="py-4 text-sm text-sand-11">Loading agent imports…</p>
       ) : (
         <>
-          <SettingRow
-            label="Agent import"
-          >
+          <SettingRow label="Agent import">
             <Switch
               label="Agent import"
               checked={settings.enabled}
@@ -97,13 +95,11 @@ export function AgentImportControls() {
               Last delivery failed: {settings.lastError}
             </p>
           )}
-          <SettingsGroup
-            title="Connect your agent"
-          >
+          <SettingsGroup title="Connect your agent">
             <label htmlFor="agent-endpoint" className="text-sm font-medium text-sand-12">
               MCP server URL
             </label>
-            <div className="mt-2 flex items-center gap-3">
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
               <Input
                 id="agent-endpoint"
                 readOnly
@@ -140,9 +136,7 @@ export function AgentImportControls() {
             <summary className="cursor-pointer text-sm font-medium text-sand-12">
               Advanced · Token credentials
             </summary>
-            <SettingsGroup
-              title="Token credentials"
-            >
+            <SettingsGroup title="Token credentials">
               <div className="flex max-w-2xl items-end gap-3">
                 <div className="min-w-0 flex-1">
                   <label htmlFor="agent-name" className="text-sm font-medium text-sand-12">

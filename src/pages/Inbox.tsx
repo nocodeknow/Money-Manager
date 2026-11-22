@@ -1,3 +1,4 @@
+import { useIsCompactViewport } from "../hooks/use-media-query";
 import { useInbox } from "../inbox-context";
 import { createInboxMatchIndex } from "../../shared/inbox-matches";
 import { Combobox } from "../components/ui/combobox";
@@ -27,6 +28,7 @@ export default function InboxPage() {
   const { openReview } = useDialogs();
   const toast = useNotifications();
   const { items, loading, error, refresh: refreshInbox } = useInbox();
+  const isCompact = useIsCompactViewport();
   const [query, setQuery] = useState("");
   const [accountId, setAccountId] = useState("");
   const [discarding, setDiscarding] = useState<InboxItem | null>(null);
@@ -168,6 +170,81 @@ export default function InboxPage() {
           <EmptyState icon={Inbox} title="Nothing to review" />
         ) : !visible.length ? (
           <EmptyState icon={Search} title="No matching entries" />
+        ) : isCompact ? (
+          <div>
+            <ul aria-label="Pending imported transactions" className="divide-y divide-sand-4">
+              {visible.map((item) => {
+                const account = state.accounts.find((a) => a.id === item.accountId);
+                const matches = getMatches(item);
+                const primaryType: TxType = item.direction === "credit" ? "income" : "expense";
+                return (
+                  <li key={item.id} className="space-y-2.5 px-4 py-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {account && <AccountChip kind={account.kind} account={account} />}
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-sand-12">
+                            {account?.name ?? "Unavailable account"}
+                          </p>
+                          <p className="text-xs text-sand-11">{fmtDate(item.date)}</p>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 text-right text-sm font-semibold whitespace-nowrap tabular-nums ${item.direction === "credit" ? "text-jade-11" : "text-violet-11"}`}
+                      >
+                        <span className="sr-only">{item.direction === "credit" ? "Inflow" : "Outflow"} </span>
+                        {item.direction === "credit" ? "+" : "−"}
+                        {inr(item.amount)}
+                      </span>
+                    </div>
+                    <p className="break-words text-[13px] leading-snug text-sand-11">
+                      {item.narrationHint || "No reference"}
+                    </p>
+                    {item.reconciledThrough && (
+                      <p className="text-xs text-amber-11">
+                        Within reconciled books through {fmtDate(item.reconciledThrough)}. Review earlier
+                        history.
+                      </p>
+                    )}
+                    {(matches.transactions.length > 0 || matches.inbox.length > 0) && (
+                      <p className="text-xs text-amber-11" role="note">
+                        Possible duplicate · {matches.transactions.length} ledger, {matches.inbox.length}{" "}
+                        Inbox matches.
+                      </p>
+                    )}
+                    <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 pt-0.5">
+                      {([primaryType, "transfer", "split"] as TxType[]).map((type) => (
+                        <Button
+                          key={type}
+                          size="sm"
+                          variant="secondary"
+                          className="h-9 px-2"
+                          aria-label={`${type.charAt(0).toUpperCase() + type.slice(1)} ${item.narrationHint || fmtDate(item.date)}`}
+                          onClick={() => openReview(item, () => {}, type)}
+                        >
+                          {type.charAt(0).toUpperCase() + type.slice(1)}
+                        </Button>
+                      ))}
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        icon={Trash2}
+                        className="h-9 w-9 px-0"
+                        aria-label={`Discard ${item.narrationHint || fmtDate(item.date)}`}
+                        onClick={() => {
+                          setDiscardError("");
+                          setDiscarding(item);
+                        }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="border-t border-sand-4 px-4 py-3 text-xs text-sand-11">
+              {visible.length} of {items.length} pending entries · Oldest first
+            </p>
+          </div>
         ) : (
           <div className="relative max-w-full scroll-thin overflow-x-auto">
             <table className="w-full min-w-[740px] text-sm">

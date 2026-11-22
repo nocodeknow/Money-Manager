@@ -1,6 +1,7 @@
 import { Fragment, useCallback } from "react";
 import { fmtDate, inr } from "../lib/format";
 import { categoryPath, effectOn, ledgerName, transactionAmounts } from "../lib/ledger";
+import { useIsCompactViewport } from "../hooks/use-media-query";
 import { useLedgerStore } from "../store";
 import type { Transaction } from "../types";
 import { cn } from "../utils/cn";
@@ -106,6 +107,63 @@ export function CompactTxList({
 }) {
   const { state } = useLedgerStore();
   const label = useAccountLabel();
+  const isCompact = useIsCompactViewport();
+  if (isCompact) {
+    return (
+      <ul aria-label="Recent transactions" className="divide-y divide-sand-4">
+        {txs.map((t) => {
+          const eff = perspective ? effectOn(t, perspective) : null;
+          const category = state.categories.find((c) => c.id === t.categoryId);
+          return (
+            <li key={t.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(t.id)}
+                className="flex w-full flex-col gap-1.5 px-4 py-3 text-left transition-colors active:bg-sand-3"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium text-sand-12">
+                    {t.type !== "transfer" && t.type !== "split" && category && (
+                      <CategoryChip category={category} className="size-5 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {t.type !== "transfer" && t.type !== "split" ? (
+                        (category?.name ?? categoryPath(t.categoryId, state.categories))
+                      ) : (
+                        <AccountLabel tx={t} transactionIcons />
+                      )}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    {eff !== null ? (
+                      <span
+                        className={cn(
+                          "text-sm font-semibold tabular-nums",
+                          eff > 0 ? "text-jade-11" : eff < 0 ? "text-sand-12" : "text-sand-11",
+                        )}
+                      >
+                        {inr(eff, { sign: true })}
+                      </span>
+                    ) : (
+                      <TransactionMoney tx={t} compact={!showSplitBreakdown} />
+                    )}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-xs text-sand-11">
+                  <span className="min-w-0 truncate">
+                    {showDate && `${fmtDate(t.date)}`}
+                    {t.type !== "transfer" && t.type !== "split" && ` · ${label(t)}`}
+                    {t.description.trim() ? ` · ${t.description}` : ""}
+                  </span>
+                  <TypeBadge type={t.type} />
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
   return (
     <div className="relative max-w-full scroll-thin overflow-x-auto">
       <table className="w-full min-w-[600px] table-fixed text-sm">
