@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { calendarDate, rupees } from "./contracts";
+import { calendarDate, rupees, ledgerId } from "./contracts";
 export const clientWriteSchema = z
   .strictObject({
     email: z
@@ -12,9 +12,7 @@ export const clientWriteSchema = z
     enabled: z.boolean(),
     googleEnabled: z.boolean(),
     passwordEnabled: z.boolean(),
-    ledgerIds: z
-      .array(z.string().min(1).max(120))
-      .length(1, "Assign exactly one person ledger to this client."),
+    ledgerIds: z.array(ledgerId).length(1, "Assign exactly one person ledger to this client."),
   })
   .refine((v) => !v.enabled || v.googleEnabled || v.passwordEnabled, "Enable at least one sign-in method.");
 export type ClientWrite = z.infer<typeof clientWriteSchema>;

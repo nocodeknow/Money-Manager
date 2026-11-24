@@ -1,7 +1,15 @@
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { LedgerDatabase, PreparedStatement, QueryResult } from "../db/sqlite";
 import type { CheckpointPage, CheckpointWarning, CheckpointWrite } from "../../shared/checkpoints";
 import { ApiError } from "./errors";
+
+function safeTokenMatch(a: string | undefined, b: string): boolean {
+  if (!a || typeof a !== "string") return false;
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
 
 export class CheckpointWarningError extends ApiError {
   constructor(public warning: CheckpointWarning) {
@@ -99,7 +107,7 @@ export async function protectCheckpoint(
       }),
     )
     .digest("hex");
-  if (db.checkpointConfirmation !== token)
+  if (!safeTokenMatch(db.checkpointConfirmation, token))
     throw new CheckpointWarningError({
       token,
       affectedDate: affectedDate!,

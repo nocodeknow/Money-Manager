@@ -35,6 +35,8 @@ const app = new Hono<{ Bindings: AppBindings }>();
 app.use("/api/*", async (c, next) => {
   c.header("Cache-Control", "no-store");
   c.header("X-Content-Type-Options", "nosniff");
+  c.header("X-Frame-Options", "DENY");
+  c.header("Referrer-Policy", "no-referrer");
   if (!["GET", "HEAD"].includes(c.req.method)) {
     const origin = c.req.header("Origin");
     if (origin && origin !== new URL(c.req.url).origin)
@@ -74,6 +76,10 @@ app.post("/api/checkpoints", async (c) =>
   c.json(await createCheckpoint(c.env.DB, checkpointWriteSchema.parse(await jsonBody(c.req.raw))), 201),
 );
 async function jsonBody(request: Request): Promise<unknown> {
+  const contentType = request.headers.get("content-type")?.split(";")[0].trim();
+  if (contentType && contentType !== "application/json") {
+    throw new ApiError(415, "Send an application/json request.");
+  }
   try {
     return await request.json();
   } catch {
@@ -118,7 +124,7 @@ app.put("/api/transactions/:id", async (c) => {
   return c.json((await saveTransaction(c.env.DB, input, "update")).transaction);
 });
 app.delete("/api/transactions/:id", async (c) => {
-  const id = z.string().min(1).max(120).parse(c.req.param("id"));
+  const id = z.string().startsWith("tx_").min(4).max(120).parse(c.req.param("id"));
   await deleteTransaction(c.env.DB, id);
   return c.body(null, 204);
 });
@@ -170,6 +176,7 @@ app.onError((error, c) => {
     return c.json({ error: error.message, checkpointWarning: error.warning }, 409);
   if (error instanceof z.ZodError)
     return c.json({ error: error.issues[0]?.message ?? "Invalid request." }, 400);
+  if (error instanceof SyntaxError) return c.json({ error: "Invalid request. Nothing was changed." }, 400);
   if (error instanceof ApiError) return c.json({ error: error.message }, error.status);
   // Log no request bodies, notes, merchant names, or database error text containing user data.
   console.error(

@@ -43,7 +43,15 @@ type CloudEnvironment = {
   };
 };
 const cloud = new Hono<CloudEnvironment>();
-cloud.use("*", secureHeaders({ referrerPolicy: "no-referrer", xFrameOptions: "DENY" }));
+cloud.use(
+  "*",
+  secureHeaders({
+    referrerPolicy: "no-referrer",
+    xFrameOptions: "DENY",
+    xContentTypeOptions: "nosniff",
+    crossOriginResourcePolicy: "same-origin",
+  }),
+);
 cloud.use("/api/*", async (c, next) => {
   c.header("Cache-Control", "no-store");
   c.header("Vary", "Cookie");
@@ -233,10 +241,20 @@ cloud.use("/api/clients/*", bodyLimit({ maxSize: 16 * 1024 }));
 cloud.use("/api/clients", bodyLimit({ maxSize: 16 * 1024 }));
 cloud.use("/api/clients", async (c, next) => {
   if (!(await c.get("access")("owner"))) return c.json({ error: "Admin access required." }, 403);
+  if (
+    ["POST", "PUT"].includes(c.req.method) &&
+    c.req.header("Content-Type")?.split(";")[0].trim() !== "application/json"
+  )
+    return c.json({ error: "Send an application/json request." }, 415);
   await next();
 });
 cloud.use("/api/clients/*", async (c, next) => {
   if (!(await c.get("access")("owner"))) return c.json({ error: "Admin access required." }, 403);
+  if (
+    ["POST", "PUT"].includes(c.req.method) &&
+    c.req.header("Content-Type")?.split(";")[0].trim() !== "application/json"
+  )
+    return c.json({ error: "Send an application/json request." }, 415);
   await next();
 });
 cloud.get("/api/clients", async (c) => c.json(await clientSettings(c.env.DB)));
@@ -251,29 +269,27 @@ cloud.post("/api/clients", async (c) => {
   return c.json(await clientSettings(c.env.DB), 201);
 });
 cloud.put("/api/clients/:id", async (c) => {
-  await saveClient(
-    c.env.DB,
-    c.req.param("id"),
-    await c.req.json(),
-    c.get("authSettings").approvedEmails,
-    false,
-  );
+  const id = z.string().uuid().parse(c.req.param("id"));
+  await saveClient(c.env.DB, id, await c.req.json(), c.get("authSettings").approvedEmails, false);
   return c.json(await clientSettings(c.env.DB));
 });
 cloud.post("/api/clients/:id/invite", async (c) => {
-  const invite = await createClientInvite(c.env.DB, c.req.param("id"));
+  const id = z.string().uuid().parse(c.req.param("id"));
+  const invite = await createClientInvite(c.env.DB, id);
   return c.json({
     url: `${c.get("authSettings").baseURL}/portal#invite=${invite.token}`,
     expiresAt: invite.expiresAt,
   });
 });
 cloud.post("/api/clients/:id/sign-out", async (c) => {
-  await revokeClientSessions(c.env.DB, c.req.param("id"));
+  const id = z.string().uuid().parse(c.req.param("id"));
+  await revokeClientSessions(c.env.DB, id);
   return c.json({ success: true });
 });
 cloud.delete("/api/clients/:id", async (c) => {
-  await revokeClientSessions(c.env.DB, c.req.param("id"));
-  await c.env.DB.prepare("DELETE FROM portal_clients WHERE id = ?").bind(c.req.param("id")).run();
+  const id = z.string().uuid().parse(c.req.param("id"));
+  await revokeClientSessions(c.env.DB, id);
+  await c.env.DB.prepare("DELETE FROM portal_clients WHERE id = ?").bind(id).run();
   return c.body(null, 204);
 });
 // Agent credentials are accepted only on dedicated ingestion adapters, never on ledger/browser APIs.
@@ -375,12 +391,15 @@ cloud.get("/api/agent/oauth/consent", (c) => c.redirect(`${CONSENT_PATH}${new UR
 cloud.get("/api/agent/oauth/details", async (c) => {
   if (!(await c.get("access")("owner"))) return c.json({ error: "Sign in to review this connection." }, 401);
   const query = await verifiedConsent(c.req.query("query") ?? "", c.get("auth"));
+  const clientId = query.get("client_id");
+  const redirectUri = query.get("redirect_uri");
+  if (!clientId || !redirectUri) throw new ApiError(400, "Missing client_id or redirect_uri.");
   const client = await c
     .get("auth")
-    .api.getOAuthClientPublic({ headers: c.req.raw.headers, query: { client_id: query.get("client_id")! } });
+    .api.getOAuthClientPublic({ headers: c.req.raw.headers, query: { client_id: clientId } });
   return c.json({
     name: client.client_name ?? "Gemini",
-    callbackHost: new URL(query.get("redirect_uri")!).hostname,
+    callbackHost: new URL(redirectUri).hostname,
     scope: query.get("scope"),
   });
 });

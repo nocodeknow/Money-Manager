@@ -37,9 +37,20 @@ function scheduledBackup() {
 scheduledBackup();
 const backupTimer = setInterval(scheduledBackup, 24 * 60 * 60 * 1000);
 backupTimer.unref();
-const app = createHost({
-  DB: db,
-});
+const allowedHosts = [hostname];
+if (hostname === "0.0.0.0") {
+  allowedHosts.push("127.0.0.1", "localhost", "[::1]");
+  for (const interfaces of Object.values(networkInterfaces()))
+    for (const address of interfaces ?? [])
+      if (address.family === "IPv4" && !address.internal) allowedHosts.push(address.address);
+}
+const app = createHost(
+  {
+    DB: db,
+  },
+  undefined,
+  allowedHosts,
+);
 const server = serve({ fetch: app.fetch, port, hostname }, () => {
   console.log(`Money Manager: http://127.0.0.1:${port}`);
   if (hostname === "0.0.0.0")
