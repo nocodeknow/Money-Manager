@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { inr, inrCompact, monthLabel, monthLabelYear, pct } from "../lib/format";
 import type { MonthFlow } from "../lib/ledger";
 
@@ -44,16 +44,25 @@ export function CashflowChart({ data, height = 288 }: { data: MonthFlow[]; heigh
   const m = { top: 26, right: 16, bottom: 34, left: 54 };
   const iw = w - m.left - m.right;
   const ih = height - m.top - m.bottom;
-  const dom = niceDomain(
-    Math.min(...data.map((d) => d.net), 0),
-    Math.max(...data.map((d) => Math.max(d.income, d.expense)), 1),
+  const dom = useMemo(
+    () =>
+      niceDomain(
+        Math.min(...data.map((d) => d.net), 0),
+        Math.max(...data.map((d) => Math.max(d.income, d.expense)), 1),
+      ),
+    [data],
   );
   const y = (v: number) => m.top + ih - ((v - dom.min) / (dom.max - dom.min)) * ih;
   const band = iw / data.length;
   const barW = Math.max(8, Math.min(30, band * 0.27));
   const showLabels = band >= 84;
   const cx = (i: number) => m.left + band * i + band / 2;
-  const netPath = data.map((d, i) => `${i === 0 ? "M" : "L"}${cx(i)},${y(d.net)}`).join(" ");
+  const netPath = useMemo(() => {
+    const yVal = (v: number) => m.top + ih - ((v - dom.min) / (dom.max - dom.min)) * ih;
+    const bandW = iw / data.length;
+    const cxVal = (i: number) => m.left + bandW * i + bandW / 2;
+    return data.map((d, i) => `${i === 0 ? "M" : "L"}${cxVal(i)},${yVal(d.net)}`).join(" ");
+  }, [data, iw, ih, dom, m.left, m.top]);
   const h = hover !== null ? data[hover] : null;
 
   return (
@@ -283,22 +292,36 @@ export function LineChart({
   const m = { top: 26, right: 28, bottom: 32, left: 58 };
   const iw = w - m.left - m.right;
   const ih = height - m.top - m.bottom;
-  const vals = data.map((d) => d.value);
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
-  const pad = (hi - lo) * 0.25 || hi * 0.1 || 1;
-  const dom = niceDomain(lo - pad, hi + pad, 4);
-  // allow non-zero baseline for net worth — re-derive domain from padded values
-  const dmin = Math.max(
-    0,
-    Math.floor((lo - pad) / (dom.ticks[1] - dom.ticks[0])) * (dom.ticks[1] - dom.ticks[0]),
-  );
-  const ticks = dom.ticks.filter((t) => t >= dmin);
-  const dmax = dom.max;
+  const { ticks, dmin, dmax, path, area } = useMemo(() => {
+    const vals = data.map((d) => d.value);
+    const lo = Math.min(...vals);
+    const hi = Math.max(...vals);
+    const pad = (hi - lo) * 0.25 || hi * 0.1 || 1;
+    const computedDom = niceDomain(lo - pad, hi + pad, 4);
+    const computedDmin = Math.max(
+      0,
+      Math.floor((lo - pad) / (computedDom.ticks[1] - computedDom.ticks[0])) *
+        (computedDom.ticks[1] - computedDom.ticks[0]),
+    );
+    const computedTicks = computedDom.ticks.filter((t) => t >= computedDmin);
+    const computedDmax = computedDom.max;
+    const computedY = (v: number) => m.top + ih - ((v - computedDmin) / (computedDmax - computedDmin)) * ih;
+    const computedX = (i: number) => m.left + (data.length === 1 ? iw / 2 : (iw * i) / (data.length - 1));
+    const computedPath = data
+      .map((d, i) => `${i === 0 ? "M" : "L"}${computedX(i)},${computedY(d.value)}`)
+      .join(" ");
+    const computedArea = `${computedPath} L${computedX(data.length - 1)},${computedY(computedDmin)} L${computedX(0)},${computedY(computedDmin)} Z`;
+    return {
+      dom: computedDom,
+      ticks: computedTicks,
+      dmin: computedDmin,
+      dmax: computedDmax,
+      path: computedPath,
+      area: computedArea,
+    };
+  }, [data, iw, ih, m.left, m.top]);
   const y = (v: number) => m.top + ih - ((v - dmin) / (dmax - dmin)) * ih;
   const x = (i: number) => m.left + (data.length === 1 ? iw / 2 : (iw * i) / (data.length - 1));
-  const path = data.map((d, i) => `${i === 0 ? "M" : "L"}${x(i)},${y(d.value)}`).join(" ");
-  const area = `${path} L${x(data.length - 1)},${y(dmin)} L${x(0)},${y(dmin)} Z`;
 
   return (
     <div ref={ref} className="relative w-full min-w-0 overflow-x-auto scroll-thin">

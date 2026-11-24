@@ -122,7 +122,7 @@ export function SettingsWorkspace() {
               tabIndex={0}
               className="rounded-2xl"
             >
-              <Panel />
+              {selected === id && <Panel />}
             </div>
           ))}
         </Card>

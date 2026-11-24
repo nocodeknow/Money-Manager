@@ -1,4 +1,4 @@
-import { Fragment, useCallback } from "react";
+import { Fragment, memo, useCallback } from "react";
 import { fmtDate, inr } from "../lib/format";
 import { categoryPath, effectOn, ledgerName, transactionAmounts } from "../lib/ledger";
 import { useIsCompactViewport } from "../hooks/use-media-query";
@@ -28,7 +28,7 @@ export function useAccountLabel() {
 }
 
 /** Shared account/person identity marks for transaction references. */
-export function AccountLabel({
+export const AccountLabel = memo(function AccountLabel({
   tx,
   transactionIcons = false,
 }: {
@@ -84,7 +84,7 @@ export function AccountLabel({
       )}
     </>
   );
-}
+});
 
 /**
  * Compact list used on Overview and the account/person activity panel.

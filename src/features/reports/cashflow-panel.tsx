@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { ArrowDownLeft, ArrowUpRight, PiggyBank, Percent } from "lucide-react";
 import { MetricGrid } from "../../components/ui/metric-card";
 import { CashflowChart } from "../../components/charts";
@@ -12,14 +13,21 @@ export function CashflowTab({
   flows: ReturnType<typeof monthlyFlows>;
   trendFlows: ReturnType<typeof monthlyFlows>;
 }) {
-  const income = r2(flows.reduce((s, f) => s + f.income, 0));
-  const expense = r2(flows.reduce((s, f) => s + f.expense, 0));
-  const net = r2(income - expense);
-  const rate = income > 0 ? net / income : NaN;
-  const allIncome = r2(trendFlows.reduce((sum, flow) => sum + flow.income, 0));
-  const allExpense = r2(trendFlows.reduce((sum, flow) => sum + flow.expense, 0));
-  const allNet = r2(allIncome - allExpense);
-  const allRate = allIncome > 0 ? allNet / allIncome : NaN;
+  const { income, expense, net, rate } = useMemo(() => {
+    const inc = r2(flows.reduce((s, f) => s + f.income, 0));
+    const exp = r2(flows.reduce((s, f) => s + f.expense, 0));
+    const n = r2(inc - exp);
+    const r = inc > 0 ? n / inc : NaN;
+    return { income: inc, expense: exp, net: n, rate: r };
+  }, [flows]);
+
+  const { allIncome, allExpense, allNet, allRate } = useMemo(() => {
+    const inc = r2(trendFlows.reduce((sum, flow) => sum + flow.income, 0));
+    const exp = r2(trendFlows.reduce((sum, flow) => sum + flow.expense, 0));
+    const n = r2(inc - exp);
+    const r = inc > 0 ? n / inc : NaN;
+    return { allIncome: inc, allExpense: exp, allNet: n, allRate: r };
+  }, [trendFlows]);
   return (
     <div className="space-y-5">
       <MetricGrid>

@@ -16,11 +16,18 @@ export function CategoriesTab({ months }: { months: string[] }) {
   const E = useMemo(() => categoryReport(categories, "expense", exp), [exp, categories]);
   const I = useMemo(() => categoryReport(categories, "income", inc), [inc, categories]);
 
-  const topLeaves = E.parents
-    .flatMap((x) => x.kids.map((k) => ({ path: categoryPath(k.c.id, categories), v: k.v })))
-    .sort((a, b) => b.v - a.v)
-    .slice(0, 6);
-  const expandable = E.parents.filter(({ p, kids }) => kids.some(({ c }) => c.id !== p.id));
+  const topLeaves = useMemo(
+    () =>
+      E.parents
+        .flatMap((x) => x.kids.map((k) => ({ path: categoryPath(k.c.id, categories), v: k.v })))
+        .sort((a, b) => b.v - a.v)
+        .slice(0, 6),
+    [E.parents, categories],
+  );
+  const expandable = useMemo(
+    () => E.parents.filter(({ p, kids }) => kids.some(({ c }) => c.id !== p.id)),
+    [E.parents],
+  );
   const allOpen = expandable.every((x) => open[x.p.id]);
 
   return (

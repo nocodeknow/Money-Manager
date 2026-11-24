@@ -14,7 +14,11 @@ export function AccountsTab({ months }: { months: string[] }) {
       months.map((m) => {
         const asOf = monthEnd(m) > TODAY ? TODAY : monthEnd(m);
         const nw = netWorthAsOf(accounts, people, transactions, asOf);
-        return { m, asOf, nw };
+        return {
+          label: monthLabelYear(m),
+          full: monthLabel(m),
+          value: nw.net,
+        };
       }),
     [months, accounts, people, transactions],
   );
@@ -24,14 +28,7 @@ export function AccountsTab({ months }: { months: string[] }) {
       <Card>
         <CardHeader title="Net worth at month-end" subtitle="All time · Current month through today" />
         <div className="px-5 pb-5">
-          <LineChart
-            label="Net worth at the end of each month"
-            data={nwSeries.map((s) => ({
-              label: monthLabelYear(s.m),
-              full: monthLabel(s.m),
-              value: s.nw.net,
-            }))}
-          />
+          <LineChart label="Net worth at the end of each month" data={nwSeries} />
         </div>
       </Card>
     </div>

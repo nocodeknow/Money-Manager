@@ -77,15 +77,18 @@ export default function InboxPage() {
     () => createInboxMatchIndex(state.transactions, items),
     [state.transactions, items],
   );
-  const visible = items.filter((item) => {
-    const account = state.accounts.find((a) => a.id === item.accountId);
-    return (
-      (!accountId || item.accountId === accountId) &&
-      `${item.narrationHint} ${account?.name ?? ""} ${fmtDate(item.date)} ${item.amount} ${item.direction}`
+  const accountMap = useMemo(() => new Map(state.accounts.map((a) => [a.id, a])), [state.accounts]);
+  const visible = useMemo(() => {
+    const q = query.toLowerCase().trim();
+    return items.filter((item) => {
+      if (accountId && item.accountId !== accountId) return false;
+      if (!q) return true;
+      const account = accountMap.get(item.accountId);
+      return `${item.narrationHint} ${account?.name ?? ""} ${fmtDate(item.date)} ${item.amount} ${item.direction}`
         .toLowerCase()
-        .includes(query.toLowerCase().trim())
-    );
-  });
+        .includes(q);
+    });
+  }, [items, accountId, query, accountMap]);
   return (
     <>
       <PageHeader

@@ -67,7 +67,7 @@ export default function Overview() {
   const idx = months.indexOf(month);
   const cur = flows[idx];
   const prev = idx > 0 ? flows[idx - 1] : null;
-  const chartData = flows.slice(Math.max(0, idx - 5), idx + 1);
+  const chartData = useMemo(() => flows.slice(Math.max(0, idx - 5), idx + 1), [flows, idx]);
   const rate = cur.income > 0 ? cur.net / cur.income : NaN;
 
   const balances = useMemo(
@@ -75,19 +75,29 @@ export default function Overview() {
     [accounts, people, transactions],
   );
 
-  const owedToYou = people
-    .map((p) => ({ p, bal: balances.get(p.id) ?? 0 }))
-    .filter((x) => x.bal > 0.005)
-    .sort((a, b) => b.bal - a.bal);
-  const youOwe = people
-    .map((p) => ({ p, bal: balances.get(p.id) ?? 0 }))
-    .filter((x) => x.bal < -0.005)
-    .sort((a, b) => a.bal - b.bal);
-
-  const rankedAccounts = [...accounts].sort(
-    (a, b) => Math.abs(balances.get(b.id) ?? 0) - Math.abs(balances.get(a.id) ?? 0),
+  const owedToYou = useMemo(
+    () =>
+      people
+        .map((p) => ({ p, bal: balances.get(p.id) ?? 0 }))
+        .filter((x) => x.bal > 0.005)
+        .sort((a, b) => b.bal - a.bal),
+    [people, balances],
   );
-  const topAccounts = rankedAccounts.filter((account, index) => index < 5 || account.kind === "cash");
+  const youOwe = useMemo(
+    () =>
+      people
+        .map((p) => ({ p, bal: balances.get(p.id) ?? 0 }))
+        .filter((x) => x.bal < -0.005)
+        .sort((a, b) => a.bal - b.bal),
+    [people, balances],
+  );
+
+  const topAccounts = useMemo(() => {
+    const rankedAccounts = [...accounts].sort(
+      (a, b) => Math.abs(balances.get(b.id) ?? 0) - Math.abs(balances.get(a.id) ?? 0),
+    );
+    return rankedAccounts.filter((account, index) => index < 5 || account.kind === "cash");
+  }, [accounts, balances]);
 
   const peopleContentRef = useRef<HTMLDivElement>(null);
   const transactionHeaderRef = useRef<HTMLDivElement>(null);

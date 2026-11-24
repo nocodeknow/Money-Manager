@@ -17,10 +17,14 @@ export default function Reports() {
   const tab = params.tab ?? "cashflow";
   const setTab = (tab: Tab) => patch({ tab });
   const setPeriod = (period: string) => patch({ month: period === "all" ? undefined : period, range: "all" });
-  const dataStart = ledgerStartDate(state, TODAY);
-  const through = state.transactions.reduce(
-    (latest, tx) => (tx.date > latest ? tx.date : latest),
-    TODAY > dataStart ? TODAY : dataStart,
+  const dataStart = useMemo(() => ledgerStartDate(state, TODAY), [state]);
+  const through = useMemo(
+    () =>
+      state.transactions.reduce(
+        (latest, tx) => (tx.date > latest ? tx.date : latest),
+        TODAY > dataStart ? TODAY : dataStart,
+      ),
+    [state.transactions, dataStart],
   );
   const allMonths = useMemo(
     () => monthRange(dataStart.slice(0, 7), through.slice(0, 7)),

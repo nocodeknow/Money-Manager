@@ -55,10 +55,23 @@ export function isBalanced(lines: JournalLine[]): boolean {
   return Math.abs(d - c) < 0.005;
 }
 
-export function categoryPath(id: string | undefined, categories: Category[]): string {
+export function categoryPath(
+  id: string | undefined,
+  categories: Category[],
+  index?: Map<string, Category>,
+): string {
   if (!id) return "—";
-  const path = categoryAncestors(id, categories).reverse();
+  const path = categoryAncestors(id, categories, index).reverse();
   return path.map((category) => category.name).join(" › ") || id;
+}
+
+export function buildCategoryPathMap(categories: Category[]): Map<string, string> {
+  const index = new Map(categories.map((c) => [c.id, c]));
+  const pathMap = new Map<string, string>();
+  for (const cat of categories) {
+    pathMap.set(cat.id, categoryPath(cat.id, categories, index));
+  }
+  return pathMap;
 }
 
 export function ledgerName(

@@ -1,14 +1,22 @@
 import type { Category } from "../src/types";
 
-export function categoryAncestors(id: string, categories: Category[]): Category[] {
-  const index = new Map(categories.map((category) => [category.id, category]));
+export function createCategoryMap(categories: Category[]): Map<string, Category> {
+  return new Map(categories.map((category) => [category.id, category]));
+}
+
+export function categoryAncestors(
+  id: string,
+  categories: Category[],
+  index?: Map<string, Category>,
+): Category[] {
+  const catMap = index ?? createCategoryMap(categories);
   const result: Category[] = [];
   const seen = new Set<string>();
-  let category = index.get(id);
+  let category = catMap.get(id);
   while (category && !seen.has(category.id)) {
     result.push(category);
     seen.add(category.id);
-    category = category.parentId ? index.get(category.parentId) : undefined;
+    category = category.parentId ? catMap.get(category.parentId) : undefined;
   }
   return result;
 }
