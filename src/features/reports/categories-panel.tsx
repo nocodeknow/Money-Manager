@@ -4,6 +4,7 @@ import { Button, Card, CardHeader, CategoryChip, EmptyState } from "../../compon
 import { inr, pct } from "../../lib/format";
 import { categoryTotals, categoryReport, categoryPath } from "../../lib/ledger";
 import { useLedgerStore } from "../../store";
+import { cn } from "../../utils/cn";
 
 export function CategoriesTab({ months }: { months: string[] }) {
   const { state } = useLedgerStore();
@@ -55,7 +56,11 @@ export function CategoriesTab({ months }: { months: string[] }) {
                         onClick: () => setOpen((o) => ({ ...o, [p.id]: !o[p.id] })),
                       }
                     : {})}
-                  className="grid w-full grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 py-3 text-left"
+                  className={cn(
+                    "grid w-full grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 py-3 text-left",
+                    hasChildren &&
+                      "rounded-lg px-2 transition-colors hover:bg-sand-3/60 focus-visible:outline-2 focus-visible:outline-teal-9",
+                  )}
                 >
                   {!hasChildren ? (
                     <span />

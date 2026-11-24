@@ -53,7 +53,7 @@ export function Tabs<T extends string>({
               "relative -mb-px h-10 shrink-0 whitespace-nowrap rounded-t-md px-4 text-sm font-medium motion-interactive",
               active
                 ? "border-b-2 border-teal-11 text-teal-12"
-                : "border-b-2 border-transparent text-sand-11 hover:text-sand-12",
+                : "border-b-2 border-transparent text-sand-11 hover:bg-sand-3/50 hover:text-sand-12",
             )}
           >
             {t.label}

@@ -40,7 +40,7 @@ export function Modal({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="anim-fade fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-sand-12/35 p-2 backdrop-blur-[2px] sm:items-start sm:p-8">
+        <Dialog.Overlay className="anim-fade fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-[2px] sm:items-start sm:p-8 dark:bg-black/65">
           <Dialog.Content
             ref={ref}
             aria-busy={busy || undefined}

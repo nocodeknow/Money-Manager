@@ -513,7 +513,11 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                 </thead>
                 <tbody className="divide-y divide-sand-4">
                   {rows.slice(0, limit).map((t) => (
-                    <tr key={t.id} onClick={() => openTx(t.id)} className="cursor-pointer hover:bg-sand-2">
+                    <tr
+                      key={t.id}
+                      onClick={() => openTx(t.id)}
+                      className="cursor-pointer transition-colors hover:bg-sand-3/60"
+                    >
                       <td className="px-4 py-3 whitespace-nowrap text-sand-11">{fmtDate(t.date)}</td>
                       {!personView && (
                         <td className="max-w-[22rem] px-4 py-3 text-sand-12">

@@ -159,7 +159,7 @@ export function Switch({
   checked,
   onCheckedChange,
   disabled = false,
-  id,
+  id: explicitId,
   status,
 }: {
   label: string;
@@ -169,14 +169,15 @@ export function Switch({
   id?: string;
   status?: string;
 }) {
+  const generatedId = useId();
+  const id = explicitId ?? generatedId;
   return (
-    <label
+    <div
       className={cn(
-        "flex items-center gap-2.5 text-sm text-sand-11",
-        disabled ? "cursor-not-allowed" : "cursor-pointer",
+        "inline-flex items-center gap-2.5 text-sm text-sand-11",
+        disabled && "opacity-60 cursor-not-allowed",
       )}
     >
-      <span className={status ? "sr-only" : undefined}>{label}</span>
       <button
         id={id}
         disabled={disabled}
@@ -186,7 +187,7 @@ export function Switch({
         aria-checked={checked}
         onClick={() => onCheckedChange(!checked)}
         className={cn(
-          "relative inline-flex h-5 w-9 shrink-0 disabled:cursor-not-allowed disabled:opacity-55 items-center rounded-full motion-interactive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-9",
+          "relative inline-flex h-5 w-9 shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 items-center rounded-full motion-interactive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-9",
           checked ? "bg-teal-9" : "bg-sand-7",
         )}
       >
@@ -198,7 +199,13 @@ export function Switch({
           )}
         />
       </button>
+      <label
+        htmlFor={id}
+        className={cn("cursor-pointer select-none text-sm font-medium text-sand-12", status && "sr-only")}
+      >
+        {label}
+      </label>
       {status && <span>{status}</span>}
-    </label>
+    </div>
   );
 }

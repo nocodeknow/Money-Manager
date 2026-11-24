@@ -158,7 +158,7 @@ export function TransactionHistoryDialog({ onClose }: { onClose: () => void }) {
             <li key={entry.id} className="py-3">
               <button
                 type="button"
-                className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-sand-2"
+                className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-sand-3/60 focus-visible:outline-2 focus-visible:outline-teal-9"
                 aria-expanded={expanded}
                 disabled={busy}
                 onClick={() => {

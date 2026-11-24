@@ -75,7 +75,7 @@ export default function Accounts() {
     const list = listRef.current;
     const header = previewHeaderRef.current;
     if (!list || !header) return;
-    const desktop = window.matchMedia?.("(min-width: 1280px)");
+    const desktop = window.matchMedia?.("(min-width: 1024px)");
     if (!desktop) return;
     const measure = () => {
       setPreviewCardHeight(desktop.matches ? list.getBoundingClientRect().height : undefined);
@@ -127,7 +127,7 @@ export default function Accounts() {
         </MetricGrid>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
         <div ref={listRef} className="min-w-0 space-y-5">
           <Card>
             <CardHeader
@@ -205,7 +205,7 @@ export default function Accounts() {
           </Card>
         </div>
 
-        <div ref={previewCardRef} className="min-w-0 scroll-mt-16 xl:sticky xl:top-6">
+        <div ref={previewCardRef} className="min-w-0 scroll-mt-16 lg:sticky lg:top-6">
           <Card className="flex min-h-0 flex-col overflow-hidden" style={{ maxHeight: previewCardHeight }}>
             {account || person ? (
               <>
@@ -274,8 +274,10 @@ function SelectRow({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "flex w-full items-center gap-3 border-l-2 px-5 py-2.5 text-left transition-colors focus-visible:-outline-offset-2",
-        active ? "border-teal-11 bg-teal-2" : "border-transparent hover:bg-sand-2",
+        "flex w-full items-center gap-3 border-l-2 px-5 py-2.5 text-left transition-colors focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-teal-9",
+        active
+          ? "border-teal-11 bg-teal-3 font-medium text-teal-12"
+          : "border-transparent text-sand-12 hover:bg-sand-3/60",
       )}
     >
       {children}

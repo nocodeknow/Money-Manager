@@ -263,7 +263,7 @@ export default function InboxPage() {
                   const account = state.accounts.find((a) => a.id === item.accountId);
                   const matches = getMatches(item);
                   return (
-                    <tr key={item.id} className="hover:bg-sand-2">
+                    <tr key={item.id} className="transition-colors hover:bg-sand-3/60">
                       <td className="px-4 py-3 whitespace-nowrap text-sand-11">{fmtDate(item.date)}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">

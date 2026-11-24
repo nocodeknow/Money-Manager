@@ -290,16 +290,25 @@ function Shell() {
         <aside
           aria-label="Sidebar"
           className={cn(
-            "glass-sidebar motion-sidebar sticky top-0 flex h-screen w-16 shrink-0 flex-col border-r border-sand-5 bg-sand-1 px-2 py-5 transition-[width,padding] duration-200 motion-reduce:transition-none",
-            !collapsed && "lg:w-60 lg:px-4",
+            "glass-sidebar motion-sidebar sticky top-0 flex h-screen shrink-0 flex-col border-r border-sand-5 bg-sand-1 transition-[width,padding] duration-200 motion-reduce:transition-none",
+            collapsed ? "w-16 px-2 py-5" : "w-60 px-4 py-5",
           )}
         >
-          <div className={cn("mb-6 flex items-center gap-2 max-lg:justify-center", collapsed && "flex-col")}>
-            <img src={logo} alt="" className="size-9 shrink-0 rounded-xl shadow-sm" />
-            <div className={cn("min-w-0 flex-1 max-lg:hidden", collapsed && "hidden")}>
-              <p className="text-[15px] leading-tight font-semibold tracking-tight text-sand-12">
-                Money Manager
-              </p>
+          <div
+            className={cn(
+              "mb-6 flex items-center gap-2",
+              collapsed ? "flex-col justify-center" : "justify-between",
+            )}
+          >
+            <div className={cn("flex items-center gap-2 min-w-0", collapsed && "justify-center")}>
+              <img src={logo} alt="" className="size-9 shrink-0 rounded-xl shadow-sm" />
+              {!collapsed && (
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] leading-tight font-semibold tracking-tight text-sand-12">
+                    Money Manager
+                  </p>
+                </div>
+              )}
             </div>
             <button
               type="button"
@@ -309,7 +318,7 @@ function Shell() {
               aria-controls="main-navigation"
               aria-keyshortcuts="Control+b"
               title={`${collapsed ? "Expand sidebar" : "Collapse sidebar"} (Ctrl+B)`}
-              className="hidden size-8 shrink-0 items-center justify-center rounded-lg text-sand-11 transition-colors hover:bg-sand-3 hover:text-sand-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-9 lg:flex"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-sand-11 transition-colors hover:bg-sand-3 hover:text-sand-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-9"
             >
               {collapsed ? (
                 <PanelLeftOpen className="size-5" strokeWidth={1.75} aria-hidden />
@@ -322,21 +331,16 @@ function Shell() {
           <Button
             variant="primary"
             aria-keyshortcuts="n"
-            className={cn("mb-5 w-full max-lg:px-0", collapsed && "justify-center px-0")}
+            className={cn("mb-5 w-full", collapsed ? "justify-center px-0" : "px-3.5")}
             onClick={() => openAdd()}
             aria-label="Add transaction"
             title="Add transaction (N)"
           >
             <Plus className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />
-            <span className={cn("max-lg:hidden", collapsed && "hidden")}>Add transaction</span>
-            <kbd
-              className={cn(
-                "ml-auto rounded bg-white/20 px-1.5 text-[11px] font-medium max-lg:hidden",
-                collapsed && "hidden",
-              )}
-            >
-              N
-            </kbd>
+            {!collapsed && <span>Add transaction</span>}
+            {!collapsed && (
+              <kbd className="ml-auto rounded bg-white/20 px-1.5 text-[11px] font-medium">N</kbd>
+            )}
           </Button>
 
           <nav id="main-navigation" aria-label="Main" className="flex flex-1 flex-col gap-0.5">
@@ -382,8 +386,8 @@ function Shell() {
                         : n.label
                     }
                     className={cn(
-                      "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium motion-interactive max-lg:justify-center max-lg:px-0",
-                      collapsed && "justify-center px-0",
+                      "group relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium motion-interactive",
+                      collapsed ? "justify-center px-0" : "px-3",
                       active ? "bg-teal-3 text-teal-12" : "text-sand-11 hover:bg-sand-3 hover:text-sand-12",
                     )}
                   >
@@ -395,9 +399,9 @@ function Shell() {
                       strokeWidth={1.75}
                       aria-hidden
                     />
-                    <span className={cn("max-lg:hidden", collapsed && "hidden")}>{n.label}</span>
+                    {!collapsed && <span>{n.label}</span>}
                     {n.page === "inbox" && !inboxLoading && !inboxError && inboxItems.length > 0 && (
-                      <Badge tone="amber" className={cn("ml-auto", collapsed && "absolute -top-1 -right-1")}>
+                      <Badge tone="amber" className={cn(collapsed ? "absolute -top-1 -right-1" : "ml-auto")}>
                         {inboxItems.length}
                       </Badge>
                     )}
@@ -409,10 +413,7 @@ function Shell() {
         </aside>
 
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
-          <div
-            key={route.page}
-            className="anim-page mx-auto w-full max-w-[1280px] px-3 py-6 sm:px-6 sm:py-8 lg:px-10"
-          >
+          <div key={route.page} className="anim-page mx-auto w-full max-w-[1400px] px-6 py-6 lg:px-10">
             <Outlet />
           </div>
         </main>

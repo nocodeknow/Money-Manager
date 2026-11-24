@@ -54,7 +54,7 @@ export function PreferencesCard() {
                     aria-pressed={background === option.value}
                     onClick={() => setBackground(option.value)}
                     className={cn(
-                      "overflow-hidden rounded-lg border bg-surface text-left motion-interactive hover:border-teal-8",
+                      "overflow-hidden rounded-lg border bg-surface text-left motion-interactive hover:border-teal-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-9",
                       background === option.value ? "border-teal-9 ring-1 ring-teal-9" : "border-sand-6",
                     )}
                   >

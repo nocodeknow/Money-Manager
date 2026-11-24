@@ -76,7 +76,7 @@ export function CashflowTab({
               {[...trendFlows].reverse().map((f) => {
                 const r = f.income > 0 ? f.net / f.income : NaN;
                 return (
-                  <tr key={f.month} className="hover:bg-sand-2">
+                  <tr key={f.month} className="transition-colors hover:bg-sand-3/60">
                     <td className="px-4 py-2.5 font-medium text-sand-12">
                       {monthLabel(f.month)}
                       {f.month === TODAY.slice(0, 7) && (

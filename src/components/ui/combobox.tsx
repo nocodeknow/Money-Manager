@@ -252,7 +252,7 @@ export function Combobox({
           {clearable && value && (
             <button
               type="button"
-              className="motion-interactive w-full border-t border-sand-5 px-3 py-2 text-left text-xs text-sand-11 hover:bg-sand-2"
+              className="motion-interactive w-full border-t border-sand-5 px-3 py-2 text-left text-xs text-sand-11 hover:bg-sand-3 hover:text-sand-12"
               onClick={() => choose("")}
             >
               Clear selection

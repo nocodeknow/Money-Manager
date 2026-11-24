@@ -83,7 +83,11 @@ export function LedgerTable({
         </thead>
         <tbody className="divide-y divide-sand-4">
           {rows.map((row) => (
-            <tr key={row.id} onClick={() => onOpen(row.id)} className="h-12 cursor-pointer hover:bg-sand-2">
+            <tr
+              key={row.id}
+              onClick={() => onOpen(row.id)}
+              className="h-12 cursor-pointer transition-colors hover:bg-sand-3/60"
+            >
               <td className="px-4 py-3 whitespace-nowrap text-sand-11">{fmtDate(row.date)}</td>
               <td className="px-4 py-3">
                 <button
@@ -93,7 +97,7 @@ export function LedgerTable({
                     onOpen(row.id);
                   }}
                   title={`${row.detail.join(" + ")}${row.description.trim() ? ` ${row.description}` : ""}`}
-                  className="block h-6 max-w-full truncate text-left leading-6 font-medium text-sand-12 hover:text-teal-11"
+                  className="block h-6 max-w-full truncate rounded text-left leading-6 font-medium text-sand-12 hover:text-teal-11 focus-visible:outline-2 focus-visible:outline-teal-9"
                 >
                   {row.detailContent ??
                     (row.detail.length
