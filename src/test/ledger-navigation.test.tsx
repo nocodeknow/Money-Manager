@@ -298,69 +298,44 @@ it.each([
   expect(within(row).getAllByRole("cell")[4].textContent).toBe(amount);
 });
 
-it("toggles a person's view with mirrored balances, colors and only relevant columns", async () => {
-  const { router } = mount("/ledger?ledgerId=per_alex&period=all");
-  const table = await screen.findByRole("table", { name: "Ledger" });
+it("opens the client ledger statement modal from a person's ledger, showing both debit and credit rows for bidirectional splits", async () => {
+  apiRepository.initialSnapshot!.transactions.push({
+    id: "tx_bidirectional_person",
+    date: "2026-11-28",
+    type: "split",
+    description: "Scene Movie",
+    amount: 473.8,
+    accountId: "acc_kotak",
+    source: "manual",
+    lines: [
+      { ledgerId: "acc_kotak", debit: 0, credit: 183.8 },
+      { ledgerId: "per_alex", debit: 0, credit: 290 },
+      { ledgerId: "exp_others", debit: 157.94, credit: 0 },
+      { ledgerId: "per_alex", debit: 157.93, credit: 0 },
+      { ledgerId: "per_friends", debit: 157.93, credit: 0 },
+    ],
+  });
+  mount("/ledger?ledgerId=per_alex&period=all");
+  await screen.findByRole("table", { name: "Ledger" });
+  expect(screen.queryByRole("switch", { name: "Person’s view" })).not.toBeInTheDocument();
   const user = userEvent.setup();
-  const toggle = screen.getByRole("switch", { name: "Person’s view" });
-  expect(toggle).toHaveAttribute("aria-checked", "false");
-  await user.click(toggle);
-  expect(router.state.location.search.pov).toBe("person");
-  expect(
-    within(table)
-      .getAllByRole("columnheader")
-      .map((cell) => cell.textContent),
-  ).toEqual(["Date", "Description", "Amount", "Running balance"]);
-  expect(screen.getByRole("status", { name: "Ledger opening balance" })).toHaveTextContent("₹100.00");
-  const row = within(table).getByRole("button", { name: "Shared settlement" }).closest("tr")!;
-  const cells = within(row).getAllByRole("cell");
-  expect(cells[2].textContent).toBe("₹100.00");
-  expect(within(cells[2]).getByText("₹100.00")).toHaveClass("text-jade-11");
-  expect(cells[3].textContent).toBe("₹200.00");
-  expect(within(table).queryByText("Friends")).not.toBeInTheDocument();
-  await user.click(toggle);
-  expect(within(table).getAllByRole("columnheader")).toHaveLength(6);
-  const restored = within(row).getAllByRole("cell");
-  expect(within(restored[4]).getByText("₹100.00")).toHaveClass("text-red-11");
-  expect(restored[5].textContent).toBe("−₹200.00");
-});
-
-it("loads a person's saved view using only their split share and retains date-range balances", async () => {
-  mount("/ledger?ledgerId=per_friends&period=custom&from=2026-09-28&to=2026-09-28&pov=person");
-  const table = await screen.findByRole("table", { name: "Ledger" });
-  expect(screen.getByRole("switch", { name: "Person’s view" })).toHaveAttribute("aria-checked", "true");
-  expect(screen.getByRole("status", { name: "Ledger opening balance" })).toHaveTextContent("−₹770.00");
-  const cells = within(table).getAllByRole("cell");
-  expect(cells[2].textContent).toBe("₹100.00");
-  expect(within(cells[2]).getByText("₹100.00")).toHaveClass("text-red-11");
-  expect(cells[3].textContent).toBe("−₹870.00");
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "All time" }));
-  const split = within(table).getByRole("button", { name: "Shared dinner" }).closest("tr")!;
-  const splitCells = within(split).getAllByRole("cell");
-  expect(splitCells[2].textContent).toBe("₹770.00");
-  expect(within(splitCells[2]).getByText("₹770.00")).toHaveClass("text-red-11");
-  expect(splitCells[3].textContent).toBe("−₹770.00");
+  await user.click(screen.getByRole("button", { name: "Person’s view" }));
+  const dialog = await screen.findByRole("dialog", { name: "Alex · Client statement" });
+  const statementTable = within(dialog).getByRole("table");
+  const movieRows = within(statementTable)
+    .getAllByRole("row")
+    .filter((row) => within(row).queryByText("Scene Movie"));
+  expect(movieRows).toHaveLength(2);
+  expect(movieRows[0]).toHaveTextContent("₹290");
+  expect(movieRows[1]).toHaveTextContent("₹158");
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Ledger account or person" }));
   await user.click(screen.getByRole("option", { name: "HDFC" }));
-  expect(screen.queryByRole("switch", { name: "Person’s view" })).not.toBeInTheDocument();
-  expect(within(table).getAllByRole("columnheader")).toHaveLength(6);
+  expect(screen.queryByRole("button", { name: "Person’s view" })).not.toBeInTheDocument();
 });
 
-it("ignores person view for account ledgers and Transactions", async () => {
-  mount("/ledger?ledgerId=acc_hdfc&period=all&pov=person");
-  const table = await screen.findByRole("table", { name: "Ledger" });
-  expect(within(table).getAllByRole("columnheader")).toHaveLength(6);
-  const lunch = within(table).getByRole("button", { name: "Lunch" }).closest("tr")!;
-  expect(within(within(lunch).getAllByRole("cell")[4]).getByText("₹10.01")).toHaveClass("text-red-11");
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("link", { name: "Transactions" }));
-  const daybook = await screen.findByRole("table", { name: "Transactions" });
-  expect(within(daybook).getAllByRole("columnheader")).toHaveLength(5);
-  expect(screen.queryByRole("switch", { name: "Person’s view" })).not.toBeInTheDocument();
-});
-
-it("copies every filtered entry in the selected person's perspective with one click", async () => {
+it("copies every filtered entry in the selected ledger with one click", async () => {
   const template = apiRepository.initialSnapshot!.transactions.find((entry) => entry.id === "tx_split")!;
   apiRepository.initialSnapshot!.transactions = Array.from({ length: 30 }, (_, index) => ({
     ...template,
@@ -369,27 +344,25 @@ it("copies every filtered entry in the selected person's perspective with one cl
   }));
   const exporter = vi.spyOn(ledgerImage, "copyLedgerImage").mockResolvedValue();
   try {
-    mount("/ledger?ledgerId=per_friends&period=all&pov=person");
+    mount("/ledger?ledgerId=per_friends&period=all");
     const table = await screen.findByRole("table", { name: "Ledger" });
     expect(within(table).getAllByRole("row")).toHaveLength(26);
-    expect(screen.queryByText(/Positive balance:/)).not.toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Copy image" }));
     expect(exporter).toHaveBeenCalledTimes(1);
     const statement = exporter.mock.calls[0][0];
     expect(statement).toMatchObject({
       name: "Friends",
-      personView: true,
-      openingBalance: -0,
+      openingBalance: 0,
       period: "All time",
     });
     expect(statement.rows).toHaveLength(30);
-    expect(statement.rows[0]).toMatchObject({ amount: -770, balance: -770 });
-    expect(statement.rows[29]).toMatchObject({ amount: -770, balance: -23100 });
+    expect(statement.rows[0]).toMatchObject({ amount: 770, balance: 770 });
+    expect(statement.rows[29]).toMatchObject({ amount: 770, balance: 23100 });
     await user.type(screen.getByRole("searchbox"), "Dinner 29");
     await user.click(screen.getByRole("button", { name: "Copy image" }));
     expect(exporter.mock.calls[1][0].rows).toHaveLength(1);
-    expect(exporter.mock.calls[1][0].rows[0]).toMatchObject({ description: "Dinner 29", balance: -23100 });
+    expect(exporter.mock.calls[1][0].rows[0]).toMatchObject({ description: "Dinner 29", balance: 23100 });
   } finally {
     exporter.mockRestore();
   }

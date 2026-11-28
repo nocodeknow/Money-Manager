@@ -1,3 +1,4 @@
+import type { PortalStatement } from "../../shared/portal";
 import type { Account, Category, Person, Transaction } from "../types";
 import { ledgerName } from "./ledger";
 import { addDays } from "./format";
@@ -73,4 +74,37 @@ export function accountLedgerPreview(
     ? accountLedger(ledger, transactions, addDays(openingDate, -1)).closingBalance
     : statement.openingBalance;
   return { ...statement, entries, openingDate, openingBalance, totalEntries: statement.entries.length };
+}
+
+/** Build a client portal statement for any person directly from ledger transactions, one row per journal line. */
+export function personPortalStatement(person: Person, transactions: Transaction[]): PortalStatement {
+  let balance = Math.round(person.openingBalance * 100);
+  const ordered = transactions
+    .slice()
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const entries: PortalStatement["entries"] = [];
+  for (const transaction of ordered) {
+    for (const line of transaction.lines) {
+      if (line.ledgerId !== person.id) continue;
+      const debitPaise = Math.round(line.debit * 100);
+      const creditPaise = Math.round(line.credit * 100);
+      balance += debitPaise - creditPaise;
+      entries.push({
+        id: transaction.id,
+        date: transaction.date,
+        description: transaction.description,
+        debit: debitPaise / 100,
+        credit: creditPaise / 100,
+        balance: balance / 100,
+      });
+    }
+  }
+  return {
+    id: person.id,
+    name: person.name,
+    openedOn: person.openedOn,
+    openingBalance: person.openingBalance,
+    closingBalance: balance / 100,
+    entries,
+  };
 }

@@ -13,6 +13,7 @@ import { useMemo, useState } from "react";
 import { useIsCompactViewport } from "../../hooks/use-media-query";
 import { AccountLabel, TransactionMoney, useAccountLabel } from "../../components/txlist";
 import { AccountSelect } from "../../components/shared";
+import { ClientLedgerStatement } from "../../components/client-ledger-statement";
 import { CounterLedgerLabel } from "../../components/counter-ledger-label";
 import {
   Button,
@@ -20,15 +21,15 @@ import {
   CategoryChip,
   EmptyState,
   Input,
+  Modal,
   PageHeader,
   Segmented,
-  Switch,
   Th,
   TypeBadge,
 } from "../../components/ui";
 import { DateRangePicker } from "../../components/ui/date-range-picker";
 import { TODAY, addDays, fmtDate, inr } from "../../lib/format";
-import { accountLedger, counterLedgerLabel } from "../../lib/account-ledger";
+import { accountLedger, counterLedgerLabel, personPortalStatement } from "../../lib/account-ledger";
 import { categoryPath, effectOn, touches } from "../../lib/ledger";
 import { copyLedgerImage } from "../../lib/ledger-image";
 import { ledgerDatePresets, ledgerDateRange } from "../../lib/ledger-date-range";
@@ -45,6 +46,7 @@ const PAGE = 25;
 export function TransactionList({ ledger = false }: { ledger?: boolean }) {
   const { params, patch } = usePageSearch();
   const [showHistory, setShowHistory] = useState(false);
+  const [showClientStatement, setShowClientStatement] = useState(false);
   const { state } = useLedgerStore();
   const { openTx, openAdd, toast } = useUI();
   const [exporting, setExporting] = useState(false);
@@ -57,29 +59,27 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
   const selected = ledger ? [...accounts, ...people].find((item) => item.id === ledgerId) : undefined;
   const selectedId = selected?.id;
   const selectedPerson = ledger ? people.find((person) => person.id === selectedId) : undefined;
-  const personView = !!selectedPerson && params.pov === "person";
-  const direction = personView ? -1 : 1;
   const runningBalances = useMemo(
     () =>
       new Map(
         selected
           ? accountLedger(selected, transactions, TODAY).entries.map((entry) => [
               entry.transaction.id,
-              entry.balance * direction,
+              entry.balance,
             ])
           : [],
       ),
-    [selected, transactions, direction],
+    [selected, transactions],
   );
   const ledgerAmounts = useMemo(
-    () => new Map(selectedId ? transactions.map((t) => [t.id, effectOn(t, selectedId) * direction]) : []),
-    [selectedId, transactions, direction],
+    () => new Map(selectedId ? transactions.map((t) => [t.id, effectOn(t, selectedId)]) : []),
+    [selectedId, transactions],
   );
   const label = useAccountLabel();
 
   const q = params.q ?? "";
   const type = ledger ? "all" : (params.type ?? "all");
-  const showType = type === "all" && !personView;
+  const showType = type === "all";
   const period =
     ledger && ledgerDatePresets.some((preset) => preset.value === params.period)
       ? params.period!
@@ -121,7 +121,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
           .map((id) => categoryPath(id, categories))
           .join(" ");
         const hay =
-          `${t.description} ${personView ? "" : `${categoryNames} ${label(t)}`} ${t.note ?? ""} ${ledger ? Math.abs(ledgerAmounts.get(t.id) ?? 0) : t.amount}`.toLowerCase();
+          `${t.description} ${categoryNames} ${label(t)} ${t.note ?? ""} ${ledger ? Math.abs(ledgerAmounts.get(t.id) ?? 0) : t.amount}`.toLowerCase();
         if (!hay.includes(term)) return false;
       }
       return true;
@@ -138,20 +138,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
             : 0
           : (a.date < b.date ? -1 : 1) * mul,
     );
-  }, [
-    transactions,
-    type,
-    q,
-    sort,
-    categories,
-    label,
-    ledger,
-    selectedId,
-    ledgerAmounts,
-    from,
-    to,
-    personView,
-  ]);
+  }, [transactions, type, q, sort, categories, label, ledger, selectedId, ledgerAmounts, from, to]);
 
   const active = q || type !== "all" || (ledger && period !== "all");
   const reset = () => {
@@ -171,11 +158,10 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
     try {
       await copyLedgerImage({
         name: selected.name,
-        personView,
         period: from || to ? `${from ? fmtDate(from) : "Start"} – ${to ? fmtDate(to) : "Today"}` : "All time",
         search: q,
         openingDate: fmtDate(from || selected.openedOn),
-        openingBalance: openingBalance * direction,
+        openingBalance,
         rows: rows.map((transaction) => ({
           date: fmtDate(transaction.date),
           detail: counterLedgerLabel(transaction, selected.id, accounts, people, categories),
@@ -221,6 +207,16 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
       />
 
       {showHistory && <TransactionHistoryDialog onClose={() => setShowHistory(false)} />}
+      {showClientStatement && selectedPerson && (
+        <Modal
+          title={`${selectedPerson.name} · Client statement`}
+          width="max-w-4xl"
+          scrollBody
+          onClose={() => setShowClientStatement(false)}
+        >
+          <ClientLedgerStatement statement={personPortalStatement(selectedPerson, transactions)} />
+        </Modal>
+      )}
       <Card>
         <div className="space-y-3 border-b border-sand-5 px-5 py-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -233,11 +229,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                 type="search"
                 aria-label="Search transactions"
                 aria-keyshortcuts="/"
-                placeholder={
-                  personView
-                    ? "Search description or amount"
-                    : "Search category, account, description or amount"
-                }
+                placeholder="Search category, account, description or amount"
                 value={q}
                 onChange={(e) => {
                   setQ(e.target.value);
@@ -260,8 +252,8 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                   onChange={(ledgerId) => {
                     patch({
                       ledgerId: ledgerId || undefined,
-                      pov: people.some((person) => person.id === ledgerId) ? params.pov : undefined,
                     });
+                    setShowClientStatement(false);
                     setLimit(PAGE);
                   }}
                 />
@@ -286,11 +278,9 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
               </div>
             )}
             {selectedPerson && (
-              <Switch
-                label="Person’s view"
-                checked={personView}
-                onCheckedChange={(checked) => patch({ pov: checked ? "person" : undefined })}
-              />
+              <Button variant="secondary" onClick={() => setShowClientStatement(true)}>
+                Person’s view
+              </Button>
             )}
             {ledger && active && (
               <Button variant="ghost" size="sm" onClick={reset}>
@@ -338,9 +328,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                     <span className="text-sand-11">
                       Opening balance as on {fmtDate(from || selected.openedOn)}
                     </span>
-                    <span className="font-semibold tabular-nums text-sand-12">
-                      {inr(openingBalance * direction)}
-                    </span>
+                    <span className="font-semibold tabular-nums text-sand-12">{inr(openingBalance)}</span>
                   </div>
                 </div>
               )}
@@ -384,13 +372,9 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                       <div className="flex items-start justify-between gap-3">
                         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium text-sand-12">
                           {ledger && selectedId ? (
-                            personView ? (
-                              <span className="truncate">{t.description.trim() || "View entry"}</span>
-                            ) : (
-                              <span className="truncate">
-                                <CounterLedgerLabel transaction={t} selectedId={selectedId} />
-                              </span>
-                            )
+                            <span className="truncate">
+                              <CounterLedgerLabel transaction={t} selectedId={selectedId} />
+                            </span>
                           ) : (
                             <>
                               {(t.type === "expense" || t.type === "income") && category && (
@@ -433,7 +417,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                         <span className="min-w-0 truncate">
                           {fmtDate(t.date)}
                           {!ledger && (t.type === "expense" || t.type === "income") && ` · ${label(t)}`}
-                          {!personView && t.description.trim() ? ` · ${t.description}` : ""}
+                          {t.description.trim() ? ` · ${t.description}` : ""}
                         </span>
                         {ledger && runBal !== undefined ? (
                           <span
@@ -464,16 +448,11 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
         ) : (
           <>
             <div className="relative max-w-full overflow-x-auto scroll-thin">
-              <table
-                className={cn(
-                  "w-full table-fixed text-sm",
-                  personView ? "min-w-[640px]" : ledger ? "min-w-[960px]" : "min-w-[760px]",
-                )}
-              >
+              <table className={cn("w-full table-fixed text-sm", ledger ? "min-w-[960px]" : "min-w-[760px]")}>
                 <caption className="sr-only">{ledger ? "Ledger" : "Transactions"}</caption>
                 <colgroup>
                   <col className="w-28" />
-                  {!personView && <col className={ledger ? "w-[28%]" : "w-[40%]"} />}
+                  <col className={ledger ? "w-[28%]" : "w-[40%]"} />
                   <col />
                   {showType && <col className="w-26" />}
                   <col className={ledger ? "w-32" : "w-36"} />
@@ -491,7 +470,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                         onClick={() => toggleSort("date")}
                       />
                     </Th>
-                    {!personView && <Th>Category / account</Th>}
+                    <Th>Category / account</Th>
                     <Th>Description</Th>
                     {showType && <Th>Type</Th>}
                     <Th
@@ -515,62 +494,58 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                   {rows.slice(0, limit).map((t) => (
                     <tr key={t.id} onClick={() => openTx(t.id)} className="cursor-pointer hover:bg-sand-2">
                       <td className="px-4 py-3 whitespace-nowrap text-sand-11">{fmtDate(t.date)}</td>
-                      {!personView && (
-                        <td className="max-w-[22rem] px-4 py-3 text-sand-12">
-                          <button
-                            type="button"
-                            aria-label={`Open entry: ${ledger && selectedId ? counterLedgerLabel(t, selectedId, accounts, people, categories) : [t.type === "expense" || t.type === "income" ? (t.categoryIds ?? (t.categoryId ? [t.categoryId] : [])).map((id) => categoryPath(id, categories)).join(" · ") : "", label(t)].filter(Boolean).join(" · ")}`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              openTx(t.id);
-                            }}
-                            className="block max-w-full overflow-hidden text-left font-medium text-sand-12"
-                          >
-                            {ledger && selectedId ? (
-                              <span
-                                className="block truncate"
-                                title={counterLedgerLabel(t, selectedId, accounts, people, categories)}
-                              >
-                                <CounterLedgerLabel transaction={t} selectedId={selectedId} />
-                              </span>
-                            ) : (
-                              <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
-                                {(t.type === "expense" || t.type === "income") && (
-                                  <span
-                                    className="inline-flex shrink-0 items-center gap-1"
-                                    title={(t.categoryIds ?? (t.categoryId ? [t.categoryId] : []))
-                                      .map((id) => categoryPath(id, categories))
-                                      .join(" · ")}
-                                  >
-                                    {categories.find((category) => category.id === t.categoryId) && (
-                                      <CategoryChip
-                                        category={categories.find(
-                                          (category) => category.id === t.categoryId,
-                                        )!}
-                                        className="size-6"
-                                      />
-                                    )}
-                                    {t.categoryIds && t.categoryIds.length > 1
-                                      ? "Multiple categories"
-                                      : (categories.find((category) => category.id === t.categoryId)?.name ??
-                                        "—")}
-                                  </span>
-                                )}
-                                {(t.type === "expense" || t.type === "income") && (
-                                  <span className="text-sand-8" aria-hidden>
-                                    ·
-                                  </span>
-                                )}
-                                <span className="min-w-0 truncate text-sand-12" title={label(t)}>
-                                  <AccountLabel tx={t} transactionIcons />
+                      <td className="max-w-[22rem] px-4 py-3 text-sand-12">
+                        <button
+                          type="button"
+                          aria-label={`Open entry: ${ledger && selectedId ? counterLedgerLabel(t, selectedId, accounts, people, categories) : [t.type === "expense" || t.type === "income" ? (t.categoryIds ?? (t.categoryId ? [t.categoryId] : [])).map((id) => categoryPath(id, categories)).join(" · ") : "", label(t)].filter(Boolean).join(" · ")}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openTx(t.id);
+                          }}
+                          className="block max-w-full overflow-hidden text-left font-medium text-sand-12"
+                        >
+                          {ledger && selectedId ? (
+                            <span
+                              className="block truncate"
+                              title={counterLedgerLabel(t, selectedId, accounts, people, categories)}
+                            >
+                              <CounterLedgerLabel transaction={t} selectedId={selectedId} />
+                            </span>
+                          ) : (
+                            <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                              {(t.type === "expense" || t.type === "income") && (
+                                <span
+                                  className="inline-flex shrink-0 items-center gap-1"
+                                  title={(t.categoryIds ?? (t.categoryId ? [t.categoryId] : []))
+                                    .map((id) => categoryPath(id, categories))
+                                    .join(" · ")}
+                                >
+                                  {categories.find((category) => category.id === t.categoryId) && (
+                                    <CategoryChip
+                                      category={categories.find((category) => category.id === t.categoryId)!}
+                                      className="size-6"
+                                    />
+                                  )}
+                                  {t.categoryIds && t.categoryIds.length > 1
+                                    ? "Multiple categories"
+                                    : (categories.find((category) => category.id === t.categoryId)?.name ??
+                                      "—")}
                                 </span>
+                              )}
+                              {(t.type === "expense" || t.type === "income") && (
+                                <span className="text-sand-8" aria-hidden>
+                                  ·
+                                </span>
+                              )}
+                              <span className="min-w-0 truncate text-sand-12" title={label(t)}>
+                                <AccountLabel tx={t} transactionIcons />
                               </span>
-                            )}
-                          </button>
-                        </td>
-                      )}
+                            </span>
+                          )}
+                        </button>
+                      </td>
                       <td className="max-w-[20rem] px-4 py-3">
-                        {t.description.trim() || personView ? (
+                        {t.description.trim() ? (
                           <button
                             type="button"
                             onClick={(e) => {
@@ -602,11 +577,9 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                                   : "text-sand-11",
                             )}
                             title={
-                              personView
-                                ? "Green increases their balance; red reduces it."
-                                : selected.id.startsWith("per_")
-                                  ? "Green moves toward them owing you more; red moves toward you owing them more."
-                                  : "Green is money in; red is money out."
+                              selected.id.startsWith("per_")
+                                ? "Green moves toward them owing you more; red moves toward you owing them more."
+                                : "Green is money in; red is money out."
                             }
                           >
                             {inr(Math.abs(ledgerAmounts.get(t.id) ?? 0))}

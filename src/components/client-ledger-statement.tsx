@@ -158,7 +158,7 @@ export function ClientLedgerStatement({ statement }: { statement: PortalStatemen
               {rows.slice(0, limit).map((entry, index) => {
                 const amount = entry.credit - entry.debit;
                 return (
-                  <Fragment key={entry.id}>
+                  <Fragment key={`${entry.id}-${index}`}>
                     {(index === 0 ? from || statement.openedOn : rows[index - 1].date) !== entry.date && (
                       <tr className="bg-sand-2">
                         <th
