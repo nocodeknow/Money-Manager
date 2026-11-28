@@ -124,7 +124,7 @@ app.put("/api/transactions/:id", async (c) => {
   return c.json((await saveTransaction(c.env.DB, input, "update")).transaction);
 });
 app.delete("/api/transactions/:id", async (c) => {
-  const id = z.string().startsWith("tx_").min(4).max(120).parse(c.req.param("id"));
+  const id = z.string().min(1).max(120).parse(c.req.param("id"));
   await deleteTransaction(c.env.DB, id);
   return c.body(null, 204);
 });
