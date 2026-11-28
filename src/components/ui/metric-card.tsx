@@ -87,7 +87,12 @@ export function MetricCard({
         {value}
       </p>
       {hint && (
-        <p className={cn("mt-1.5 text-[11px] leading-snug text-sand-11 sm:text-xs", balance && "col-span-2 mt-2")}>
+        <p
+          className={cn(
+            "mt-1.5 text-[11px] leading-snug text-sand-11 sm:text-xs",
+            balance && "col-span-2 mt-2",
+          )}
+        >
           {hint}
         </p>
       )}

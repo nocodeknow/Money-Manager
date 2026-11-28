@@ -86,11 +86,9 @@ export function CheckpointStatus({
         ? `Through ${fmtDate(current.date)}`
         : "Not reconciled";
   const className = cn(
-  const className = cn(
     "group flex w-full items-center gap-3 rounded-lg text-left text-sm font-medium text-sand-11 hover:bg-sand-3 hover:text-sand-12 motion-interactive",
     collapsed ? "justify-center px-0 py-2" : "px-3 py-2",
     !showLabels && "max-lg:justify-center max-lg:px-0",
-  );
   );
   const content = (
     <>
@@ -99,13 +97,7 @@ export function CheckpointStatus({
         strokeWidth={1.75}
         aria-hidden
       />
-      <span
-        className={cn(
-          "min-w-0",
-          collapsed && "hidden",
-          !showLabels && "max-lg:hidden",
-        )}
-      >
+      <span className={cn("min-w-0", collapsed && "hidden", !showLabels && "max-lg:hidden")}>
         <span className="block">Checkpoints</span>
         <span className="block truncate text-[11px] font-normal text-sand-11">{status}</span>
       </span>

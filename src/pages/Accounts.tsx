@@ -30,6 +30,8 @@ import { useLedgerStore } from "../store";
 import { useUI } from "../ui-context";
 import { cn } from "../utils/cn";
 
+const SIDE_BY_SIDE_QUERY = "(min-width: 1024px)";
+
 export default function Accounts() {
   const { params, patch } = usePageSearch();
   const { state } = useLedgerStore();
@@ -46,7 +48,7 @@ export default function Accounts() {
   const previewCardRef = useRef<HTMLDivElement>(null);
   const setSelected = (selected: string) => {
     patch({ selected });
-    if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 1279px)").matches) {
+    if (typeof window !== "undefined" && window.matchMedia?.(SIDE_BY_SIDE_QUERY)?.matches === false) {
       requestAnimationFrame(() => {
         previewCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
@@ -75,7 +77,7 @@ export default function Accounts() {
     const list = listRef.current;
     const header = previewHeaderRef.current;
     if (!list || !header) return;
-    const desktop = window.matchMedia?.("(min-width: 1024px)");
+    const desktop = window.matchMedia?.(SIDE_BY_SIDE_QUERY);
     if (!desktop) return;
     const measure = () => {
       setPreviewCardHeight(desktop.matches ? list.getBoundingClientRect().height : undefined);
