@@ -234,9 +234,9 @@ export default function Overview() {
               }
             />
           </div>
-          <ul className="divide-y divide-sand-4 pb-2">
+          <ul className="flex flex-1 flex-col divide-y divide-sand-4 pb-2">
             {topAccounts.map((a) => (
-              <li key={a.id}>
+              <li key={a.id} className="flex flex-1">
                 <button
                   type="button"
                   onClick={() => navigate("accounts", { selected: a.id })}

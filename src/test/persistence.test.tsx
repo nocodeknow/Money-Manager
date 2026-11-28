@@ -5,6 +5,7 @@ import { createApiRepository } from "../data/repository";
 import { AddTransactionDialog, EditTransactionDialog } from "../features/transactions/add-transaction-dialog";
 import { AddLedgerDialog } from "../features/transactions/add-ledger-dialog";
 import { StoreProvider, useLedgerStore } from "../store";
+import { NotificationProvider, useNotifications } from "../providers/notifications";
 import type { Transaction } from "../types";
 import { fixture } from "./fixtures/ledger";
 import { memoryRepository } from "./fixtures/repository";
@@ -86,37 +87,133 @@ it("does not close or change state until a new entry has been confirmed by the A
   expect(screen.getByText("Saved entries: 5")).toBeInTheDocument();
   expect(close).toHaveBeenCalledOnce();
 });
-it("requires deletion confirmation, preserves a cancelled draft, and waits for successful deletion", async () => {
+it("deletes immediately without confirmation, surfaces failures, and offers a 5-second undo", async () => {
   const repository = memoryRepository();
   const remove = vi
     .fn()
     .mockRejectedValueOnce(new Error("Delete unavailable"))
     .mockResolvedValueOnce(undefined);
+  const restore = vi.fn(async (tx: Transaction) => tx);
   repository.deleteTransaction = remove;
+  repository.createTransaction = restore;
   const original = fixture.transactions.find((tx) => tx.type === "expense")!;
   const user = userEvent.setup(),
     close = vi.fn();
+  function Harness() {
+    const toast = useNotifications();
+    return <EditTransactionDialog id={original.id} onClose={close} toast={toast} />;
+  }
   render(
-    <StoreProvider repository={repository}>
-      <Count />
-      <EditTransactionDialog id={original.id} onClose={close} toast={vi.fn()} />
-    </StoreProvider>,
+    <NotificationProvider>
+      <StoreProvider repository={repository}>
+        <Count />
+        <Harness />
+      </StoreProvider>
+    </NotificationProvider>,
   );
-  const description = screen.getByLabelText("Merchant / description");
-  await user.clear(description);
-  await user.type(description, "Unsaved draft");
   await user.click(screen.getByRole("button", { name: "Delete transaction" }));
-  expect(remove).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(screen.getByLabelText("Merchant / description")).toHaveValue("Unsaved draft");
-  await user.click(screen.getByRole("button", { name: "Delete transaction" }));
-  await user.click(screen.getByRole("button", { name: "Confirm delete" }));
+  expect(remove).toHaveBeenCalledTimes(1);
   expect(await screen.findByRole("alert")).toHaveTextContent("Delete unavailable");
   expect(screen.getByText("Saved entries: 4")).toBeInTheDocument();
   expect(close).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Confirm delete" }));
+  await user.click(screen.getByRole("button", { name: "Delete transaction" }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(screen.getByText("Saved entries: 3")).toBeInTheDocument();
+  const undoButton = await screen.findByRole("button", { name: "Undo" });
+  await user.click(undoButton);
+  await waitFor(() => expect(restore).toHaveBeenCalledWith(original));
+  expect(screen.getByText("Saved entries: 4")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+});
+it("auto-dismisses undo notifications after 5 seconds", () => {
+  vi.useFakeTimers();
+  try {
+    const onUndo = vi.fn();
+    function Trigger() {
+      const toast = useNotifications();
+      return (
+        <button type="button" onClick={() => toast("Transaction deleted", "success", { action: { label: "Undo", onClick: onUndo } })}>
+          Trigger
+        </button>
+      );
+    }
+    render(
+      <NotificationProvider>
+        <Trigger />
+      </NotificationProvider>,
+    );
+    act(() => {
+      screen.getByRole("button", { name: "Trigger" }).click();
+    });
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(4999);
+    });
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("supports Ctrl+Z to undo while the toast is visible and stops after 5 seconds", async () => {
+  vi.useFakeTimers();
+  try {
+    const onUndo = vi.fn();
+    function Trigger() {
+      const toast = useNotifications();
+      return (
+        <div>
+          <input aria-label="Search" />
+          <button
+            type="button"
+            onClick={() => toast("Transaction deleted", "success", { action: { label: "Undo", onClick: onUndo } })}
+          >
+            Trigger
+          </button>
+        </div>
+      );
+    }
+    render(
+      <NotificationProvider>
+        <Trigger />
+      </NotificationProvider>,
+    );
+    act(() => {
+      screen.getByRole("button", { name: "Trigger" }).click();
+    });
+    // Ctrl+Z inside an input should not trigger toast undo.
+    const input = screen.getByLabelText("Search");
+    input.focus();
+    act(() => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    });
+    expect(onUndo).not.toHaveBeenCalled();
+
+    // Ctrl+Z outside inputs triggers undo and dismisses the toast.
+    input.blur();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true }));
+    });
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+
+    // After 5 seconds, Ctrl+Z no longer triggers undo.
+    act(() => {
+      screen.getByRole("button", { name: "Trigger" }).click();
+    });
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true }));
+    });
+    expect(onUndo).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 it("checks HTTP failures and malformed snapshots at the repository boundary", async () => {
   const fetcher = vi

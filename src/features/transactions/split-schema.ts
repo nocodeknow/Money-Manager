@@ -1,12 +1,18 @@
 import { z } from "zod";
+import { evaluateAmountExpression, stripAmountFormatting } from "../../lib/amount-expression";
 import { TODAY } from "../../lib/format";
 
-/** Parse decimal input directly into paise, without floating-point summation. */
+/** Parse decimal or simple arithmetic input directly into paise. */
 export function parsePaise(value: string): number | null {
-  const clean = value.replace(/[,₹\s]/g, "");
-  if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(clean)) return null;
-  const [whole, fraction = ""] = clean.split(".");
-  const result = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  const clean = stripAmountFormatting(value);
+  if (/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(clean)) {
+    const [whole, fraction = ""] = clean.split(".");
+    const result = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+    return Number.isSafeInteger(result) && result > 0 ? result : null;
+  }
+  const evaluated = evaluateAmountExpression(clean);
+  if (!Number.isFinite(evaluated) || evaluated <= 0) return null;
+  const result = Math.round(evaluated * 100);
   return Number.isSafeInteger(result) && result > 0 ? result : null;
 }
 const row = z.object({ ledgerId: z.string(), amount: z.string() });

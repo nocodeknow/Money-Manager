@@ -53,6 +53,7 @@ interface StoreApi {
   deleteLedger: (id: string) => Promise<void>;
   setLedgerArchived: (id: string, archived: boolean) => Promise<void>;
   addTransaction: (input: NewTransactionInput, id?: string) => Promise<Transaction>;
+  restoreTransaction: (tx: Transaction) => Promise<void>;
   updateTransaction: (id: string, input: NewTransactionInput) => Promise<Transaction>;
   addAccount: (
     name: string,
@@ -217,6 +218,13 @@ export function StoreProvider({
     },
     [repository],
   );
+  const restoreTransaction = useCallback(
+    async (tx: Transaction) => {
+      const restored = await repository.createTransaction(tx);
+      dispatch({ type: "add_tx", tx: restored });
+    },
+    [repository],
+  );
   const addAccount = useCallback(
     async (name: string, kind: AccountKind, opening: number, detail?: string, id = nextId("acc")) => {
       const account = await repository.createAccount({
@@ -302,6 +310,7 @@ export function StoreProvider({
       discardInbox,
       clearInbox,
       addTransaction,
+      restoreTransaction,
       updateTransaction,
       deleteTransaction,
       addAccount,
@@ -329,6 +338,7 @@ export function StoreProvider({
       discardInbox,
       clearInbox,
       addTransaction,
+      restoreTransaction,
       updateTransaction,
       deleteTransaction,
       addAccount,

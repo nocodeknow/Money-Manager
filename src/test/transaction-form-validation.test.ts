@@ -33,3 +33,24 @@ it.each([
   expect(parsePaise(amount)).toBe(value * 100);
   expect(createTransactionSchema().safeParse({ ...valid, amount }).success).toBe(true);
 });
+
+it.each([
+  ["100+50", 150],
+  ["200 - 45.5", 154.5],
+  ["12*3", 36],
+  ["100/4", 25],
+  ["(10+20)*2", 60],
+  ["0.1+0.2", 0.3],
+  ["100/3", 33.33],
+] as const)("evaluates simple arithmetic expressions in amount inputs: %s", (amount, value) => {
+  expect(parseAmount(amount)).toBe(value);
+  expect(parsePaise(amount)).toBe(Math.round(value * 100));
+  expect(createTransactionSchema().safeParse({ ...valid, amount }).success).toBe(true);
+});
+
+it.each(["10/0", "10++5", "(10+5", "10-20"])(
+  "rejects invalid or non-positive arithmetic expressions: %s",
+  (amount) => {
+    expect(createTransactionSchema().safeParse({ ...valid, amount }).success).toBe(false);
+  },
+);

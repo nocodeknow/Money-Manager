@@ -53,37 +53,54 @@ export function AddTransactionDialog({
     initialType === "split" ? "expense" : initialType,
   );
   const [saving, setSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const simpleDraft = useRef<TransactionAccountDraftHandle>(null);
   const splitDraft = useRef<TransactionAccountDraftHandle>(null);
   const rememberedTransfer = useRef<TransactionAccountDraft>({ from: "", to: "" });
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const deleting = useRef(false);
-  const { state, deleteTransaction } = useLedgerStore();
+  const { state, deleteTransaction, restoreTransaction } = useLedgerStore();
+  const busy = saving || isDeleting;
   const matchingTransactions = review
     ? findInboxMatches(review.item, state.transactions, []).transactions
     : [];
   const remove = async () => {
-    if (!transaction || deleting.current) return;
+    if (!transaction || deleting.current || saving) return;
+    const deleted = transaction;
     deleting.current = true;
-    setSaving(true);
+    setIsDeleting(true);
     setDeleteError("");
     try {
-      await deleteTransaction(transaction.id);
-      toast("Transaction deleted", "success");
+      await deleteTransaction(deleted.id);
+      toast("Transaction deleted", "success", {
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            try {
+              await restoreTransaction(deleted);
+              toast("Transaction restored", "success");
+            } catch (error) {
+              toast(
+                error instanceof Error ? error.message : "Could not restore the transaction.",
+                "error",
+              );
+            }
+          },
+        },
+      });
       onClose();
     } catch (error) {
       setDeleteError(error instanceof Error ? error.message : "Could not delete the transaction.");
     } finally {
       deleting.current = false;
-      setSaving(false);
+      setIsDeleting(false);
     }
   };
   const uid = useId();
   const simpleFormId = `${uid}-simple-form`;
   const splitFormId = `${uid}-split-form`;
   const changeMode = (type: TxType) => {
-    if (saving) return;
+    if (busy) return;
     if (type !== mode) {
       const draft = (mode === "split" ? splitDraft : simpleDraft).current?.read();
       if (draft) {
@@ -110,57 +127,49 @@ export function AddTransactionDialog({
     <TransactionDialogShell
       title={review ? "Review transaction" : transaction ? "Edit transaction" : "Add transaction"}
       onClose={onClose}
-      busy={saving}
+      busy={busy}
       focusKey={`${mode}-${focusRequest}`}
       footer={
         <>
-          {transaction && !confirmDelete && (
+          {transaction && (
             <Button
               variant="danger"
               className="mr-auto"
+              loading={isDeleting}
               disabled={saving}
-              onClick={() => setConfirmDelete(true)}
+              onClick={() => void remove()}
             >
-              Delete transaction
+              {isDeleting ? "Deleting…" : "Delete transaction"}
             </Button>
           )}
-          <Button
-            variant="ghost"
-            onClick={confirmDelete ? () => setConfirmDelete(false) : onClose}
-            disabled={saving}
-          >
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          {confirmDelete ? (
-            <Button variant="danger" loading={saving} onClick={() => void remove()}>
-              {saving ? "Deleting…" : "Confirm delete"}
-            </Button>
-          ) : (
-            <Button
-              variant="primary"
-              type="submit"
-              form={mode === "split" ? splitFormId : simpleFormId}
-              loading={saving}
-            >
-              {saving
-                ? "Saving…"
-                : review
-                  ? "Approve transaction"
-                  : transaction
-                    ? "Save changes"
-                    : `Add ${typeMeta[mode].label.toLowerCase()}`}
-            </Button>
-          )}
+          <Button
+            variant="primary"
+            type="submit"
+            form={mode === "split" ? splitFormId : simpleFormId}
+            loading={saving}
+            disabled={isDeleting}
+          >
+            {saving
+              ? "Saving…"
+              : review
+                ? "Approve transaction"
+                : transaction
+                  ? "Save changes"
+                  : `Add ${typeMeta[mode].label.toLowerCase()}`}
+          </Button>
         </>
       }
     >
-      {review?.item.reconciledThrough && !confirmDelete && (
+      {review?.item.reconciledThrough && (
         <p role="note" className="mb-4 rounded-lg border border-amber-6 bg-amber-2 p-3 text-sm text-sand-12">
           This alert falls within reconciled books through {review.item.reconciledThrough}. Check earlier
           transactions before approving; changes may require checkpoint rollback.
         </p>
       )}
-      {review && matchingTransactions.length > 0 && !confirmDelete && (
+      {review && matchingTransactions.length > 0 && (
         <div
           className="mb-4 rounded-lg border border-amber-6 bg-amber-2 p-3 text-sm text-sand-12"
           role="note"
@@ -179,20 +188,12 @@ export function AddTransactionDialog({
           </ul>
         </div>
       )}
-      {confirmDelete && (
-        <div className="space-y-3">
-          <p className="text-sm text-sand-11">
-            Delete “{transaction?.description}”? This removes the entry and updates your balances and reports.
-            You can restore it from Transactions → Edit log while its accounts and categories still exist.
-          </p>
-          {deleteError && (
-            <p role="alert" className="text-sm text-red-11">
-              {deleteError}
-            </p>
-          )}
-        </div>
+      {deleteError && (
+        <p role="alert" className="mb-4 text-sm text-red-11">
+          {deleteError}
+        </p>
       )}
-      <div hidden={confirmDelete} className="space-y-4">
+      <div className="space-y-4">
         <TransactionTypeMenu
           value={mode}
           onChange={changeMode}

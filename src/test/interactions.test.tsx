@@ -335,3 +335,26 @@ it("selects a transaction type with Enter without submitting", async () => {
   await user.keyboard("{ArrowRight}");
   expect(onChange).toHaveBeenLastCalledWith("income");
 });
+
+it("evaluates inline calculations in AmountInput on =, Enter, and blur", async () => {
+  const { AmountInput } = await import("../components/ui");
+  function Harness() {
+    const [value, setValue] = useState("");
+    return <AmountInput aria-label="Amount" value={value} onChange={(e) => setValue(e.target.value)} />;
+  }
+  const user = userEvent.setup();
+  render(<Harness />);
+  const input = screen.getByLabelText("Amount");
+
+  await user.type(input, "120+30=");
+  expect(input).toHaveValue("150");
+
+  await user.clear(input);
+  await user.type(input, "200/4{Enter}");
+  expect(input).toHaveValue("50");
+
+  await user.clear(input);
+  await user.type(input, "(15+5)*3");
+  await user.tab();
+  expect(input).toHaveValue("60");
+});

@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { calendarDate, rupees } from "../../../shared/contracts";
+import { evaluateAmountExpression, stripAmountFormatting } from "../../lib/amount-expression";
 import { TODAY, fmtDate } from "../../lib/format";
 export const parseAmount = (value: string) => {
-  const decimal = value.replace(/[,₹\s]/g, "");
-  return decimal === "" || /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(decimal) ? Number(decimal) : Number.NaN;
+  const clean = stripAmountFormatting(value);
+  return clean === "" ? 0 : evaluateAmountExpression(clean);
 };
 export const createTransactionSchema = () =>
   z

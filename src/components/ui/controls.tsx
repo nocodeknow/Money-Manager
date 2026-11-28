@@ -1,5 +1,11 @@
 import { type LucideIcon } from "lucide-react";
-import { useId, type ComponentProps, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { useId, type ChangeEvent, type ComponentProps, type ReactNode, type TextareaHTMLAttributes } from "react";
+import {
+  evaluateAmountExpression,
+  formatEvaluatedAmount,
+  hasArithmeticOperator,
+  isAllowedAmountInput,
+} from "../../lib/amount-expression";
 import { cn } from "../../utils/cn";
 import { FieldContext, useField } from "./field-context";
 
@@ -19,19 +25,50 @@ export function Input({ className, ...rest }: ComponentProps<"input">) {
   );
 }
 
-/** Controlled money entry: allow decimal editing and formatted currency paste. */
+/** Controlled money entry: allow decimal editing, formatted currency paste, and simple inline math. */
 export function AmountInput({
   onChange,
+  onBlur,
+  onKeyDown,
   ...props
 }: Omit<ComponentProps<"input">, "value" | "type"> & { value: string }) {
+  const resolveExpression = (input: HTMLInputElement) => {
+    if (!hasArithmeticOperator(input.value)) return false;
+    const result = evaluateAmountExpression(input.value);
+    if (!Number.isFinite(result)) return false;
+    const formatted = formatEvaluatedAmount(result);
+    if (formatted === input.value) return false;
+    input.value = formatted;
+    onChange?.({
+      target: input,
+      currentTarget: input,
+    } as ChangeEvent<HTMLInputElement>);
+    return true;
+  };
+
   return (
     <Input
       {...props}
       type="text"
       inputMode="decimal"
       onChange={(event) => {
-        const decimal = event.target.value.replace(/[,₹\s]/g, "");
-        if (/^\d*(?:\.\d{0,2})?$/.test(decimal)) onChange?.(event);
+        if (isAllowedAmountInput(event.target.value)) onChange?.(event);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "=") {
+          event.preventDefault();
+          resolveExpression(event.currentTarget);
+          return;
+        }
+        if (event.key === "Enter" && resolveExpression(event.currentTarget)) {
+          event.preventDefault();
+          return;
+        }
+        onKeyDown?.(event);
+      }}
+      onBlur={(event) => {
+        resolveExpression(event.currentTarget);
+        onBlur?.(event);
       }}
     />
   );
