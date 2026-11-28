@@ -122,7 +122,7 @@ export const journalLines = sqliteTable(
   },
   (t) => [
     primaryKey({ columns: [t.transactionId, t.position] }),
-    uniqueIndex("journal_transaction_ledger_idx").on(t.transactionId, t.ledgerId),
+    uniqueIndex("journal_transaction_ledger_idx").on(t.transactionId, t.ledgerId, sql`(${t.debitPaise} > 0)`),
     index("journal_ledger_idx").on(t.ledgerId, t.transactionId),
     check("line_position", sql`typeof(${t.position}) = 'integer' AND ${t.position} BETWEEN 0 AND 99`),
     check(

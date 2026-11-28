@@ -49,18 +49,20 @@ export const nextId = (prefix: string) => `${prefix}_${crypto.randomUUID()}`;
 export function makeTx(i: NewTransactionInput, id: string): Transaction {
   if (i.type === "split") {
     const lines = i.lines.map((line) => ({ ...line }));
-    const ids = new Set<string>();
+    const debitIds = new Set<string>();
+    const creditIds = new Set<string>();
     let debits = 0,
       credits = 0;
     for (const line of lines) {
       const paise = Math.round((line.debit || line.credit) * 100);
+      const sideIds = line.debit > 0 ? debitIds : creditIds;
       if (
         !Number.isFinite(line.debit) ||
         !Number.isFinite(line.credit) ||
         (ledgerKind(line.ledgerId) === "income" && line.debit > 0) ||
         (ledgerKind(line.ledgerId) === "expense" && line.credit > 0) ||
         !line.ledgerId ||
-        ids.has(line.ledgerId) ||
+        sideIds.has(line.ledgerId) ||
         !Number.isSafeInteger(paise) ||
         paise <= 0 ||
         line.debit > 0 === line.credit > 0 ||
@@ -70,7 +72,7 @@ export function makeTx(i: NewTransactionInput, id: string): Transaction {
       ) {
         throw new Error("Invalid split allocation.");
       }
-      ids.add(line.ledgerId);
+      sideIds.add(line.ledgerId);
       if (line.debit) debits += paise;
       else credits += paise;
     }

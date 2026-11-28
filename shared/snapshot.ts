@@ -134,7 +134,8 @@ export function normalizeParsedSnapshot(snapshot: LedgerSnapshot): LedgerSnapsho
   snapshot.transactions = snapshot.transactions.map((tx) => {
     if (txIds.has(tx.id)) throw new Error("Transaction IDs must be unique.");
     txIds.add(tx.id);
-    const seen = new Set<string>();
+    const seenDebit = new Set<string>();
+    const seenCredit = new Set<string>();
     let debit = 0;
     let credit = 0;
     const categoryIds: string[] = [];
@@ -142,9 +143,10 @@ export function normalizeParsedSnapshot(snapshot: LedgerSnapshot): LedgerSnapsho
       const kind = kinds.get(line.ledgerId);
       const d = toPaise(line.debit);
       const c = toPaise(line.credit);
-      if (!kind || seen.has(line.ledgerId) || d > 0 === c > 0) {
+      const sideSeen = d > 0 ? seenDebit : seenCredit;
+      if (!kind || sideSeen.has(line.ledgerId) || d > 0 === c > 0) {
         throw new Error(
-          "Journal allocations must reference unique ledgers and have exactly one positive side.",
+          "Journal allocations must reference unique ledgers per side and have exactly one positive side.",
         );
       }
       if ((kind === "expense" && c > 0) || (kind === "income" && d > 0)) {
@@ -155,11 +157,12 @@ export function normalizeParsedSnapshot(snapshot: LedgerSnapshot): LedgerSnapsho
       if (kind === "expense" || kind === "income") categoryIds.push(line.ledgerId);
       debit += d;
       credit += c;
-      seen.add(line.ledgerId);
+      sideSeen.add(line.ledgerId);
     }
     if (!Number.isSafeInteger(debit) || debit !== credit)
       throw new Error("Journal entries must balance exactly.");
-    if (!seen.has(tx.accountId) || (tx.toAccountId && !seen.has(tx.toAccountId))) {
+    const hasLedger = (id: string) => seenDebit.has(id) || seenCredit.has(id);
+    if (!hasLedger(tx.accountId) || (tx.toAccountId && !hasLedger(tx.toAccountId))) {
       throw new Error("Transaction display accounts must be part of the journal entry.");
     }
     const split = tx.lines.length > 2;

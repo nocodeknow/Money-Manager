@@ -76,7 +76,7 @@ it("validates paise, repeated ledgers, unknown selections, and unequal sides", (
   expect(parsePaise("98.98")).toBe(9898);
   expect(parsePaise("0.001")).toBeNull();
   expect(parsePaise("-10")).toBeNull();
-  const schema = splitSchema(new Set(["acc_kotak"]), new Set(["exp_others", "per_friends"]));
+  const schema = splitSchema(new Set(["acc_kotak", "per_friends"]), new Set(["exp_others", "per_friends"]));
   const data = {
     date: "2026-10-03",
     description: "Shared",
@@ -88,6 +88,38 @@ it("validates paise, repeated ledgers, unknown selections, and unequal sides", (
     ],
   };
   expect(schema.safeParse(data).success).toBe(true);
+  expect(
+    schema.safeParse({
+      ...data,
+      from: [
+        { ledgerId: "acc_kotak", amount: "500" },
+        { ledgerId: "per_friends", amount: "500" },
+      ],
+      to: [
+        { ledgerId: "exp_others", amount: "230" },
+        { ledgerId: "per_friends", amount: "770" },
+      ],
+    }).success,
+  ).toBe(true);
+  const bidirectionalTx = makeTx(
+    {
+      type: "split",
+      date: "2026-10-03",
+      description: "Shared movie",
+      lines: [
+        { ledgerId: "acc_kotak", debit: 0, credit: 183.8 },
+        { ledgerId: "per_friends", debit: 0, credit: 290 },
+        { ledgerId: "exp_others", debit: 157.94, credit: 0 },
+        { ledgerId: "per_friends", debit: 157.93, credit: 0 },
+        { ledgerId: "acc_cash", debit: 157.93, credit: 0 },
+      ],
+    },
+    "bidirectional-split",
+  );
+  expect(transactionAmounts(bidirectionalTx)).toEqual({ total: 473.8, income: 0, expense: 157.94 });
+  const before = balancesAsOf(fixture.accounts, fixture.people, [], bidirectionalTx.date);
+  const after = balancesAsOf(fixture.accounts, fixture.people, [bidirectionalTx], bidirectionalTx.date);
+  expect(after.get("per_friends")! - before.get("per_friends")!).toBe(-132.07);
   expect(
     schema.safeParse({
       ...data,

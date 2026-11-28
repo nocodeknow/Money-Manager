@@ -127,6 +127,13 @@
       "when": 1794829100603,
       "tag": "0017_agent_review_safe_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1795849299223,
+      "tag": "0018_allow_bidirectional_split_ledger",
+      "breakpoints": true
     }
   ]
 }

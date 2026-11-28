@@ -80,6 +80,30 @@ it("edits a split atomically, preserves its imported source, and deletes its lin
   ).toBe(0);
   expect((await request(`/transactions/${original.id}`, "PUT", body)).status).toBe(404);
 });
+it("allows the same person or account on both sides of a split transaction", async () => {
+  const response = await request("/transactions", "POST", {
+    id: "tx_bidirectional_split",
+    date: "2026-10-03",
+    type: "split",
+    description: "Scene Movie",
+    accountId: "acc_kotak",
+    lines: [
+      { ledgerId: "acc_kotak", debit: 0, credit: 183.8 },
+      { ledgerId: "per_alex", debit: 0, credit: 290 },
+      { ledgerId: "exp_others", debit: 157.94, credit: 0 },
+      { ledgerId: "per_alex", debit: 157.93, credit: 0 },
+      { ledgerId: "per_friends", debit: 157.93, credit: 0 },
+    ],
+  });
+  expect(response.status).toBe(201);
+  expect(await response.json()).toMatchObject({
+    id: "tx_bidirectional_split",
+    type: "split",
+    amount: 473.8,
+  });
+  const reloaded = await request("/snapshot");
+  expect(await reloaded.json()).toEqual(await loadSnapshot(env.DB));
+});
 it("rolls back an edit if the database refuses its final posting", async () => {
   const before = await loadSnapshot(env.DB);
   const original = fixture.transactions.find((tx) => tx.type === "expense")!;

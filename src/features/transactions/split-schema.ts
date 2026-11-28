@@ -29,16 +29,16 @@ export const splitSchema = (fromIds: Set<string>, toIds: Set<string>, allowTrans
       )
         error(["date"], "Choose a valid date.");
       else if (values.date > TODAY) error(["date"], "Date can’t be after today.");
-      const seen = new Set<string>();
       const totals = { from: 0, to: 0 };
       let valid = true;
       for (const side of ["from", "to"] as const) {
+        const seen = new Set<string>();
         values[side].forEach((allocation, index) => {
           if (!(side === "from" ? fromIds : toIds).has(allocation.ledgerId)) {
             error([side, index, "ledgerId"], "Choose an account, person or category.");
             valid = false;
           } else if (seen.has(allocation.ledgerId)) {
-            error([side, index, "ledgerId"], "Use each account, person or category only once.");
+            error([side, index, "ledgerId"], "Use each account, person or category only once per side.");
             valid = false;
           }
           seen.add(allocation.ledgerId);
