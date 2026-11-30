@@ -100,7 +100,7 @@ export function AccountSelect({
                 value: p.id,
                 label: p.name,
                 group: "People",
-                leading: <PersonChip name={p.name} className="size-5 text-[10px]" />,
+                leading: <PersonChip person={p} className="size-5 text-[10px]" />,
               }))
           : []),
       ]}
@@ -177,7 +177,7 @@ export function JournalTable({
                     />
                   ) : people.find((person) => person.id === l.ledgerId) ? (
                     <PersonChip
-                      name={people.find((person) => person.id === l.ledgerId)!.name}
+                      person={people.find((person) => person.id === l.ledgerId)!}
                       className="size-6"
                     />
                   ) : categories.find((category) => category.id === l.ledgerId) ? (

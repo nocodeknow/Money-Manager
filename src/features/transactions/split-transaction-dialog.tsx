@@ -55,7 +55,7 @@ export function SplitTransactionForm({
           value: p.id,
           label: p.name,
           group: "People",
-          leading: <PersonChip name={p.name} className="size-5 text-[10px]" />,
+          leading: <PersonChip person={p} className="size-5 text-[10px]" />,
         })),
     ];
     return {

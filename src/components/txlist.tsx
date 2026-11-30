@@ -54,7 +54,7 @@ export function AccountLabel({
               )}
             />
           ) : person ? (
-            <PersonChip name={person.name} className="mx-1 inline-flex size-4 align-middle text-[9px]" />
+            <PersonChip person={person} className="mx-1 inline-flex size-4 align-middle text-[9px]" />
           ) : category ? (
             <CategoryChip
               category={category}

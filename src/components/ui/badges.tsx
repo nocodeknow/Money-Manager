@@ -25,9 +25,10 @@ import {
 } from "lucide-react";
 import { type ReactNode } from "react";
 import { inr } from "../../lib/format";
-import type { Account, AccountKind, Category, TxType } from "../../types";
+import type { Account, AccountKind, Category, Person, TxType } from "../../types";
 import { accountDarkIconSource, accountIconSource } from "../../lib/account-icons";
 import { categoryIconSource } from "../../lib/category-icons";
+import { personAvatarSource } from "../../lib/person-avatars";
 import { cn } from "../../utils/cn";
 
 export type Tone = "teal" | "jade" | "violet" | "amber" | "blue" | "red" | "sand";
@@ -201,16 +202,15 @@ export function AccountChip({
 }
 
 export function PersonChip({
-  name,
+  person,
   balance = 0,
-  avatarSrc,
   className,
 }: {
-  name: string;
+  person: Pick<Person, "id" | "name">;
   balance?: number;
-  avatarSrc?: string;
   className?: string;
 }) {
+  const avatarSrc = personAvatarSource(person.id);
   return (
     <span
       aria-hidden
@@ -227,7 +227,7 @@ export function PersonChip({
       {avatarSrc ? (
         <img src={avatarSrc} alt="" draggable={false} className="size-full rounded-full object-cover" />
       ) : (
-        name.trim().slice(0, 1).toUpperCase() || "?"
+        person.name.trim().slice(0, 1).toUpperCase() || "?"
       )}
     </span>
   );

@@ -194,7 +194,7 @@ export function LedgerManagement({ mode }: { mode: Mode }) {
                       {"kind" in record && "openingBalance" in record ? (
                         <AccountChip kind={record.kind} account={record} className="size-7" />
                       ) : (
-                        <PersonChip name={record.name} balance={balances.get(record.id)} className="size-7" />
+                        <PersonChip person={record} balance={balances.get(record.id)} className="size-7" />
                       )}
                       <span>{record.name}</span>
                     </span>

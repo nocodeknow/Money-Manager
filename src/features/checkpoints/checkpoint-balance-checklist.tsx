@@ -56,7 +56,7 @@ export function CheckpointBalanceChecklist({
           {"kind" in ledger ? (
             <AccountChip kind={ledger.kind} account={ledger} className="size-8" />
           ) : (
-            <PersonChip name={ledger.name} balance={balance} className="size-8" />
+            <PersonChip person={ledger} balance={balance} className="size-8" />
           )}
           <span className="min-w-0 flex-1 break-words font-medium text-sand-12">
             {ledger.name}

@@ -81,6 +81,23 @@ it("only enables account archiving for a zero balance after saved transactions",
   expect(screen.getByRole("button", { name: "Archive Kotak" })).toBeEnabled();
   expect(screen.getByRole("button", { name: "Archive IDFC" })).toBeEnabled();
 });
+it("shows person artwork by ledger ID in settings and falls back to initials", () => {
+  const snapshot = {
+    ...fixture,
+    people: [...fixture.people, { id: "per_joe", name: "Joseph", openingBalance: 0, openedOn: "2026-04-01" }],
+  };
+  const repository = { ...memoryRepository(), initialSnapshot: snapshot, loadSnapshot: async () => snapshot };
+  render(
+    <StoreProvider repository={repository}>
+      <LedgerManagement mode="person" />
+    </StoreProvider>,
+  );
+
+  const joseph = screen.getByRole("rowheader", { name: "Joseph" });
+  expect(within(joseph).getByAltText("")).toHaveAttribute("src", expect.stringContaining("joe-avatar.webp"));
+  const alex = screen.getByRole("rowheader", { name: "Alex" });
+  expect(within(alex).getByText("A")).toHaveAttribute("aria-hidden", "true");
+});
 it("keeps failed archive operations unchanged and restores archived accounts", async () => {
   const repository = memoryRepository();
   const archive = repository.setLedgerArchived;

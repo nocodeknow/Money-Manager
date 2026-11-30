@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import type { PortalStatement } from "../../shared/portal";
 import { useAuth } from "../auth-context";
 import { Button, Card, Field, Input, MetricCard, PageHeader, PersonChip } from "../components/ui";
-import { personAvatarSource } from "../lib/person-avatars";
 import { clientAccess } from "../lib/portal-client";
 import { InstallApp } from "../components/install-app";
 import { SignInFrame } from "./SignIn";
@@ -146,8 +145,7 @@ function ClientPortalContent() {
           {statements?.map((statement) => (
             <PersonChip
               key={statement.id}
-              name={statement.name}
-              avatarSrc={personAvatarSource(statement.id)}
+              person={statement}
               className="size-9 text-sm sm:size-12 sm:text-lg"
             />
           ))}

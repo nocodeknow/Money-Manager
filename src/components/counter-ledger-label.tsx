@@ -36,7 +36,7 @@ export function CounterLedgerLabel({
                   className="size-[18px] [&>img]:size-full [&>svg]:size-[18px]"
                 />
               ) : person ? (
-                <PersonChip name={person.name} className="size-4 text-[9px]" />
+                <PersonChip person={person} className="size-4 text-[9px]" />
               ) : category ? (
                 <CategoryChip category={category} className="size-6" />
               ) : null}
