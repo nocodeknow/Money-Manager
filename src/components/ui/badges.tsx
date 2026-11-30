@@ -203,10 +203,12 @@ export function AccountChip({
 export function PersonChip({
   name,
   balance = 0,
+  avatarSrc,
   className,
 }: {
   name: string;
   balance?: number;
+  avatarSrc?: string;
   className?: string;
 }) {
   return (
@@ -222,7 +224,11 @@ export function PersonChip({
         className,
       )}
     >
-      {name.trim().slice(0, 1).toUpperCase() || "?"}
+      {avatarSrc ? (
+        <img src={avatarSrc} alt="" draggable={false} className="size-full rounded-full object-cover" />
+      ) : (
+        name.trim().slice(0, 1).toUpperCase() || "?"
+      )}
     </span>
   );
 }

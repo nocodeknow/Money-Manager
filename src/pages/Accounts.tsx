@@ -25,6 +25,7 @@ import {
 import { TODAY, inr } from "../lib/format";
 import { accountDetail } from "../lib/account-detail";
 import { balancesAsOf, netWorthAsOf } from "../lib/ledger";
+import { personAvatarSource } from "../lib/person-avatars";
 import { usePageSearch } from "../navigation";
 import { useLedgerStore } from "../store";
 import { useUI } from "../ui-context";
@@ -184,7 +185,7 @@ export default function Accounts() {
                 return (
                   <li key={p.id}>
                     <SelectRow active={selected === p.id} onClick={() => setSelected(p.id)}>
-                      <PersonChip name={p.name} balance={bal} />
+                      <PersonChip name={p.name} balance={bal} avatarSrc={personAvatarSource(p.id)} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-sand-12">{p.name}</span>
                       </span>
@@ -220,6 +221,7 @@ export default function Accounts() {
                       <PersonChip
                         name={person!.name}
                         balance={balances.get(person!.id)}
+                        avatarSrc={personAvatarSource(person!.id)}
                         className="size-11 text-sm"
                       />
                     )}

@@ -1,13 +1,13 @@
 import { ArrowDownLeft, ArrowUpRight, Check, LogOut, Monitor, Moon, Sun } from "lucide-react";
 import { ThemeProvider } from "../providers/theme";
 import { useTheme } from "../theme-context";
-import logo from "../assets/logo.svg";
 import { inr } from "../lib/format";
 import { ClientLedgerStatement } from "../components/client-ledger-statement";
 import { useEffect, useState } from "react";
 import type { PortalStatement } from "../../shared/portal";
 import { useAuth } from "../auth-context";
-import { Button, Card, Field, Input, MetricCard, PageHeader } from "../components/ui";
+import { Button, Card, Field, Input, MetricCard, PageHeader, PersonChip } from "../components/ui";
+import { personAvatarSource } from "../lib/person-avatars";
 import { clientAccess } from "../lib/portal-client";
 import { InstallApp } from "../components/install-app";
 import { SignInFrame } from "./SignIn";
@@ -138,14 +138,22 @@ function ClientPortalContent() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [attempt]);
+  const partyNames = statements?.map((statement) => statement.name).join(", ");
   return (
     <main className="client-portal mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2 [&_h1]:text-base [&_h1]:whitespace-nowrap [&>div]:mb-0 sm:gap-3 sm:[&_h1]:text-2xl">
-          <img src={logo} alt="Money Manager" className="size-9 shrink-0 sm:size-12" />
-          <PageHeader title="Money Manager" subtitle="Client Statement" />
+        <div className="flex min-w-0 items-center gap-2 [&_h1]:text-base [&_h1]:wrap-anywhere [&>div]:mb-0 sm:gap-3 sm:[&_h1]:text-2xl">
+          {statements?.map((statement) => (
+            <PersonChip
+              key={statement.id}
+              name={statement.name}
+              avatarSrc={personAvatarSource(statement.id)}
+              className="size-9 text-sm sm:size-12 sm:text-lg"
+            />
+          ))}
+          <PageHeader title={partyNames || "Client Statement"} subtitle={partyNames && "Client Statement"} />
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <InstallApp />
           <Button
             size="icon"

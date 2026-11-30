@@ -5,6 +5,7 @@ import cash from "../../SVG/cash_icon.svg?url";
 import clearanceReserve from "../../SVG/clearance_reserve_icon.svg?url";
 import flipkart from "../../SVG/flipkart_icon.svg?url";
 import hdfc from "../../SVG/hdfc_icon.svg?url";
+import idfc from "../assets/idfc-icon.ico?url";
 import kotak from "../../SVG/kotak_811_icon.svg?url";
 import myntra from "../../SVG/myntra_icon.svg?url";
 import payzapp from "../../SVG/payzapp_icon.svg?url";
@@ -19,6 +20,7 @@ const accountArtwork: Record<string, string> = {
   acc_clearance_reserve: clearanceReserve,
   acc_flipkart: flipkart,
   acc_hdfc: hdfc,
+  acc_idfc: idfc,
   acc_kotak: kotak,
   acc_myntra: myntra,
   acc_payzapp: payzapp,
@@ -34,6 +36,10 @@ const namedArtwork: Record<string, string> = {
   flipkart,
   hdfc,
   hdfcbank: hdfc,
+  idfc,
+  idfcbank: idfc,
+  idfcfirst: idfc,
+  idfcfirstbank: idfc,
   kotak,
   kotak811: kotak,
   kotakbank: kotak,
