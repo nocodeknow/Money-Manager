@@ -132,7 +132,12 @@ it("auto-dismisses undo notifications after 5 seconds", () => {
     function Trigger() {
       const toast = useNotifications();
       return (
-        <button type="button" onClick={() => toast("Transaction deleted", "success", { action: { label: "Undo", onClick: onUndo } })}>
+        <button
+          type="button"
+          onClick={() =>
+            toast("Transaction deleted", "success", { action: { label: "Undo", onClick: onUndo } })
+          }
+        >
           Trigger
         </button>
       );
@@ -169,7 +174,9 @@ it("supports Ctrl+Z to undo while the toast is visible and stops after 5 seconds
           <input aria-label="Search" />
           <button
             type="button"
-            onClick={() => toast("Transaction deleted", "success", { action: { label: "Undo", onClick: onUndo } })}
+            onClick={() =>
+              toast("Transaction deleted", "success", { action: { label: "Undo", onClick: onUndo } })
+            }
           >
             Trigger
           </button>

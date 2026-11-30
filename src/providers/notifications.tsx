@@ -49,18 +49,15 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [latestActionToast, dismiss]);
-  const toast = useCallback<ToastFn>(
-    (message, tone = "success", options) => {
-      const id = ++counter.current;
-      setToasts((items) => [...items.slice(-2), { id, message, tone, action: options?.action }]);
-      const timer = setTimeout(() => {
-        timers.current.delete(id);
-        setToasts((items) => items.filter((item) => item.id !== id));
-      }, 5000);
-      timers.current.set(id, timer);
-    },
-    [],
-  );
+  const toast = useCallback<ToastFn>((message, tone = "success", options) => {
+    const id = ++counter.current;
+    setToasts((items) => [...items.slice(-2), { id, message, tone, action: options?.action }]);
+    const timer = setTimeout(() => {
+      timers.current.delete(id);
+      setToasts((items) => items.filter((item) => item.id !== id));
+    }, 5000);
+    timers.current.set(id, timer);
+  }, []);
   return (
     <NotificationContext.Provider value={toast}>
       {children}

@@ -80,10 +80,7 @@ export function AddTransactionDialog({
               await restoreTransaction(deleted);
               toast("Transaction restored", "success");
             } catch (error) {
-              toast(
-                error instanceof Error ? error.message : "Could not restore the transaction.",
-                "error",
-              );
+              toast(error instanceof Error ? error.message : "Could not restore the transaction.", "error");
             }
           },
         },

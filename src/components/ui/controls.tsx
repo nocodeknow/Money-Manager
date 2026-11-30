@@ -1,5 +1,11 @@
 import { type LucideIcon } from "lucide-react";
-import { useId, type ChangeEvent, type ComponentProps, type ReactNode, type TextareaHTMLAttributes } from "react";
+import {
+  useId,
+  type ChangeEvent,
+  type ComponentProps,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from "react";
 import {
   evaluateAmountExpression,
   formatEvaluatedAmount,
