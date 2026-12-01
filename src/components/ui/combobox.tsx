@@ -23,6 +23,7 @@ export function Combobox({
   describedBy,
   triggerRef,
   clearable = true,
+  inline = false,
   disabled,
   className,
 }: {
@@ -36,6 +37,7 @@ export function Combobox({
   describedBy?: string;
   triggerRef?: Ref<HTMLButtonElement>;
   clearable?: boolean;
+  inline?: boolean;
   disabled?: boolean;
   className?: string;
 }) {
@@ -44,7 +46,7 @@ export function Combobox({
   const listId = `${uid}-list`;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(inline ? -1 : 0);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   useImperativeHandle(triggerRef, () => buttonRef.current!, []);
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -52,17 +54,20 @@ export function Combobox({
   const advance = useFormKeyboard();
   const selectedWithEnter = useRef(false);
   const selected = options.find((option) => option.value === value);
+  const term = inline ? query.trim().toLowerCase() : query.toLowerCase();
   const filtered = useMemo(
-    () =>
-      options.filter((option) =>
-        `${option.group ?? ""} ${option.label}`.toLowerCase().includes(query.toLowerCase()),
-      ),
-    [options, query],
+    () => options.filter((option) => `${option.group ?? ""} ${option.label}`.toLowerCase().includes(term)),
+    [options, term],
   );
+  const exactMatch = inline
+    ? filtered.findIndex((option) => !option.disabled && option.label.toLowerCase() === term)
+    : -1;
   const index =
     filtered[active] && !filtered[active].disabled
       ? active
-      : filtered.findIndex((option) => !option.disabled);
+      : exactMatch >= 0
+        ? exactMatch
+        : filtered.findIndex((option) => !option.disabled);
   const openOptions = (text = "", last = false) => {
     setQuery(text);
     const enabled = options.flatMap((option, i) => (option.disabled ? [] : [i]));
@@ -75,6 +80,126 @@ export function Combobox({
     onChange(value);
     setOpen(false);
   };
+  const searchOptions = (
+    <>
+      <div className="relative border-b border-sand-5 p-2">
+        <Search className="absolute top-1/2 left-4 size-4 -translate-y-1/2 text-sand-10" aria-hidden />
+        <input
+          ref={searchRef}
+          role="combobox"
+          aria-label={`Search ${label.toLowerCase()}`}
+          aria-expanded="true"
+          aria-autocomplete="list"
+          aria-controls={listId}
+          aria-activedescendant={index >= 0 ? `${uid}-option-${index}` : undefined}
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActive(inline ? -1 : 0);
+          }}
+          placeholder="Search…"
+          className={cn(inputCls, "pl-8")}
+          onKeyDown={(event) => {
+            if (!inline && event.key === "Tab") {
+              const trigger = buttonRef.current;
+              const scope = trigger?.closest('[role="dialog"]') ?? document.body;
+              const controls = Array.from(
+                scope.querySelectorAll<HTMLElement>("button,input,textarea,select,a[href],[tabindex]"),
+              ).filter(
+                (element) =>
+                  element.tabIndex >= 0 &&
+                  !element.matches(":disabled") &&
+                  !element.closest('[hidden],[inert],[aria-hidden="true"]') &&
+                  !element.closest("[data-combobox-popup]") &&
+                  !(element instanceof HTMLInputElement && element.type === "radio" && !element.checked),
+              );
+              const position = controls.indexOf(trigger!);
+              tabTarget.current =
+                controls[position + (event.shiftKey ? -1 : 1)] ??
+                (scope === document.body ? null : event.shiftKey ? controls.at(-1) : controls[0]) ??
+                null;
+              if (tabTarget.current) event.preventDefault();
+              setOpen(false);
+            }
+            if (event.key === "Home" || event.key === "End") {
+              event.preventDefault();
+              const enabled = filtered.flatMap((option, i) => (option.disabled ? [] : [i]));
+              const next = (event.key === "Home" ? enabled[0] : enabled.at(-1)) ?? 0;
+              setActive(next);
+              document.getElementById(`${uid}-option-${next}`)?.scrollIntoView({ block: "nearest" });
+            }
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              const enabled = filtered.flatMap((option, i) => (option.disabled ? [] : [i]));
+              const position = enabled.indexOf(index);
+              const next = enabled.length
+                ? enabled[(position + (event.key === "ArrowDown" ? 1 : -1) + enabled.length) % enabled.length]
+                : 0;
+              setActive(next);
+              document.getElementById(`${uid}-option-${next}`)?.scrollIntoView({ block: "nearest" });
+            }
+            if (event.key === "Enter") {
+              event.preventDefault();
+              // Enter confirms an IME candidate before it selects an option.
+              // Safari can clear isComposing before this keydown arrives.
+              if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+              if (filtered[index] && !filtered[index].disabled) {
+                selectedWithEnter.current = !!advance;
+                choose(filtered[index].value);
+              }
+            }
+          }}
+        />
+      </div>
+      <div id={listId} role="listbox" aria-label={label} className="max-h-64 overflow-y-auto p-1">
+        {filtered.map((option, i) => (
+          <div key={option.value}>
+            {option.group && option.group !== filtered[i - 1]?.group && (
+              <div className="px-2 pt-3 pb-1 text-xs font-medium text-sand-11">{option.group}</div>
+            )}
+            <button
+              id={`${uid}-option-${i}`}
+              role="option"
+              aria-selected={value === option.value}
+              type="button"
+              disabled={option.disabled}
+              tabIndex={-1}
+              onMouseDown={(event) => event.preventDefault()}
+              onMouseMove={() => setActive(i)}
+              onClick={() => choose(option.value)}
+              className={cn(
+                "motion-interactive flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm text-sand-12",
+                index === i && !option.disabled && "bg-teal-3",
+                "disabled:cursor-not-allowed disabled:opacity-50",
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                {option.leading}
+                <span className="truncate">{option.label}</span>
+              </span>
+              {value === option.value && <Check className="size-4 shrink-0 text-teal-11" aria-hidden />}
+            </button>
+          </div>
+        ))}
+        {!filtered.length && (
+          <p role="status" className="px-2 py-5 text-center text-sm text-sand-11">
+            No matches found.
+          </p>
+        )}
+      </div>
+      {clearable && value && (
+        <button
+          type="button"
+          className="motion-interactive w-full border-t border-sand-5 px-3 py-2 text-left text-xs text-sand-11 hover:bg-sand-2"
+          onClick={() => choose("")}
+        >
+          Clear selection
+        </button>
+      )}
+    </>
+  );
+  if (inline) return searchOptions;
+
   return (
     <Popover.Root
       open={open}
@@ -142,122 +267,7 @@ export function Combobox({
           }}
           className="glass-panel motion-popover z-[55] w-[var(--radix-popover-trigger-width)] min-w-64 max-w-[calc(100vw-24px)] rounded-xl border border-sand-6 bg-surface p-1 shadow-pop"
         >
-          <div className="relative border-b border-sand-5 p-2">
-            <Search className="absolute top-1/2 left-4 size-4 -translate-y-1/2 text-sand-10" aria-hidden />
-            <input
-              ref={searchRef}
-              role="combobox"
-              aria-label={`Search ${label.toLowerCase()}`}
-              aria-expanded="true"
-              aria-autocomplete="list"
-              aria-controls={listId}
-              aria-activedescendant={index >= 0 ? `${uid}-option-${index}` : undefined}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setActive(0);
-              }}
-              placeholder="Search…"
-              className={cn(inputCls, "pl-8")}
-              onKeyDown={(event) => {
-                if (event.key === "Tab") {
-                  const trigger = buttonRef.current;
-                  const scope = trigger?.closest('[role="dialog"]') ?? document.body;
-                  const controls = Array.from(
-                    scope.querySelectorAll<HTMLElement>("button,input,textarea,select,a[href],[tabindex]"),
-                  ).filter(
-                    (element) =>
-                      element.tabIndex >= 0 &&
-                      !element.matches(":disabled") &&
-                      !element.closest('[hidden],[inert],[aria-hidden="true"]') &&
-                      !element.closest("[data-combobox-popup]") &&
-                      !(element instanceof HTMLInputElement && element.type === "radio" && !element.checked),
-                  );
-                  const position = controls.indexOf(trigger!);
-                  tabTarget.current =
-                    controls[position + (event.shiftKey ? -1 : 1)] ??
-                    (scope === document.body ? null : event.shiftKey ? controls.at(-1) : controls[0]) ??
-                    null;
-                  if (tabTarget.current) event.preventDefault();
-                  setOpen(false);
-                }
-                if (event.key === "Home" || event.key === "End") {
-                  event.preventDefault();
-                  const enabled = filtered.flatMap((option, i) => (option.disabled ? [] : [i]));
-                  const next = (event.key === "Home" ? enabled[0] : enabled.at(-1)) ?? 0;
-                  setActive(next);
-                  document.getElementById(`${uid}-option-${next}`)?.scrollIntoView({ block: "nearest" });
-                }
-                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                  event.preventDefault();
-                  const enabled = filtered.flatMap((option, i) => (option.disabled ? [] : [i]));
-                  const position = enabled.indexOf(index);
-                  const next = enabled.length
-                    ? enabled[
-                        (position + (event.key === "ArrowDown" ? 1 : -1) + enabled.length) % enabled.length
-                      ]
-                    : 0;
-                  setActive(next);
-                  document.getElementById(`${uid}-option-${next}`)?.scrollIntoView({ block: "nearest" });
-                }
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  // Enter confirms an IME candidate before it selects an option.
-                  // Safari can clear isComposing before this keydown arrives.
-                  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-                  if (filtered[index] && !filtered[index].disabled) {
-                    selectedWithEnter.current = !!advance;
-                    choose(filtered[index].value);
-                  }
-                }
-              }}
-            />
-          </div>
-          <div id={listId} role="listbox" aria-label={label} className="max-h-64 overflow-y-auto p-1">
-            {filtered.map((option, i) => (
-              <div key={option.value}>
-                {option.group && option.group !== filtered[i - 1]?.group && (
-                  <div className="px-2 pt-3 pb-1 text-xs font-medium text-sand-11">{option.group}</div>
-                )}
-                <button
-                  id={`${uid}-option-${i}`}
-                  role="option"
-                  aria-selected={value === option.value}
-                  type="button"
-                  disabled={option.disabled}
-                  tabIndex={-1}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onMouseMove={() => setActive(i)}
-                  onClick={() => choose(option.value)}
-                  className={cn(
-                    "motion-interactive flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm text-sand-12",
-                    index === i && !option.disabled && "bg-teal-3",
-                    "disabled:cursor-not-allowed disabled:opacity-50",
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    {option.leading}
-                    <span className="truncate">{option.label}</span>
-                  </span>
-                  {value === option.value && <Check className="size-4 shrink-0 text-teal-11" aria-hidden />}
-                </button>
-              </div>
-            ))}
-            {!filtered.length && (
-              <p role="status" className="px-2 py-5 text-center text-sm text-sand-11">
-                No matches found.
-              </p>
-            )}
-          </div>
-          {clearable && value && (
-            <button
-              type="button"
-              className="motion-interactive w-full border-t border-sand-5 px-3 py-2 text-left text-xs text-sand-11 hover:bg-sand-2"
-              onClick={() => choose("")}
-            >
-              Clear selection
-            </button>
-          )}
+          {searchOptions}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

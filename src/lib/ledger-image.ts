@@ -8,9 +8,7 @@ export interface LedgerImage {
   openingBalance: number;
   rows: {
     date: string;
-    detail: string;
     description: string;
-    type: string;
     amount: number;
     balance?: number;
   }[];
@@ -23,8 +21,8 @@ async function renderLedgerImage(statement: LedgerImage): Promise<Blob> {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Image export is unavailable in this browser.");
   const font = '"Manrope Variable", sans-serif';
-  const widths = [125, 265, 300, 125, 175, 225];
-  const headers = ["Date", "Category / account", "Description", "Type", "Amount", "Running balance"];
+  const widths = [125, 515, 175, 225];
+  const headers = ["Date", "Description", "Amount", "Running balance"];
   const width = widths.reduce((sum, value) => sum + value, 0) + 64;
   ctx.font = `16px ${font}`;
   const wrap = (text: string, max: number) => {
@@ -54,9 +52,7 @@ async function renderLedgerImage(statement: LedgerImage): Promise<Blob> {
   const rows = statement.rows.map((row) => {
     const cells = [
       row.date,
-      row.detail,
       row.description,
-      row.type,
       inr(Math.abs(row.amount)),
       row.balance === undefined ? "—" : inr(row.balance),
     ];
@@ -81,7 +77,7 @@ async function renderLedgerImage(statement: LedgerImage): Promise<Blob> {
   ctx.fillText(`${statement.name} · Ledger`, 32, 28, width - 64);
   ctx.font = `16px ${font}`;
   ctx.fillStyle = "#63635e";
-  ctx.fillText("Your view", 32, 68);
+  ctx.fillText(`${statement.name}’s view`, 32, 68);
   metadataLines.forEach((line, index) => ctx.fillText(line, 32, 96 + index * 24));
   ctx.fillText(`Opening balance as on ${statement.openingDate}`, 32, headerHeight - 38);
   ctx.textAlign = "right";

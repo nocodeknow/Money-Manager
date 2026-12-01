@@ -73,7 +73,7 @@ export function CashflowTab({
               </tr>
             </thead>
             <tbody className="divide-y divide-sand-4">
-              {[...trendFlows].reverse().map((f) => {
+              {trendFlows.map((f) => {
                 const r = f.income > 0 ? f.net / f.income : NaN;
                 return (
                   <tr key={f.month} className="hover:bg-sand-2">

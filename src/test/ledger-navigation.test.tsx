@@ -333,9 +333,10 @@ it("opens the client ledger statement modal from a person's ledger, showing both
   await user.click(screen.getByRole("button", { name: "Ledger account or person" }));
   await user.click(screen.getByRole("option", { name: "HDFC" }));
   expect(screen.queryByRole("button", { name: "Person’s view" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Copy image" })).not.toBeInTheDocument();
 });
 
-it("copies every filtered entry in the selected ledger with one click", async () => {
+it("copies every filtered entry in the selected person's POV with one click", async () => {
   const template = apiRepository.initialSnapshot!.transactions.find((entry) => entry.id === "tx_split")!;
   apiRepository.initialSnapshot!.transactions = Array.from({ length: 30 }, (_, index) => ({
     ...template,
@@ -357,12 +358,16 @@ it("copies every filtered entry in the selected ledger with one click", async ()
       period: "All time",
     });
     expect(statement.rows).toHaveLength(30);
-    expect(statement.rows[0]).toMatchObject({ amount: 770, balance: 770 });
-    expect(statement.rows[29]).toMatchObject({ amount: 770, balance: 23100 });
+    expect(statement.rows[0]).toMatchObject({ amount: -770, balance: -770 });
+    expect(statement.rows[29]).toMatchObject({ amount: -770, balance: -23100 });
     await user.type(screen.getByRole("searchbox"), "Dinner 29");
     await user.click(screen.getByRole("button", { name: "Copy image" }));
     expect(exporter.mock.calls[1][0].rows).toHaveLength(1);
-    expect(exporter.mock.calls[1][0].rows[0]).toMatchObject({ description: "Dinner 29", balance: 23100 });
+    expect(exporter.mock.calls[1][0].rows[0]).toMatchObject({
+      description: "Dinner 29",
+      amount: -770,
+      balance: -23100,
+    });
   } finally {
     exporter.mockRestore();
   }

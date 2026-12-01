@@ -62,6 +62,32 @@ it("focuses page search with slash and leaves text entry untouched", async () =>
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+it("opens a person or account ledger directly with Ctrl+K", async () => {
+  const user = userEvent.setup();
+  const router = createAppRouter(createMemoryHistory({ initialEntries: ["/transactions?q=Lunch"] }));
+  render(<RouterProvider router={router} />);
+  const pageSearch = await screen.findByRole("searchbox", { name: "Search transactions" });
+  await user.click(pageSearch);
+  await user.keyboard("{Control>}k{/Control}");
+  const search = await screen.findByRole("combobox", { name: "Search ledgers" });
+  expect(search).toHaveFocus();
+  await user.keyboard("no such ledger{Enter}");
+  expect(screen.getByText("No matches found.")).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe("/transactions");
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(pageSearch).toHaveFocus());
+
+  await user.keyboard("{Control>}k{/Control}alex{Enter}");
+  await waitFor(() => expect(router.state.location.pathname).toBe("/ledger"));
+  expect(router.state.location.search).toEqual({ ledgerId: "per_alex" });
+  expect(await screen.findByRole("button", { name: "Ledger account or person" })).toHaveTextContent("Alex");
+
+  await user.keyboard("{Control>}k{/Control}hdfc");
+  await user.click(await screen.findByRole("option", { name: "HDFC" }));
+  await waitFor(() => expect(router.state.location.search).toEqual({ ledgerId: "acc_hdfc" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 it.each(["ctrlKey", "metaKey"])(
   "saves a transaction with %s+Enter and suppresses repeats",
   async (modifier) => {

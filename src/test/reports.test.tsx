@@ -32,6 +32,7 @@ it("does not repeat leaf categories as their own breakdown", async () => {
   const card = heading.closest("section") ?? heading.parentElement!.parentElement!;
   expect(within(card as HTMLElement).queryByText(/direct entries/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Expand all" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Biggest categories" })).not.toBeInTheDocument();
   expect(screen.queryByText(/Earnings ₹/)).not.toBeInTheDocument();
 });
 
@@ -56,6 +57,8 @@ it("keeps trend charts and the monthly table all time while totals and breakdown
   expect(within(monthlyTable).getByText(monthLabel("2026-04"))).toBeInTheDocument();
   expect(within(monthlyTable).getByText(monthLabel("2026-09"))).toBeInTheDocument();
   const tableRows = within(monthlyTable).getAllByRole("row");
+  expect(tableRows[1]).toHaveTextContent(monthLabel("2026-04"));
+  expect(tableRows[tableRows.length - 2]).toHaveTextContent(monthLabel(TODAY.slice(0, 7)));
   const totals = within(tableRows[tableRows.length - 1]).getAllByRole("cell");
   expect(totals[0]).toHaveTextContent(`Total · ${chartMonths.length} months`);
   expect(totals[1]).toHaveTextContent("₹10,000.00");

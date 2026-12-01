@@ -153,23 +153,25 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
     patch({ sort: key, order: sort.key === key && sort.dir === "desc" ? "asc" : "desc" });
 
   const exportImage = async () => {
-    if (!selected || openingBalance === undefined || exporting) return;
+    if (!selectedPerson || openingBalance === undefined || exporting) return;
     setExporting(true);
     try {
       await copyLedgerImage({
-        name: selected.name,
+        name: selectedPerson.name,
         period: from || to ? `${from ? fmtDate(from) : "Start"} – ${to ? fmtDate(to) : "Today"}` : "All time",
         search: q,
-        openingDate: fmtDate(from || selected.openedOn),
-        openingBalance,
-        rows: rows.map((transaction) => ({
-          date: fmtDate(transaction.date),
-          detail: counterLedgerLabel(transaction, selected.id, accounts, people, categories),
-          description: transaction.description,
-          type: transaction.type[0].toUpperCase() + transaction.type.slice(1),
-          amount: ledgerAmounts.get(transaction.id) ?? 0,
-          balance: runningBalances.get(transaction.id),
-        })),
+        openingDate: fmtDate(from || selectedPerson.openedOn),
+        openingBalance: openingBalance === 0 ? 0 : -openingBalance,
+        rows: rows.map((transaction) => {
+          const amount = ledgerAmounts.get(transaction.id) ?? 0;
+          const balance = runningBalances.get(transaction.id);
+          return {
+            date: fmtDate(transaction.date),
+            description: transaction.description,
+            amount: amount === 0 ? 0 : -amount,
+            balance: balance === undefined ? undefined : balance === 0 ? 0 : -balance,
+          };
+        }),
       });
       toast("Ledger image copied to clipboard.");
     } catch (error) {
@@ -185,10 +187,10 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
         title={ledger ? "Ledger" : "Transactions"}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {ledger && (
+            {selectedPerson && (
               <Button
                 icon={ClipboardCopy}
-                disabled={!selected || rows.length === 0 || exporting}
+                disabled={rows.length === 0 || exporting}
                 onClick={() => void exportImage()}
               >
                 {exporting ? "Copying…" : "Copy image"}

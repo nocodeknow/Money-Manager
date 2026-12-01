@@ -58,6 +58,7 @@ export function AccountSelect({
   exclude,
   preservedIds = new Set<string>(),
   includePeople,
+  inline,
   placeholder = "Select an account…",
   invalid,
   describedBy,
@@ -71,6 +72,7 @@ export function AccountSelect({
   exclude?: string;
   preservedIds?: ReadonlySet<string>;
   includePeople?: boolean;
+  inline?: boolean;
   placeholder?: string;
   invalid?: boolean;
   describedBy?: string;
@@ -81,6 +83,7 @@ export function AccountSelect({
       label={label}
       value={value}
       onChange={onChange}
+      inline={inline}
       placeholder={placeholder}
       invalid={invalid}
       describedBy={describedBy}
