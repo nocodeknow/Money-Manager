@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 import { evaluateAmountExpression, stripAmountFormatting } from "../../lib/amount-expression";
 import { todayIST } from "../../lib/format";
 

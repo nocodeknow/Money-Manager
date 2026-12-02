@@ -22,7 +22,11 @@ const endpoint =
   process.env.MONEY_MANAGER_MCP_URL ||
   config.endpoint ||
   "https://money-manager.meegonemad.qzz.io/api/agent/mcp";
-const token = config.token;
+const token = typeof config.token === "string" ? config.token.trim() : "";
+if (!token) {
+  console.error(`Missing or empty "token" in ${credsPath}.`);
+  process.exit(1);
+}
 
 function writeJsonRpcError(id, code, message) {
   if (id === undefined) return;
@@ -35,63 +39,76 @@ const rl = createInterface({
   terminal: false,
 });
 
-rl.on("line", async (line) => {
+let pending = 0;
+let stdinEnded = false;
+const maybeExit = () => {
+  if (stdinEnded && pending === 0) process.exit(0);
+};
+
+rl.on("line", (line) => {
   const trimmed = line.trim();
   if (!trimmed) return;
-  let json;
-  try {
-    json = JSON.parse(trimmed);
-  } catch (err) {
-    console.error("Invalid JSON-RPC input:", err);
-    return;
-  }
-  const requestId = typeof json === "object" && json !== null && "id" in json ? json.id : undefined;
-  try {
-    const res = await globalThis.fetch(endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
-      },
-      body: JSON.stringify(json),
-      signal: globalThis.AbortSignal.timeout(30_000),
-    });
-
-    if (res.status === 202 || res.status === 204) {
+  pending += 1;
+  void (async () => {
+    let json;
+    try {
+      json = JSON.parse(trimmed);
+    } catch (err) {
+      console.error("Invalid JSON-RPC input:", err);
       return;
     }
+    const requestId = typeof json === "object" && json !== null && "id" in json ? json.id : undefined;
+    try {
+      const res = await globalThis.fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify(json),
+        signal: globalThis.AbortSignal.timeout(30_000),
+      });
 
-    const text = await res.text();
-    if (!res.ok) {
-      if (text) {
-        try {
-          const parsed = JSON.parse(text);
-          if (typeof parsed === "object" && parsed !== null && "jsonrpc" in parsed) {
-            process.stdout.write(text.trim() + "\n");
-            return;
-          }
-        } catch {
-          // Non-JSON error response; wrap as a JSON-RPC error below.
-        }
+      if (res.status === 202 || res.status === 204) {
+        return;
       }
-      writeJsonRpcError(requestId, -32603, `MCP endpoint returned HTTP ${res.status}.`);
-      return;
-    }
 
-    if (text) {
-      process.stdout.write(text.trim() + "\n");
+      const text = await res.text();
+      if (!res.ok) {
+        if (text) {
+          try {
+            const parsed = JSON.parse(text);
+            if (typeof parsed === "object" && parsed !== null && "jsonrpc" in parsed) {
+              process.stdout.write(text.trim() + "\n");
+              return;
+            }
+          } catch {
+            // Non-JSON error response; wrap as a JSON-RPC error below.
+          }
+        }
+        writeJsonRpcError(requestId, -32603, `MCP endpoint returned HTTP ${res.status}.`);
+        return;
+      }
+
+      if (text) {
+        process.stdout.write(text.trim() + "\n");
+      }
+    } catch (err) {
+      console.error("Error forwarding MCP message:", err);
+      writeJsonRpcError(
+        requestId,
+        -32603,
+        err instanceof Error ? err.message : "MCP transport request failed.",
+      );
+    } finally {
+      pending -= 1;
+      maybeExit();
     }
-  } catch (err) {
-    console.error("Error forwarding MCP message:", err);
-    writeJsonRpcError(
-      requestId,
-      -32603,
-      err instanceof Error ? err.message : "MCP transport request failed.",
-    );
-  }
+  })();
 });
 
-process.stdin.on("end", () => {
-  process.exit(0);
+rl.on("close", () => {
+  stdinEnded = true;
+  maybeExit();
 });

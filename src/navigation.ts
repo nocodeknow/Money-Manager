@@ -9,7 +9,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { z } from "zod";
+import { z } from "zod/v4";
 import { todayIST } from "./lib/format";
 import { settingsSectionIds } from "./features/settings/section-ids";
 import type { Page } from "./types";

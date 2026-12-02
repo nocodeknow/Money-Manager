@@ -12,7 +12,7 @@ import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { googleRedirect, INBOX_SCOPE, TRANSACTIONS_READ_SCOPE, CONSENT_PATH } from "./auth/agent-oauth";
 import { authenticateOAuthAgent, verifiedConsent } from "./auth/agent-oauth-resource";
 import { handleAgentMcp } from "./agent-mcp";
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import { z } from "zod/v4";
@@ -43,7 +43,14 @@ type CloudEnvironment = {
   };
 };
 const cloud = new Hono<CloudEnvironment>();
-cloud.use("*", secureHeaders({ referrerPolicy: "no-referrer", xFrameOptions: "DENY" }));
+cloud.use(
+  "*",
+  secureHeaders({
+    referrerPolicy: "no-referrer",
+    xFrameOptions: "DENY",
+    strictTransportSecurity: "max-age=31536000; includeSubDomains",
+  }),
+);
 cloud.use("/api/*", async (c, next) => {
   c.header("Cache-Control", "no-store");
   c.header("Vary", "Cookie");
@@ -234,14 +241,17 @@ cloud.get("/api/portal/statements", async (c) => {
 });
 cloud.use("/api/clients/*", bodyLimit({ maxSize: 16 * 1024 }));
 cloud.use("/api/clients", bodyLimit({ maxSize: 16 * 1024 }));
-cloud.use("/api/clients", async (c, next) => {
+const guardClientAdmin: MiddlewareHandler<CloudEnvironment> = async (c, next) => {
   if (!(await c.get("access")("owner"))) return c.json({ error: "Admin access required." }, 403);
+  if (
+    ["POST", "PUT"].includes(c.req.method) &&
+    c.req.header("Content-Type")?.split(";")[0].trim() !== "application/json"
+  )
+    return c.json({ error: "Send an application/json request." }, 415);
   await next();
-});
-cloud.use("/api/clients/*", async (c, next) => {
-  if (!(await c.get("access")("owner"))) return c.json({ error: "Admin access required." }, 403);
-  await next();
-});
+};
+cloud.use("/api/clients", guardClientAdmin);
+cloud.use("/api/clients/*", guardClientAdmin);
 cloud.get("/api/clients", async (c) => c.json(await clientSettings(c.env.DB)));
 cloud.post("/api/clients", async (c) => {
   await saveClient(
@@ -275,8 +285,13 @@ cloud.post("/api/clients/:id/sign-out", async (c) => {
   return c.json({ success: true });
 });
 cloud.delete("/api/clients/:id", async (c) => {
-  await revokeClientSessions(c.env.DB, c.req.param("id"));
-  await c.env.DB.prepare("DELETE FROM portal_clients WHERE id = ?").bind(c.req.param("id")).run();
+  const id = c.req.param("id");
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      "DELETE FROM auth_session WHERE userId IN (SELECT u.id FROM auth_user u JOIN portal_clients p ON lower(u.email) = p.email WHERE p.id = ?)",
+    ).bind(id),
+    c.env.DB.prepare("DELETE FROM portal_clients WHERE id = ?").bind(id),
+  ]);
   return c.body(null, 204);
 });
 // Agent credentials are accepted only on dedicated ingestion adapters, never on ledger/browser APIs.

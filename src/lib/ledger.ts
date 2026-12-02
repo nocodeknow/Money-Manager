@@ -83,6 +83,8 @@ export function ledgerKind(id: string): LedgerKind {
 }
 
 /** Balances for every asset + person ledger as of a date (inclusive). */
+const paise = (rupees: number) => Math.round(rupees * 100);
+
 export function balancesAsOf(
   accounts: Account[],
   people: Person[],
@@ -90,14 +92,15 @@ export function balancesAsOf(
   asOf: string,
 ): Map<string, number> {
   const m = new Map<string, number>();
-  for (const a of accounts) if (a.openedOn <= asOf) m.set(a.id, a.openingBalance);
-  for (const p of people) if (p.openedOn <= asOf) m.set(p.id, p.openingBalance);
+  for (const a of accounts) if (a.openedOn <= asOf) m.set(a.id, paise(a.openingBalance));
+  for (const p of people) if (p.openedOn <= asOf) m.set(p.id, paise(p.openingBalance));
   for (const t of txs) {
     if (t.date > asOf) continue;
     for (const l of t.lines) {
-      if (m.has(l.ledgerId)) m.set(l.ledgerId, r2((m.get(l.ledgerId) ?? 0) + l.debit - l.credit));
+      if (m.has(l.ledgerId)) m.set(l.ledgerId, (m.get(l.ledgerId) ?? 0) + paise(l.debit) - paise(l.credit));
     }
   }
+  for (const [id, total] of m) m.set(id, total / 100);
   return m;
 }
 
@@ -136,8 +139,8 @@ export function netWorthSeries(
   dates: string[],
 ): NetWorth[] {
   const running = new Map<string, number>();
-  for (const a of accounts) running.set(a.id, a.openingBalance);
-  for (const p of people) running.set(p.id, p.openingBalance);
+  for (const a of accounts) running.set(a.id, paise(a.openingBalance));
+  for (const p of people) running.set(p.id, paise(p.openingBalance));
   const sortedTxs = [...txs].sort((a, b) => a.date.localeCompare(b.date));
   const sortedDates = dates
     .map((asOf, index) => ({ asOf, index }))
@@ -149,7 +152,7 @@ export function netWorthSeries(
     while (txIndex < sortedTxs.length && sortedTxs[txIndex].date <= asOf) {
       for (const l of sortedTxs[txIndex].lines) {
         if (running.has(l.ledgerId))
-          running.set(l.ledgerId, r2((running.get(l.ledgerId) ?? 0) + l.debit - l.credit));
+          running.set(l.ledgerId, (running.get(l.ledgerId) ?? 0) + paise(l.debit) - paise(l.credit));
       }
       txIndex += 1;
     }
@@ -163,7 +166,12 @@ export function netWorthSeries(
       if (v > 0) rec += v;
       else pay += -v;
     }
-    results[index] = { accounts: r2(acc), receivables: r2(rec), payables: r2(pay), net: r2(acc + rec - pay) };
+    results[index] = {
+      accounts: acc / 100,
+      receivables: rec / 100,
+      payables: pay / 100,
+      net: (acc + rec - pay) / 100,
+    };
   }
   return results;
 }
@@ -177,21 +185,21 @@ export interface MonthFlow {
 
 /** Income = credits to income categories; expense = debits to expense categories. Transfers never count. */
 export function monthlyFlows(txs: Transaction[], months: string[]): MonthFlow[] {
-  const map = new Map<string, MonthFlow>(months.map((m) => [m, { month: m, income: 0, expense: 0, net: 0 }]));
+  const map = new Map<string, { income: number; expense: number }>(
+    months.map((m) => [m, { income: 0, expense: 0 }]),
+  );
   for (const t of txs) {
     const f = map.get(t.date.slice(0, 7));
     if (!f) continue;
     for (const l of t.lines) {
       const k = ledgerKind(l.ledgerId);
-      if (k === "income") f.income += l.credit - l.debit;
-      else if (k === "expense") f.expense += l.debit - l.credit;
+      if (k === "income") f.income += paise(l.credit) - paise(l.debit);
+      else if (k === "expense") f.expense += paise(l.debit) - paise(l.credit);
     }
   }
   return months.map((m) => {
     const f = map.get(m)!;
-    const income = r2(f.income);
-    const expense = r2(f.expense);
-    return { month: m, income, expense, net: r2(income - expense) };
+    return { month: m, income: f.income / 100, expense: f.expense / 100, net: (f.income - f.expense) / 100 };
   });
 }
 
@@ -206,10 +214,11 @@ export function categoryTotals(
     if (!months.has(t.date.slice(0, 7))) continue;
     for (const l of t.lines) {
       if (ledgerKind(l.ledgerId) !== kind) continue;
-      const v = kind === "expense" ? l.debit - l.credit : l.credit - l.debit;
-      m.set(l.ledgerId, r2((m.get(l.ledgerId) ?? 0) + v));
+      const v = kind === "expense" ? paise(l.debit) - paise(l.credit) : paise(l.credit) - paise(l.debit);
+      m.set(l.ledgerId, (m.get(l.ledgerId) ?? 0) + v);
     }
   }
+  for (const [id, total] of m) m.set(id, total / 100);
   return m;
 }
 
@@ -218,10 +227,10 @@ export function netWorthImpact(t: Transaction): number {
   let v = 0;
   for (const l of t.lines) {
     const k = ledgerKind(l.ledgerId);
-    if (k === "income") v += l.credit - l.debit;
-    if (k === "expense") v -= l.debit - l.credit;
+    if (k === "income") v += paise(l.credit) - paise(l.debit);
+    if (k === "expense") v -= paise(l.debit) - paise(l.credit);
   }
-  return r2(v);
+  return v / 100;
 }
 
 /** Does this transaction touch the given asset/person ledger? */
@@ -231,7 +240,10 @@ export function touches(t: Transaction, ledgerId: string): boolean {
 
 /** Signed effect on a given ledger (debit − credit). */
 export function effectOn(t: Transaction, ledgerId: string): number {
-  return r2(t.lines.filter((l) => l.ledgerId === ledgerId).reduce((s, l) => s + l.debit - l.credit, 0));
+  return (
+    t.lines.filter((l) => l.ledgerId === ledgerId).reduce((s, l) => s + paise(l.debit) - paise(l.credit), 0) /
+    100
+  );
 }
 
 /** Category totals and full entry value, independent of the display type. */

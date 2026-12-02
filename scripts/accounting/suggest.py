@@ -124,8 +124,9 @@ def suggest(entry, ledgers, transactions):
 
 
 def report(ledgers, transactions, history):
+    span = f', {transactions[0]["date"]} to {transactions[-1]["date"]}' if transactions else ''
     out = ['# Private accounting evidence', '',
-           f'Generated from {len(transactions)} current posted transactions, {transactions[0]["date"]} to {transactions[-1]["date"]}.',
+           f'Generated from {len(transactions)} current posted transactions{span}.',
            f'History events: {json.dumps(history)}. Current posted lines are labels; audit events are not extra training examples.',
            '', '## Current ledger IDs', '', '| Name | ID | Kind | Archived |', '| --- | --- | --- | --- |']
     for row in ledgers.values():

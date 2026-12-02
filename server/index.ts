@@ -31,7 +31,7 @@ import { clearInbox, listInbox } from "./api/inbox";
 
 import { listTransactionHistory, undoTransactionHistory } from "./api/history";
 
-const app = new Hono<{ Bindings: AppBindings }>();
+const app = new Hono<{ Bindings: AppBindings; Variables: { rawBody?: string } }>();
 app.use("/api/*", async (c, next) => {
   c.header("Cache-Control", "no-store");
   c.header("X-Content-Type-Options", "nosniff");
@@ -57,10 +57,14 @@ app.use("/api/*", async (c, next) => {
       c.json({ error: backupPath ? "Backup must be no larger than 8 MiB." : "Request is too large." }, 413),
   })(c, next);
 });
+const checkpointBypassPaths = new Set(["/api/backup/preview", "/api/checkpoints"]);
 app.use("/api/*", async (c, next) => {
-  if (!["GET", "HEAD"].includes(c.req.method)) {
+  if (!["GET", "HEAD"].includes(c.req.method) && !checkpointBypassPaths.has(c.req.path)) {
+    // Read the body once and reuse it in jsonBody() so 8 MiB restores are never double-buffered.
+    const rawBody = await c.req.text();
+    c.set("rawBody", rawBody);
     const requestKey = createHash("sha256")
-      .update(c.req.method + c.req.path + (await c.req.raw.clone().text()))
+      .update(c.req.method + c.req.path + rawBody)
       .digest("hex");
     c.env = {
       ...c.env,
@@ -71,11 +75,15 @@ app.use("/api/*", async (c, next) => {
 });
 app.get("/api/checkpoints", async (c) => c.json(await listCheckpoints(c.env.DB)));
 app.post("/api/checkpoints", async (c) =>
-  c.json(await createCheckpoint(c.env.DB, checkpointWriteSchema.parse(await jsonBody(c.req.raw))), 201),
+  c.json(await createCheckpoint(c.env.DB, checkpointWriteSchema.parse(await jsonBody(c))), 201),
 );
-async function jsonBody(request: Request): Promise<unknown> {
+async function jsonBody(c: {
+  req: { raw: Request };
+  get: (k: "rawBody") => string | undefined;
+}): Promise<unknown> {
   try {
-    return await request.json();
+    const cached = c.get("rawBody");
+    return cached !== undefined ? JSON.parse(cached) : await c.req.raw.json();
   } catch {
     throw new ApiError(400, "Request body must contain valid JSON.");
   }
@@ -83,12 +91,12 @@ async function jsonBody(request: Request): Promise<unknown> {
 app.get("/api/snapshot", async (c) => c.json(await loadSnapshot(c.env.DB)));
 app.get("/api/inbox", async (c) => c.json(await listInbox(c.env.DB)));
 app.delete("/api/inbox", async (c) => {
-  await clearInbox(c.env.DB, await jsonBody(c.req.raw));
+  await clearInbox(c.env.DB, await jsonBody(c));
   return c.body(null, 204);
 });
 app.post("/api/inbox/:id/approve", async (c) => {
   const id = z.string().uuid().parse(c.req.param("id"));
-  const input = transactionWriteSchema.parse(await jsonBody(c.req.raw));
+  const input = transactionWriteSchema.parse(await jsonBody(c));
   if (input.id !== `tx_${id}`) throw new ApiError(400, "Transaction ID must match this Inbox entry.");
   return c.json((await saveTransaction(c.env.DB, input, "create", id)).transaction, 201);
 });
@@ -108,12 +116,12 @@ app.post("/api/transaction-history/:id/undo", async (c) => {
   return c.json(await undoTransactionHistory(c.env.DB, id));
 });
 app.post("/api/transactions", async (c) => {
-  const input = transactionWriteSchema.parse(await jsonBody(c.req.raw));
+  const input = transactionWriteSchema.parse(await jsonBody(c));
   const result = await saveTransaction(c.env.DB, input, "create");
   return c.json(result.transaction, result.created ? 201 : 200);
 });
 app.put("/api/transactions/:id", async (c) => {
-  const input = transactionWriteSchema.parse(await jsonBody(c.req.raw));
+  const input = transactionWriteSchema.parse(await jsonBody(c));
   if (input.id !== c.req.param("id")) throw new ApiError(400, "Transaction ID does not match the URL.");
   return c.json((await saveTransaction(c.env.DB, input, "update")).transaction);
 });
@@ -123,26 +131,26 @@ app.delete("/api/transactions/:id", async (c) => {
   return c.body(null, 204);
 });
 app.post("/api/accounts", async (c) =>
-  c.json(await addLedger(c.env.DB, accountWriteSchema.parse(await jsonBody(c.req.raw)), "asset"), 201),
+  c.json(await addLedger(c.env.DB, accountWriteSchema.parse(await jsonBody(c)), "asset"), 201),
 );
 app.post("/api/people", async (c) =>
-  c.json(await addLedger(c.env.DB, personWriteSchema.parse(await jsonBody(c.req.raw)), "person"), 201),
+  c.json(await addLedger(c.env.DB, personWriteSchema.parse(await jsonBody(c)), "person"), 201),
 );
 app.put("/api/accounts/:id", async (c) => {
-  const input = accountWriteSchema.parse(await jsonBody(c.req.raw));
+  const input = accountWriteSchema.parse(await jsonBody(c));
   if (input.id !== c.req.param("id")) throw new ApiError(400, "Account ID does not match the URL.");
   return c.json(await updateBalanceLedger(c.env.DB, input, "asset"));
 });
 app.put("/api/people/:id", async (c) => {
-  const input = personWriteSchema.parse(await jsonBody(c.req.raw));
+  const input = personWriteSchema.parse(await jsonBody(c));
   if (input.id !== c.req.param("id")) throw new ApiError(400, "Person ID does not match the URL.");
   return c.json(await updateBalanceLedger(c.env.DB, input, "person"));
 });
 app.post("/api/categories", async (c) =>
-  c.json(await saveCategory(c.env.DB, categoryWriteSchema.parse(await jsonBody(c.req.raw)), "create"), 201),
+  c.json(await saveCategory(c.env.DB, categoryWriteSchema.parse(await jsonBody(c)), "create"), 201),
 );
 app.put("/api/categories/:id", async (c) => {
-  const input = categoryWriteSchema.parse(await jsonBody(c.req.raw));
+  const input = categoryWriteSchema.parse(await jsonBody(c));
   if (input.id !== c.req.param("id")) throw new ApiError(400, "Category ID does not match the URL.");
   return c.json(await saveCategory(c.env.DB, input, "update"));
 });
@@ -150,7 +158,7 @@ app.delete("/api/ledgers/:id", async (c) =>
   c.json(await deleteLedger(c.env.DB, ledgerId.parse(c.req.param("id")))),
 );
 app.put("/api/ledgers/:id/archive", async (c) => {
-  const input = archiveWriteSchema.parse(await jsonBody(c.req.raw));
+  const input = archiveWriteSchema.parse(await jsonBody(c));
   return c.json(await setLedgerArchived(c.env.DB, ledgerId.parse(c.req.param("id")), input.archived));
 });
 app.get("/api/backup", async (c) => {
@@ -158,11 +166,9 @@ app.get("/api/backup", async (c) => {
   c.header("Content-Disposition", `attachment; filename="money-manager-backup-${backup.exportedOn}.json"`);
   return c.json(backup);
 });
-app.post("/api/backup/preview", async (c) =>
-  c.json(await previewRestore(c.env.DB, await jsonBody(c.req.raw))),
-);
+app.post("/api/backup/preview", async (c) => c.json(await previewRestore(c.env.DB, await jsonBody(c))));
 app.post("/api/backup/restore", async (c) =>
-  c.json(await restoreBackup(c.env.DB, restoreRequestSchema.parse(await jsonBody(c.req.raw)))),
+  c.json(await restoreBackup(c.env.DB, restoreRequestSchema.parse(await jsonBody(c)))),
 );
 app.notFound((c) => c.json({ error: "API route not found." }, 404));
 app.onError((error, c) => {

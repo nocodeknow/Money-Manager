@@ -5,7 +5,7 @@ import type { AccountWrite, PersonWrite, TransactionWrite } from "../../shared/c
 import { categoryIsArchived } from "../../shared/categories";
 import { createDatabase, prepareQuery } from "../db/client";
 import { fromPaise, toPaise } from "../db/money";
-import { loadSnapshot, loadTransactionContext } from "../db/repository";
+import { loadCatalog, loadTransactionContext } from "../db/repository";
 import { assertUndoState, commitHistoryMutation, historyInsert, type UndoContext } from "./history-storage";
 import { transactionVersion } from "../../shared/history";
 import { inboxEntries, journalLines, ledgers, transactions } from "../db/schema";
@@ -169,8 +169,8 @@ export async function addLedger(
   const db = createDatabase(binding);
   const existing = await db.select().from(ledgers).where(eq(ledgers.id, input.id)).get();
   if (existing) {
-    const snapshot = await loadSnapshot(binding, "__metadata__");
-    const record = (kind === "asset" ? snapshot.accounts : snapshot.people).find(
+    const catalog = await loadCatalog(binding);
+    const record = (kind === "asset" ? catalog.accounts : catalog.people).find(
       (ledger) => ledger.id === input.id,
     );
     if (record && JSON.stringify(record) === JSON.stringify(input)) return record;

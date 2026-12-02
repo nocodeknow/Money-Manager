@@ -17,5 +17,8 @@ export function applyTheme(preference: ThemePreference) {
   const dark =
     preference === "dark" ||
     (preference === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
-  document.documentElement.dataset.theme = preference === "glass" ? "glass" : dark ? "dark" : "light";
+  const resolved = preference === "glass" ? "glass" : dark ? "dark" : "light";
+  document.documentElement.dataset.theme = resolved;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) meta.content = resolved === "dark" ? "#111110" : "#008577";
 }

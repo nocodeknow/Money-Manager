@@ -7,7 +7,7 @@ import { ApiError } from "./errors";
 import { pruneTransactionHistory } from "./history-retention";
 
 export async function listTransactionHistory(binding: LedgerDatabase, cursor?: number): Promise<HistoryPage> {
-  await pruneTransactionHistory(binding);
+  if (cursor === undefined) await pruneTransactionHistory(binding);
   const results = await binding.batch([
     binding
       .prepare(

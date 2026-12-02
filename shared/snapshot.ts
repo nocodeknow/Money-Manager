@@ -77,15 +77,18 @@ export function normalizeSnapshot(input: unknown): LedgerSnapshot {
 }
 
 /** Validate journal relationships after structural parsing, without parsing large files twice. */
-export function normalizeParsedSnapshot(snapshot: LedgerSnapshot): LedgerSnapshot {
-  // Canonical snapshots omit false/default flags and retain archived records.
+export function normalizeParsedSnapshot(input: LedgerSnapshot): LedgerSnapshot {
+  // Canonical snapshots omit false/default flags and retain archived records without mutating input.
   const normalizeArchive = <T extends { archived?: boolean }>({ archived, ...record }: T) => ({
     ...record,
     ...(archived ? { archived: true } : {}),
   });
-  snapshot.accounts = snapshot.accounts.map(normalizeArchive);
-  snapshot.people = snapshot.people.map(normalizeArchive);
-  snapshot.categories = snapshot.categories.map(normalizeArchive);
+  const snapshot: LedgerSnapshot = {
+    accounts: input.accounts.map(normalizeArchive),
+    people: input.people.map(normalizeArchive),
+    categories: input.categories.map(normalizeArchive),
+    transactions: input.transactions,
+  };
   const kinds = new Map<string, "asset" | "person" | "expense" | "income">();
   for (const [items, kind, prefix] of [
     [snapshot.accounts, "asset", "acc_"],

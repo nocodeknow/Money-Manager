@@ -61,8 +61,11 @@ export async function createCheckpoint(db: LedgerDatabase, input: CheckpointWrit
         .prepare("INSERT INTO reconciliation_checkpoints(id,date,created_at) VALUES(?,?,?)")
         .bind(input.id, input.date, new Date().toISOString()),
     ]);
-  } catch {
-    throw new ApiError(409, "Your books changed. Refresh checkpoints and review before reconciling.");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (/constraint|CHECK|UNIQUE/i.test(message))
+      throw new ApiError(409, "Your books changed. Refresh checkpoints and review before reconciling.");
+    throw error;
   }
   return listCheckpoints(db);
 }

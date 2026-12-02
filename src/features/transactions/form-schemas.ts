@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 import { calendarDate, rupees } from "../../../shared/contracts";
 import { evaluateAmountExpression, stripAmountFormatting } from "../../lib/amount-expression";
 import { fmtDate, todayIST } from "../../lib/format";

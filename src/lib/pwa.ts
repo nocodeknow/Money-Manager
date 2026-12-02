@@ -34,14 +34,28 @@ export function initializePwa() {
   window.addEventListener("beforeinstallprompt", beforeInstall);
   window.addEventListener("appinstalled", installed);
   display?.addEventListener("change", displayChanged);
+  let disposed = false;
+  let registration: ServiceWorkerRegistration | undefined;
+  const checkUpdate = () => {
+    if (document.visibilityState === "visible") void registration?.update().catch(() => {});
+  };
   if (import.meta.env.PROD && window.isSecureContext && "serviceWorker" in navigator) {
-    void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {
-      // The online app remains usable if service worker registration is unavailable.
-    });
+    void navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .then((reg) => {
+        if (disposed) return;
+        registration = reg;
+        document.addEventListener("visibilitychange", checkUpdate);
+      })
+      .catch(() => {
+        // The online app remains usable if service worker registration is unavailable.
+      });
   }
   return () => {
+    disposed = true;
     window.removeEventListener("beforeinstallprompt", beforeInstall);
     window.removeEventListener("appinstalled", installed);
     display?.removeEventListener("change", displayChanged);
+    document.removeEventListener("visibilitychange", checkUpdate);
   };
 }
