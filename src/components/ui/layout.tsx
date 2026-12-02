@@ -70,7 +70,6 @@ export function Th({
         "bg-sand-2 px-4 py-2.5 text-xs font-medium tracking-wide text-sand-11 uppercase",
         align === "right" ? "text-right" : "text-left",
         className,
-        sort,
       )}
     >
       {children}

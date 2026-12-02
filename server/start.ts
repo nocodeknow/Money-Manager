@@ -14,6 +14,16 @@ if (!existsSync(databasePath))
 const port = Number(process.env.PORT ?? 46381);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid PORT.");
 const hostname = process.env.HOST ?? "127.0.0.1";
+if (!["127.0.0.1", "localhost", "::1"].includes(hostname)) {
+  if (process.env.ALLOW_UNAUTHENTICATED_LAN !== "1") {
+    throw new Error(
+      `Refusing to bind unauthenticated local ledger host to "${hostname}". Set ALLOW_UNAUTHENTICATED_LAN=1 to explicitly allow LAN access.`,
+    );
+  }
+  console.warn(
+    `WARNING: Serving unauthenticated local ledger over plain HTTP on "${hostname}". Only use on a trusted private network.`,
+  );
+}
 const { db } = await openLocalDatabase();
 await pruneTransactionHistory(db);
 const historyTimer = setInterval(

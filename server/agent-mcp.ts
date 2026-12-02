@@ -146,12 +146,7 @@ export async function handleAgentMcp(
     },
     async (input) => {
       try {
-        if (canReadTransactions && input.entries.length > 0 && !input.reviewed)
-          throw new ApiError(
-            400,
-            "Read list_transactions and list_inbox, then attach reviewed: { revision, inboxRevision, checkpointDate } before submitting.",
-          );
-        const receipt = await deliverAgentInbox(db, credentialId, input);
+        const receipt = await deliverAgentInbox(db, credentialId, input, canReadTransactions);
         return { structuredContent: receipt, content: [{ type: "text", text: JSON.stringify(receipt) }] };
       } catch (error) {
         return {

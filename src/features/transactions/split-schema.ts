@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { MAX_PAISE } from "../../../shared/money";
 import { evaluateAmountExpression, stripAmountFormatting } from "../../lib/amount-expression";
 import { todayIST } from "../../lib/format";
 
@@ -10,6 +11,7 @@ export function parsePaise(value: string): number | null {
     const result = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
     return Number.isSafeInteger(result) && result > 0 ? result : null;
   }
+  if (/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(clean)) return null;
   const evaluated = evaluateAmountExpression(clean);
   if (!Number.isFinite(evaluated) || evaluated <= 0) return null;
   const result = Math.round(evaluated * 100);
@@ -57,7 +59,15 @@ export const splitSchema = (fromIds: Set<string>, toIds: Set<string>, allowTrans
       }
       if (!allowTransfer && values.from.length + values.to.length < 3)
         error(["root"], "Add at least one more allocation, or use Transfer.");
-      if (!Number.isSafeInteger(totals.from) || !Number.isSafeInteger(totals.to))
+      if (
+        allowTransfer &&
+        values.from.length === 1 &&
+        values.to.length === 1 &&
+        values.from[0].ledgerId &&
+        values.from[0].ledgerId === values.to[0].ledgerId
+      )
+        error(["to", 0, "ledgerId"], "Source and destination must be different accounts.");
+      if (!Number.isSafeInteger(totals.from) || !Number.isSafeInteger(totals.to) || totals.from > MAX_PAISE)
         error(["root"], "Total amount is too large.");
       else if (valid && totals.from !== totals.to)
         error(["root"], "From and To totals must match before saving.");

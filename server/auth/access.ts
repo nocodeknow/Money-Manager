@@ -29,12 +29,13 @@ export function createSessionAccess(
   request: Request,
   appendCookie: (cookie: string) => void,
 ) {
+  const sensitiveLedgerReads = new Set(["/api/backup", "/api/snapshot", "/api/transaction-history"]);
   return async (requirement: SessionRequirement) => {
     const fresh =
       requirement !== "status" &&
       (requirement !== "ledger" ||
         !["GET", "HEAD"].includes(request.method) ||
-        new URL(request.url).pathname === "/api/backup");
+        sensitiveLedgerReads.has(new URL(request.url).pathname));
     const read = (fresh: boolean) =>
       auth.api.getSession({
         headers: request.headers,

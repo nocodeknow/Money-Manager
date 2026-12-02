@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { applyTheme, parseTheme, readTheme, THEME_STORAGE_KEY, type ThemePreference } from "../lib/theme";
 import {
   applyBackgroundOpacity,
@@ -81,18 +81,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  return (
-    <ThemeContext.Provider
-      value={{
-        preference,
-        setPreference,
-        background,
-        setBackground,
-        backgroundOpacity,
-        setBackgroundOpacity,
-      }}
-    >
-      {children}
-    </ThemeContext.Provider>
+  const value = useMemo(
+    () => ({
+      preference,
+      setPreference,
+      background,
+      setBackground,
+      backgroundOpacity,
+      setBackgroundOpacity,
+    }),
+    [preference, setPreference, background, setBackground, backgroundOpacity, setBackgroundOpacity],
   );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

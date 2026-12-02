@@ -1,7 +1,21 @@
 import { z } from "zod/v4";
 import type { Account, Category, Person, Transaction } from "../src/types";
 import { calendarDate, rupees, storedName } from "./contracts";
-import { fromPaise, toPaise } from "./money";
+import { fromPaise, MAX_PAISE, toPaise } from "./money";
+
+/** Match SQLite BINARY text order, including supplementary Unicode in imported IDs. */
+export function compareIds(a: string, b: string) {
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    const left = a.codePointAt(i)!;
+    const right = b.codePointAt(j)!;
+    if (left !== right) return left < right ? -1 : 1;
+    i += left > 0xffff ? 2 : 1;
+    j += right > 0xffff ? 2 : 1;
+  }
+  return i < a.length ? 1 : j < b.length ? -1 : 0;
+}
 const MAX_JOURNAL_LINES = 100;
 
 export interface LedgerSnapshot {
@@ -148,8 +162,8 @@ export function normalizeParsedSnapshot(input: LedgerSnapshot): LedgerSnapshot {
       credit += c;
       sideSeen.add(line.ledgerId);
     }
-    if (!Number.isSafeInteger(debit) || debit !== credit)
-      throw new Error("Journal entries must balance exactly.");
+    if (!Number.isSafeInteger(debit) || debit !== credit || credit > MAX_PAISE)
+      throw new Error("Journal entries must balance exactly within the supported amount range.");
     const hasLedger = (id: string) => seenDebit.has(id) || seenCredit.has(id);
     if (!hasLedger(tx.accountId) || (tx.toAccountId && !hasLedger(tx.toAccountId))) {
       throw new Error("Transaction display accounts must be part of the journal entry.");
@@ -174,6 +188,7 @@ export function normalizeParsedSnapshot(input: LedgerSnapshot): LedgerSnapshot {
           tx.accountId === debitLine.ledgerId &&
           !tx.toAccountId) ||
         (tx.type === "transfer" &&
+          tx.accountId !== tx.toAccountId &&
           cashLike(debitLine.ledgerId) &&
           cashLike(creditLine.ledgerId) &&
           tx.accountId === creditLine.ledgerId &&
@@ -205,7 +220,7 @@ export function normalizeParsedSnapshot(input: LedgerSnapshot): LedgerSnapshot {
     return normalized;
   });
   snapshot.transactions.sort((a, b) =>
-    a.date === b.date ? (a.id < b.id ? 1 : a.id > b.id ? -1 : 0) : a.date < b.date ? 1 : -1,
+    a.date === b.date ? compareIds(b.id, a.id) : a.date < b.date ? 1 : -1,
   );
   return snapshot;
 }

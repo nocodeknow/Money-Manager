@@ -13,7 +13,7 @@ export const clientWriteSchema = z
     googleEnabled: z.boolean(),
     passwordEnabled: z.boolean(),
     ledgerIds: z
-      .array(z.string().min(1).max(120))
+      .array(z.string().startsWith("per_").min(5).max(120))
       .length(1, "Assign exactly one person ledger to this client."),
   })
   .refine((v) => !v.enabled || v.googleEnabled || v.passwordEnabled, "Enable at least one sign-in method.");

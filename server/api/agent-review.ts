@@ -57,9 +57,9 @@ export async function readAgentReviewPage(
   const filter = kind === "transactions" ? "t.posted=1" : "1=1";
   const columns =
     kind === "transactions"
-      ? `t.id,t.date,t.type,t.description,t.note,t.source,
+      ? `t.id,t.date,t.type,t.description,NULL AS note,t.source,
        (SELECT json_object('source',r.source,'id',r.source_id,'bankReference',r.bank_reference)
-        FROM agent_inbox_receipts r WHERE 'tx_'||r.inbox_id=t.id
+        FROM agent_inbox_receipts r WHERE t.id LIKE 'tx_%' AND r.inbox_id = substr(t.id, 4)
         ORDER BY (r.event_key IS NOT NULL) DESC,r.received_at,r.source,r.source_id LIMIT 1) AS delivery,
        (SELECT json_group_array(json_object('ledgerId',j.ledger_id,'ledgerName',l.name,
        'debit',j.debit_paise/100.0,'credit',j.credit_paise/100.0) ORDER BY j.position)

@@ -49,10 +49,12 @@ export function buildLines(
   ];
 }
 
+const paise = (rupees: number) => Math.round(rupees * 100);
+
 export function isBalanced(lines: JournalLine[]): boolean {
-  const d = lines.reduce((s, l) => s + l.debit, 0);
-  const c = lines.reduce((s, l) => s + l.credit, 0);
-  return Math.abs(d - c) < 0.005;
+  const d = lines.reduce((s, l) => s + paise(l.debit), 0);
+  const c = lines.reduce((s, l) => s + paise(l.credit), 0);
+  return d === c;
 }
 
 export function categoryPath(id: string | undefined, categories: Category[]): string {
@@ -83,8 +85,6 @@ export function ledgerKind(id: string): LedgerKind {
 }
 
 /** Balances for every asset + person ledger as of a date (inclusive). */
-const paise = (rupees: number) => Math.round(rupees * 100);
-
 export function balancesAsOf(
   accounts: Account[],
   people: Person[],

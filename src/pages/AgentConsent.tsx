@@ -44,7 +44,18 @@ export default function AgentConsent() {
       if (!response.ok) throw new Error("Could not complete the connection. Start again from Gemini.");
       const result: { url?: string } = await response.json();
       if (!result.url) throw new Error("Missing connection redirect. Start again from Gemini.");
-      window.location.assign(result.url);
+      let target: URL;
+      try {
+        target = new URL(result.url);
+      } catch {
+        throw new Error("Invalid connection redirect URL. Start again from Gemini.");
+      }
+      const allowedProtocol =
+        target.protocol === "https:" || (import.meta.env.DEV && target.protocol === "http:");
+      if (!allowedProtocol || (details?.callbackHost && target.hostname !== details.callbackHost)) {
+        throw new Error("Unexpected connection redirect destination. Start again from Gemini.");
+      }
+      window.location.assign(target.href);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not connect.");
       setBusy(false);

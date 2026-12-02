@@ -64,7 +64,7 @@ async function renderLedgerImage(statement: LedgerImage): Promise<Blob> {
   const headerHeight = 150 + metadataLines.length * 24;
   const height = headerHeight + 44 + rows.reduce((sum, row) => sum + row.height, 0) + 60;
   if (height > 30000) throw new Error("Choose a shorter date range to export this ledger as one image.");
-  const scale = Math.min(2, 30000 / height, Math.sqrt(32_000_000 / (width * height)));
+  const scale = Math.min(2, 30000 / height, Math.sqrt(16_000_000 / (width * height)));
   canvas.width = Math.ceil(width * scale);
   canvas.height = Math.ceil(height * scale);
   ctx.scale(scale, scale);

@@ -90,7 +90,8 @@ function useNavigationController() {
     },
     [navigateTo],
   );
-  return { route: { page, params }, navigate };
+  const route = useMemo(() => ({ page, params }), [page, params]);
+  return useMemo(() => ({ route, navigate }), [route, navigate]);
 }
 
 /** Update multiple filters atomically; URL state survives Back, Forward and reload. */
@@ -98,7 +99,7 @@ export function usePageSearch() {
   const navigate = useNavigate();
   const search = useRouterState({ select: (s) => s.location.search });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const params = searchSchema.parse(search);
+  const params = useMemo(() => searchSchema.parse(search), [search]);
   const patch = useCallback(
     (values: Partial<RouteParams>) => {
       void navigate({
@@ -110,7 +111,7 @@ export function usePageSearch() {
     },
     [navigate, pathname],
   );
-  return { params, patch };
+  return useMemo(() => ({ params, patch }), [params, patch]);
 }
 
 const NavigationContext = createContext<ReturnType<typeof useNavigationController> | null>(null);

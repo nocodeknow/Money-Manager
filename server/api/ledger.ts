@@ -1,4 +1,4 @@
-import { protectCheckpoint } from "./checkpoints";
+import { listCheckpoints, protectCheckpoint } from "./checkpoints";
 import type { LedgerDatabase, PreparedStatement } from "../db/sqlite";
 import { eq, sql } from "drizzle-orm";
 import type { AccountWrite, PersonWrite, TransactionWrite } from "../../shared/contracts";
@@ -6,7 +6,13 @@ import { categoryIsArchived } from "../../shared/categories";
 import { createDatabase, prepareQuery } from "../db/client";
 import { fromPaise, toPaise } from "../db/money";
 import { loadCatalog, loadTransactionContext } from "../db/repository";
-import { assertUndoState, commitHistoryMutation, historyInsert, type UndoContext } from "./history-storage";
+import {
+  assertUndoState,
+  commitHistoryMutation,
+  historyInsert,
+  runGuardedBatch,
+  type UndoContext,
+} from "./history-storage";
 import { transactionVersion } from "../../shared/history";
 import { inboxEntries, journalLines, ledgers, transactions } from "../db/schema";
 import { normalizeSnapshot } from "../db/snapshot";
@@ -131,14 +137,24 @@ export async function saveTransaction(
   }
   add(db.update(transactions).set({ posted: true }).where(eq(transactions.id, tx.id)));
   statements.push(historyInsert(binding, mode, original ?? null, tx, snapshot, undo, header.modifiedAt));
-  await commitHistoryMutation(
-    binding,
-    state.revision,
-    statements,
-    original && original.date < tx.date ? original.date : tx.date,
-    undo,
-    checkpointPage,
-  );
+  try {
+    await commitHistoryMutation(
+      binding,
+      state.revision,
+      statements,
+      original && original.date < tx.date ? original.date : tx.date,
+      undo,
+      checkpointPage,
+    );
+  } catch (error) {
+    if (
+      inboxId &&
+      !(await db.select({ id: inboxEntries.id }).from(inboxEntries).where(eq(inboxEntries.id, inboxId)).get())
+    ) {
+      throw new ApiError(409, "This inbox entry was already processed or discarded.");
+    }
+    throw error;
+  }
   return { transaction: tx, created: mode === "create" };
 }
 
@@ -182,24 +198,28 @@ export async function addLedger(
     .where(sql`${ledgers.kind} IN ('asset','person') AND lower(${ledgers.name}) = lower(${input.name})`)
     .limit(1);
   if (duplicate.length) throw new ApiError(409, "An account or person already has this name.");
+  const page = await listCheckpoints(binding);
   const protection = await protectCheckpoint(
     binding,
     input.openingBalance !== 0 ? input.openedOn : undefined,
+    page,
   );
-  await protection.batch([
-    prepareQuery(
-      binding,
-      db.insert(ledgers).values({
-        id: input.id,
-        name: input.name,
-        kind,
-        accountKind: "kind" in input ? input.kind : null,
-        detail: "detail" in input ? input.detail : null,
-        openingBalancePaise: toPaise(input.openingBalance),
-        openedOn: input.openedOn,
-        sortOrder: sql`(SELECT COALESCE(MAX(sort_order), -1) + 1 FROM ledgers)`,
-      }),
-    ),
-  ]);
+  await runGuardedBatch(binding, page.revision, () =>
+    protection.batch([
+      prepareQuery(
+        binding,
+        db.insert(ledgers).values({
+          id: input.id,
+          name: input.name,
+          kind,
+          accountKind: "kind" in input ? input.kind : null,
+          detail: "detail" in input ? input.detail : null,
+          openingBalancePaise: toPaise(input.openingBalance),
+          openedOn: input.openedOn,
+          sortOrder: sql`(SELECT COALESCE(MAX(sort_order), -1) + 1 FROM ledgers)`,
+        }),
+      ),
+    ]),
+  );
   return input;
 }

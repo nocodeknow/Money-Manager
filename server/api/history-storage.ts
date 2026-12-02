@@ -111,6 +111,26 @@ export function historyInsert(
     );
 }
 
+export async function runGuardedBatch<T>(
+  binding: LedgerDatabase,
+  expectedRevision: number,
+  fn: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (/constraint|CHECK|UNIQUE/i.test(message)) {
+      const current = await binding
+        .prepare("SELECT revision FROM ledger_state WHERE id=1")
+        .first<number>("revision");
+      if (current !== expectedRevision)
+        throw new ApiError(409, "Ledger changed concurrently. Reload and try again.");
+    }
+    throw error;
+  }
+}
+
 export async function commitHistoryMutation(
   binding: LedgerDatabase,
   revision: number,

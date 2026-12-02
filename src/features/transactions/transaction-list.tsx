@@ -59,6 +59,10 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
   const selectedId = selected?.id;
   const selectedPerson = ledger ? people.find((person) => person.id === selectedId) : undefined;
   const today = todayIST();
+  const categoryById = useMemo(
+    () => new Map(categories.map((category) => [category.id, category])),
+    [categories],
+  );
   const runningBalances = useMemo(
     () =>
       new Map(
@@ -522,16 +526,15 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                                     .map((id) => categoryPath(id, categories))
                                     .join(" · ")}
                                 >
-                                  {categories.find((category) => category.id === t.categoryId) && (
+                                  {t.categoryId && categoryById.get(t.categoryId) && (
                                     <CategoryChip
-                                      category={categories.find((category) => category.id === t.categoryId)!}
+                                      category={categoryById.get(t.categoryId)!}
                                       className="size-6"
                                     />
                                   )}
                                   {t.categoryIds && t.categoryIds.length > 1
                                     ? "Multiple categories"
-                                    : (categories.find((category) => category.id === t.categoryId)?.name ??
-                                      "—")}
+                                    : ((t.categoryId && categoryById.get(t.categoryId)?.name) ?? "—")}
                                 </span>
                               )}
                               {(t.type === "expense" || t.type === "income") && (

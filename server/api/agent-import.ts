@@ -122,6 +122,7 @@ export async function importAgentInbox(
   db: LedgerDatabase,
   credentialId: string,
   body: unknown,
+  requireReviewed = false,
 ): Promise<AgentReceipt> {
   const parsed = agentSubmissionSchema.safeParse(body);
   if (!parsed.success) throw new ApiError(400, `${parsed.error.issues[0]?.message} Nothing was imported.`);
@@ -158,6 +159,8 @@ export async function importAgentInbox(
   }
   // Already-received entries remain safe to retry even if their account was since archived/deleted.
   const fresh = entries.map((entry, index) => ({ entry, index })).filter(({ entry }) => !prior.has(entry.id));
+  if (requireReviewed && fresh.length > 0 && !parsed.data.reviewed)
+    throw new ApiError(400, "Include reviewed comparison state before staging new entries.");
   const rows = fresh.length
     ? await prepareInboxRows(db, {
         version: 1,
@@ -174,7 +177,13 @@ export async function importAgentInbox(
       sourceId: entry.id,
       fingerprint: fingerprints[index],
       eventKey: entry.bankReference
-        ? hash(JSON.stringify([rows[rowIndex].accountId, entry.direction, entry.bankReference]))
+        ? hash(
+            JSON.stringify([
+              rows[rowIndex].accountId,
+              entry.direction,
+              entry.bankReference.trim().toUpperCase(),
+            ]),
+          )
         : null,
       eventFingerprint: entry.bankReference
         ? hash(
@@ -298,16 +307,25 @@ export async function importAgentInbox(
 }
 
 /** Shared delivery/error reporting for HTTP and MCP adapters. */
-export async function deliverAgentInbox(db: LedgerDatabase, credentialId: string, body: unknown) {
+export async function deliverAgentInbox(
+  db: LedgerDatabase,
+  credentialId: string,
+  body: unknown,
+  requireReviewed = false,
+) {
   try {
-    if (Buffer.byteLength(JSON.stringify(body), "utf8") > 64 * 1024)
+    if (Buffer.byteLength(JSON.stringify(body) ?? "", "utf8") > 64 * 1024)
       throw new ApiError(400, "Agent batches must be no larger than 64 KiB. Nothing was imported.");
-    return await importAgentInbox(db, credentialId, body);
+    return await importAgentInbox(db, credentialId, body, requireReviewed);
   } catch (error) {
-    await db
-      .prepare("UPDATE agent_import_state SET last_error = ? WHERE id = 1")
-      .bind(error instanceof ApiError ? error.message : "An agent import failed. Retry the same batch.")
-      .run();
+    try {
+      await db
+        .prepare("UPDATE agent_import_state SET last_error = ? WHERE id = 1")
+        .bind(error instanceof ApiError ? error.message : "An agent import failed. Retry the same batch.")
+        .run();
+    } catch {
+      // Preserve the original failure when recording last_error fails.
+    }
     throw error;
   }
 }

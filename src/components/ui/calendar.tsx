@@ -39,7 +39,9 @@ export function Calendar({
   const first = addDays(start, -((parseDate(start).getDay() + 6) % 7));
   const days = Array.from({ length: 42 }, (_, index) => addDays(first, index));
   const previewEnd = from && !to && hovered > from ? hovered : to;
-  const firstYear = Number(min.slice(0, 4));
+  const explicitMinYear = min !== "0001-01-01" ? Number(min.slice(0, 4)) : 1970;
+  const valueYear = value ? Number(value.slice(0, 4)) : explicitMinYear;
+  const firstYear = Math.min(explicitMinYear, valueYear);
   const lastYear = Number(max.slice(0, 4));
   const selectedFocus =
     days.includes(focused) && focused >= start && focused <= monthEnd(month)

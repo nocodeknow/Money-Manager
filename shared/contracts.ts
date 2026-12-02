@@ -66,6 +66,7 @@ export type AccountWrite = z.infer<typeof accountWriteSchema>;
 export type PersonWrite = z.infer<typeof personWriteSchema>;
 
 export const transactionResponseSchema = transactionWriteSchema.safeExtend({
+  id: z.string().min(1).max(120),
   description: z.string().max(500),
   note: z.string().max(4000).optional(),
   amount: rupees,

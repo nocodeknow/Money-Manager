@@ -199,7 +199,20 @@ export async function restoreBackup(binding: LedgerDatabase, input: RestoreReque
     10,
     ledgerRows(backup.data),
   );
-  if (preservedGrants.length) insertJson("portal_grants", "client_id,ledger_id", 2, preservedGrants);
+  if (preservedGrants.length) {
+    for (const chunk of jsonChunks(preservedGrants)) {
+      statements.push(
+        binding
+          .prepare(
+            `INSERT OR IGNORE INTO portal_grants (client_id, ledger_id)
+             SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
+             FROM json_each(?)
+             WHERE EXISTS (SELECT 1 FROM portal_clients WHERE id = json_extract(value, '$[0]'))`,
+          )
+          .bind(chunk),
+      );
+    }
+  }
   insertJson(
     "transactions",
     "id,date,type,description,note,source,account_id,to_account_id,modified_at",

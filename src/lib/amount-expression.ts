@@ -1,6 +1,8 @@
 const ALLOWED_AMOUNT_INPUT = /^[\d.+\-*/()]*$/;
 const PLAIN_DECIMAL = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
 const ARITHMETIC_OPERATOR = /[+*/()]|(?<=[\d)])-/;
+const MAX_EXPR_LENGTH = 256;
+const MAX_DEPTH = 32;
 
 export function stripAmountFormatting(value: string): string {
   return value.replace(/[,₹\s]/g, "");
@@ -26,7 +28,7 @@ export function formatEvaluatedAmount(value: number): string {
  */
 export function evaluateAmountExpression(value: string): number {
   const clean = stripAmountFormatting(value);
-  if (!clean) return Number.NaN;
+  if (!clean || clean.length > MAX_EXPR_LENGTH) return Number.NaN;
   if (PLAIN_DECIMAL.test(clean)) return Number(clean);
 
   let pos = 0;
@@ -51,15 +53,16 @@ export function evaluateAmountExpression(value: string): number {
     return Number(clean.slice(start, pos));
   };
 
-  const parseFactor = (): number => {
+  const parseFactor = (depth: number): number => {
+    if (depth > MAX_DEPTH) return Number.NaN;
     const ch = clean[pos];
     if (ch === "-") {
       pos++;
-      return -parseFactor();
+      return -parseFactor(depth + 1);
     }
     if (ch === "(") {
       pos++;
-      const inner = parseExpr();
+      const inner = parseExpr(depth + 1);
       if (clean[pos] !== ")") return Number.NaN;
       pos++;
       return inner;
@@ -67,11 +70,11 @@ export function evaluateAmountExpression(value: string): number {
     return parseNumber();
   };
 
-  const parseTerm = (): number => {
-    let left = parseFactor();
+  const parseTerm = (depth: number): number => {
+    let left = parseFactor(depth);
     while (pos < clean.length && (clean[pos] === "*" || clean[pos] === "/")) {
       const op = clean[pos++];
-      const right = parseFactor();
+      const right = parseFactor(depth);
       if (!Number.isFinite(left) || !Number.isFinite(right)) return Number.NaN;
       if (op === "/") {
         if (right === 0) return Number.NaN;
@@ -83,18 +86,19 @@ export function evaluateAmountExpression(value: string): number {
     return left;
   };
 
-  const parseExpr = (): number => {
-    let left = parseTerm();
+  const parseExpr = (depth: number): number => {
+    let left = parseTerm(depth);
     while (pos < clean.length && (clean[pos] === "+" || clean[pos] === "-")) {
       const op = clean[pos++];
-      const right = parseTerm();
+      const right = parseTerm(depth);
       if (!Number.isFinite(left) || !Number.isFinite(right)) return Number.NaN;
       left = op === "+" ? left + right : left - right;
     }
     return left;
   };
 
-  const result = parseExpr();
+  const result = parseExpr(0);
   if (pos !== clean.length || !Number.isFinite(result)) return Number.NaN;
-  return Math.round(result * 100) / 100;
+  const rounded = Math.round(result * 100) / 100;
+  return rounded === 0 ? 0 : rounded;
 }

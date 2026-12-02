@@ -123,7 +123,10 @@ export async function redeemClientInvite(
   password: string,
   owners: ReadonlySet<string>,
 ) {
-  const hash = await tokenHash(token);
+  if (!/^[a-f0-9]{64}$/.test(token) || password.length < 12 || password.length > 128) {
+    throw new ApiError(400, "This invitation is invalid or expired. Ask the admin for a new link.");
+  }
+  const [hash, passwordHash] = await Promise.all([tokenHash(token), hashPassword(password)]);
   const now = new Date().toISOString();
   const client = await db
     .prepare(
@@ -133,7 +136,6 @@ export async function redeemClientInvite(
     .first<{ id: string; email: string; name: string }>();
   if (!client || owners.has(client.email))
     throw new ApiError(400, "This invitation is invalid or expired. Ask the admin for a new link.");
-  const passwordHash = await hashPassword(password);
   const redemption = crypto.randomUUID();
   // A single D1 transaction claims the invitation and gates every credential mutation on that claim.
   // Concurrent redemption, revocation or replacement cannot reuse a token or partially change an account.
@@ -194,7 +196,7 @@ export async function clientStatements(db: D1Database, email: string): Promise<P
         `SELECT j.ledger_id,t.id,t.date,t.description,j.debit_paise,j.credit_paise FROM journal_lines j
       JOIN transactions t ON t.id=j.transaction_id JOIN portal_grants g ON g.ledger_id=j.ledger_id
       JOIN portal_clients p ON p.id=g.client_id JOIN ledgers l ON l.id=j.ledger_id
-      WHERE p.email=? AND p.enabled=1 AND l.kind='person' AND t.posted=1 ORDER BY t.date,t.id`,
+      WHERE p.email=? AND p.enabled=1 AND l.kind='person' AND t.posted=1 ORDER BY t.date,t.id,j.position`,
       )
       .bind(email),
   ]);

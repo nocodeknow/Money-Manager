@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createTransactionSchema, parseAmount } from "../features/transactions/form-schemas";
 import { parsePaise } from "../features/transactions/split-schema";
+import { evaluateAmountExpression } from "../lib/amount-expression";
 
 const valid = {
   type: "expense" as const,
@@ -63,4 +64,10 @@ it("updates today's validation bound dynamically across midnight IST", () => {
   expect(createTransactionSchema().safeParse({ ...valid, date: "2026-10-18" }).success).toBe(false);
   vi.setSystemTime(new Date("2026-10-17T18:30:01.000Z")); // 00:00:01 IST on 2026-10-18
   expect(createTransactionSchema().safeParse({ ...valid, date: "2026-10-18" }).success).toBe(true);
+});
+
+it("caps expression length and recursion depth and normalizes negative zero", () => {
+  expect(evaluateAmountExpression("-".repeat(5000))).toBeNaN();
+  expect(evaluateAmountExpression("(".repeat(100) + "1" + ")".repeat(100))).toBeNaN();
+  expect(Object.is(evaluateAmountExpression("0 * -1"), 0)).toBe(true);
 });

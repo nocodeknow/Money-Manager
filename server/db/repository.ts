@@ -6,7 +6,7 @@ import { fromPaise } from "./money";
 import { ledgers, ledgerState } from "./schema";
 import type { LedgerCatalog } from "../../shared/contracts";
 import type { LedgerRow, TransactionRow, JournalLineRow } from "./schema";
-import type { LedgerSnapshot } from "./snapshot";
+import { compareIds, type LedgerSnapshot } from "../../shared/snapshot";
 import type { CheckpointPage } from "../../shared/checkpoints";
 
 // Pack bounded groups in SQLite to avoid thousands of per-cell ORM conversions
@@ -101,19 +101,6 @@ function packedRowQuery(
   return transactionId === undefined ? statement : statement.bind(transactionId);
 }
 
-/** Match SQLite BINARY text order, including supplementary Unicode in imported IDs. */
-function compareIds(a: string, b: string) {
-  let i = 0;
-  let j = 0;
-  while (i < a.length && j < b.length) {
-    const left = a.codePointAt(i)!;
-    const right = b.codePointAt(j)!;
-    if (left !== right) return left < right ? -1 : 1;
-    i += left > 0xffff ? 2 : 1;
-    j += right > 0xffff ? 2 : 1;
-  }
-  return i < a.length ? 1 : j < b.length ? -1 : 0;
-}
 function unpack<T>(result: QueryResult<{ data: string }>): T[] {
   return result.results.flatMap((row) => JSON.parse(row.data) as T[]);
 }

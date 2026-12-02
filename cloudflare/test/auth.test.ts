@@ -127,8 +127,9 @@ it("uses one joined session lookup, caches reads without Google calls, and reche
   expect((await request("/api/session", cached, "GET", undefined, environment)).status).toBe(200);
   expect(queries).toHaveLength(0);
   await bindings.DB.prepare("DELETE FROM auth_session WHERE token=?").bind(seeded.token).run();
-  // Documented 60-second read cache; writes and full exports immediately reject revoked sessions.
-  expect((await request("/api/snapshot", cached, "GET", undefined, environment)).status).toBe(200);
+  // Non-sensitive session status can use the 60-second read cache; ledger reads, writes, and exports immediately reject revoked sessions.
+  expect((await request("/api/snapshot", cached, "GET", undefined, environment)).status).toBe(401);
+  expect((await request("/api/transaction-history", cached, "GET", undefined, environment)).status).toBe(401);
   expect((await request("/api/transactions", cached, "POST", {}, environment)).status).toBe(401);
   expect((await request("/api/backup", cached, "GET", undefined, environment)).status).toBe(401);
   expect(

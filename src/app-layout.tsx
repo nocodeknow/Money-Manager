@@ -194,7 +194,7 @@ function Shell() {
                         aria-hidden
                       />
                       {n.page === "inbox" && !inboxLoading && !inboxError && inboxItems.length > 0 && (
-                        <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-amber-9 px-1 text-[10px] leading-4 font-semibold text-amber-12 tabular-nums">
+                        <span className="absolute -top-1.5 -right-2.5 inline-flex min-w-4 items-center justify-center rounded-full bg-amber-9 px-1 text-[10px] leading-4 font-semibold text-[#21201c] tabular-nums">
                           {inboxItems.length > 99 ? "99+" : inboxItems.length}
                         </span>
                       )}

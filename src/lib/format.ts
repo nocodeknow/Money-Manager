@@ -12,7 +12,12 @@ export function todayIST(now = new Date()): string {
 
 const MINUS = "\u2212";
 
-export const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+export const r2 = (n: number): number => {
+  if (!Number.isFinite(n)) return 0;
+  const sign = n < 0 ? -1 : 1;
+  const rounded = Math.round(Math.abs(n) * 100 + 1e-9) / 100;
+  return rounded === 0 ? 0 : sign * rounded;
+};
 
 const fmtPaise = new Intl.NumberFormat("en-IN", {
   style: "currency",

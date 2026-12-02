@@ -77,3 +77,35 @@ it("explains transaction comparison access only when the read scope was requeste
     screen.getByText(/cannot approve entries, edit transactions or change balances/),
   ).toBeInTheDocument();
 });
+
+it("blocks unsafe or mismatched redirect destinations returned by the consent endpoint", async () => {
+  const assign = vi.fn();
+  const originalLocation = window.location;
+  vi.stubGlobal("location", {
+    ...originalLocation,
+    assign,
+    get search() {
+      return originalLocation.search;
+    },
+  });
+  for (const url of ["javascript:alert(1)", "https://evil.example/cb", "not a url"]) {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({
+            name: "Gemini",
+            callbackHost: "oauth-redirect.googleusercontent.com",
+            scope: "inbox:submit",
+          }),
+        )
+        .mockResolvedValueOnce(Response.json({ url })),
+    );
+    const { unmount } = render(<AgentConsent />);
+    fireEvent.click(await screen.findByRole("button", { name: "Allow Inbox delivery" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Start again from Gemini.");
+    expect(assign).not.toHaveBeenCalled();
+    unmount();
+  }
+});

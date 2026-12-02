@@ -22,6 +22,19 @@ const endpoint =
   process.env.MONEY_MANAGER_MCP_URL ||
   config.endpoint ||
   "https://money-manager.meegonemad.qzz.io/api/agent/mcp";
+try {
+  const parsedEndpoint = new globalThis.URL(endpoint);
+  const isLocalHttp =
+    parsedEndpoint.protocol === "http:" &&
+    (parsedEndpoint.hostname === "127.0.0.1" || parsedEndpoint.hostname === "localhost");
+  if (parsedEndpoint.protocol !== "https:" && !isLocalHttp) {
+    console.error(`Refusing non-HTTPS MCP endpoint: ${endpoint}`);
+    process.exit(1);
+  }
+} catch {
+  console.error(`Invalid MCP endpoint URL: ${endpoint}`);
+  process.exit(1);
+}
 const token = typeof config.token === "string" ? config.token.trim() : "";
 if (!token) {
   console.error(`Missing or empty "token" in ${credsPath}.`);
@@ -50,17 +63,20 @@ rl.on("line", (line) => {
   if (!trimmed) return;
   pending += 1;
   void (async () => {
-    let json;
+    let requestId;
     try {
-      json = JSON.parse(trimmed);
-    } catch (err) {
-      console.error("Invalid JSON-RPC input:", err);
-      return;
-    }
-    const requestId = typeof json === "object" && json !== null && "id" in json ? json.id : undefined;
-    try {
+      let json;
+      try {
+        json = JSON.parse(trimmed);
+      } catch (err) {
+        console.error("Invalid JSON-RPC input:", err);
+        writeJsonRpcError(null, -32700, "Parse error");
+        return;
+      }
+      requestId = typeof json === "object" && json !== null && "id" in json ? json.id : undefined;
       const res = await globalThis.fetch(endpoint, {
         method: "POST",
+        redirect: "error",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",

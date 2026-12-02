@@ -1,5 +1,5 @@
 import { LoadingState } from "../components/ui/loading-state";
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { AccessStatus } from "../../shared/auth";
 import { safeReturnTo } from "../../shared/auth";
 import { AuthContext } from "../auth-context";
@@ -78,6 +78,7 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
     await endSession();
     setStatus({ mode: "cloud", configured: true, user: null });
   }, []);
+  const authValue = useMemo(() => (status ? { status, signOut } : null), [status, signOut]);
 
   if (invitation)
     return (
@@ -123,7 +124,7 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
     return opening;
   }
   return (
-    <AuthContext.Provider value={{ status, signOut }}>
+    <AuthContext.Provider value={authValue}>
       <Suspense fallback={opening}>
         {status.mode === "cloud" && status.user?.role === "client" ? <ClientPortal /> : children}
       </Suspense>

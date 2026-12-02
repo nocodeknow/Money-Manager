@@ -219,6 +219,7 @@ export function SplitTransactionForm({
   const [posting, setPosting] = useState(false);
   const [saveError, setSaveError] = useState("");
   const submit = (event: FormEvent) => {
+    event.preventDefault();
     if (submitting.current) return;
     submitting.current = true;
     onSavingChange(true);

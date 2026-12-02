@@ -3,6 +3,7 @@
 import argparse
 import collections
 import datetime
+from decimal import Decimal, InvalidOperation
 import difflib
 import json
 from pathlib import Path
@@ -22,19 +23,21 @@ def normalize(value):
 def load(db):
     # One consistent read transaction, including the live WAL. No database writes.
     con = sqlite3.connect(Path(db).resolve().as_uri() + '?mode=ro', uri=True)
-    con.row_factory = sqlite3.Row
-    con.execute('PRAGMA query_only=ON')
-    con.execute('BEGIN')
-    ledgers = {r['id']: dict(r) for r in con.execute('SELECT * FROM ledgers')}
-    lines = collections.defaultdict(list)
-    for row in con.execute('SELECT * FROM journal_lines ORDER BY position'):
-        lines[row['transaction_id']].append(dict(row))
-    transactions = [dict(r) for r in con.execute('SELECT * FROM transactions WHERE posted=1 ORDER BY date,id')]
-    for tx in transactions:
-        tx['lines'] = lines[tx['id']]
-    history = dict(con.execute('SELECT action,count(*) FROM transaction_history GROUP BY action'))
-    con.close()
-    return ledgers, transactions, history
+    try:
+        con.row_factory = sqlite3.Row
+        con.execute('PRAGMA query_only=ON')
+        con.execute('BEGIN')
+        ledgers = {r['id']: dict(r) for r in con.execute('SELECT * FROM ledgers')}
+        lines = collections.defaultdict(list)
+        for row in con.execute('SELECT * FROM journal_lines ORDER BY position'):
+            lines[row['transaction_id']].append(dict(row))
+        transactions = [dict(r) for r in con.execute('SELECT * FROM transactions WHERE posted=1 ORDER BY date,id')]
+        for tx in transactions:
+            tx['lines'] = lines[tx['id']]
+        history = dict(con.execute('SELECT action,count(*) FROM transaction_history GROUP BY action'))
+        return ledgers, transactions, history
+    finally:
+        con.close()
 
 
 def examples(transactions, account, direction):
@@ -63,9 +66,20 @@ def active(ledger_id, ledgers):
 
 
 def suggest(entry, ledgers, transactions):
+    if not isinstance(entry, dict):
+        raise ValueError('Entry must be a JSON object')
     required = {'date', 'account', 'direction', 'narration'}
     if not required <= entry.keys() or entry['direction'] not in ('debit', 'credit'):
         raise ValueError('Entry needs date, account, narration and debit/credit direction')
+    if not all(isinstance(entry[k], str) for k in required):
+        raise ValueError('Entry date, account, direction and narration must be strings')
+    if 'amount' in entry and entry['amount'] is not None:
+        if isinstance(entry['amount'], bool):
+            raise ValueError('Entry amount must be numeric')
+        try:
+            Decimal(str(entry['amount']))
+        except InvalidOperation as exc:
+            raise ValueError('Entry amount must be a valid decimal') from exc
     datetime.date.fromisoformat(entry['date'])
     accounts = [x for x in ledgers.values() if x['kind'] == 'asset' and x['name'] == entry['account'] and active(x['id'], ledgers)]
     if len(accounts) != 1:
@@ -104,8 +118,7 @@ def suggest(entry, ledgers, transactions):
         result['confidence'] = 'medium' if safe else 'low'
     if safe and len(exact) >= 3 and max(x[0]['date'] for x in exact) >= (datetime.date.fromisoformat(entry['date']) - datetime.timedelta(days=90)).isoformat():
         result['confidence'] = 'high'
-    if safe and exact and 'amount' in entry:
-        from decimal import Decimal
+    if safe and exact and entry.get('amount') is not None:
         amount = Decimal(str(entry['amount'])) * 100
         if not amount.is_finite() or amount <= 0 or amount != amount.to_integral_value():
             raise ValueError('Amount must be positive rupees with at most two decimals')

@@ -120,7 +120,6 @@ function ClientPortalContent() {
       })
       .catch((e: Error) => {
         if (active) {
-          setStatements(null);
           setError(e.message);
         }
       });
@@ -171,9 +170,12 @@ function ClientPortalContent() {
         </div>
       </div>
       {error && (
-        <p role="alert" className="mb-6 text-sm text-red-11">
-          {error}
-        </p>
+        <div role="alert" className="mb-6 flex flex-wrap items-center gap-3 text-sm text-red-11">
+          <p>{error}</p>
+          <Button size="sm" variant="secondary" onClick={() => setAttempt((v) => v + 1)}>
+            Retry
+          </Button>
+        </div>
       )}
       {!statements && !error && (
         <p role="status" className="text-sm text-sand-11">

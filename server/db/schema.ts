@@ -264,17 +264,21 @@ export const agentImportState = sqliteTable(
   },
   (t) => [check("agent_import_state_singleton", sql`${t.id} = 1`)],
 );
-export const agentImportCredentials = sqliteTable("agent_import_credentials", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  tokenHash: text("token_hash").notNull(),
-  ownerEmail: text("owner_email").notNull(),
-  createdAt: text("created_at").notNull(),
-  lastUsedAt: text("last_used_at"),
-  revokedAt: text("revoked_at"),
-  rateWindow: integer("rate_window").notNull().default(0),
-  rateCount: integer("rate_count").notNull().default(0),
-});
+export const agentImportCredentials = sqliteTable(
+  "agent_import_credentials",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    ownerEmail: text("owner_email").notNull(),
+    createdAt: text("created_at").notNull(),
+    lastUsedAt: text("last_used_at"),
+    revokedAt: text("revoked_at"),
+    rateWindow: integer("rate_window").notNull().default(0),
+    rateCount: integer("rate_count").notNull().default(0),
+  },
+  (t) => [uniqueIndex("agent_credentials_token_hash_idx").on(t.tokenHash)],
+);
 export const agentInboxReceipts = sqliteTable(
   "agent_inbox_receipts",
   {

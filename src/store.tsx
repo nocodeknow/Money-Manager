@@ -147,6 +147,7 @@ export function StoreProvider({
         },
         (failure: unknown) => {
           inboxPending.current = false;
+          inboxRequest.current = null;
           setInbox((current) => ({
             ...current,
             loading: false,
@@ -168,11 +169,16 @@ export function StoreProvider({
   }, [status, loadInbox]);
   const clearInbox = useCallback(
     async (ids: string[]) => {
-      await repository.clearInbox(ids);
-      const removed = new Set(ids);
-      setInbox((current) => ({ ...current, items: current.items.filter((item) => !removed.has(item.id)) }));
+      try {
+        await repository.clearInbox(ids);
+        const removed = new Set(ids);
+        setInbox((current) => ({ ...current, items: current.items.filter((item) => !removed.has(item.id)) }));
+      } catch (failure) {
+        void refreshInbox().catch(() => {});
+        throw failure;
+      }
     },
-    [repository],
+    [repository, refreshInbox],
   );
   const loadAgentSettings = useCallback(() => repository.loadAgentSettings(), [repository]);
   const setAgentEnabled = useCallback(
@@ -357,6 +363,7 @@ export function StoreProvider({
       restoreBackup,
     ],
   );
+  const inboxValue = useMemo(() => ({ ...inbox, refresh: refreshInbox }), [inbox, refreshInbox]);
   if (status === "loading") return <LoadingState fullScreen label="Loading your ledger…" />;
   if (status === "error")
     return (
@@ -383,7 +390,7 @@ export function StoreProvider({
   return (
     <ActionsContext.Provider value={actions}>
       <LedgerContext.Provider value={state}>
-        <InboxContext.Provider value={{ ...inbox, refresh: refreshInbox }}>{children}</InboxContext.Provider>
+        <InboxContext.Provider value={inboxValue}>{children}</InboxContext.Provider>
       </LedgerContext.Provider>
     </ActionsContext.Provider>
   );

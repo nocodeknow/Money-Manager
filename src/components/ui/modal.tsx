@@ -51,7 +51,11 @@ export function Modal({
                 ref.current?.querySelectorAll<HTMLElement>(
                   "[data-autofocus],input:not([type=hidden]),select,textarea",
                 ) ?? [],
-              ).filter((element) => !element.closest("[hidden]"));
+              ).filter(
+                (element) =>
+                  !element.closest("[hidden],[inert]") &&
+                  !element.matches(":disabled,[aria-disabled='true']"),
+              );
               const target =
                 initialFocus?.current ??
                 candidates.find((element) => element.hasAttribute("data-autofocus")) ??

@@ -46,9 +46,17 @@ class SqliteStatement implements PreparedStatement {
   }
   execute<T>(): QueryResult<T> {
     const statement = this.db.cachedStatement(this.sql);
+    const trimmed = this.sql.trimStart().toUpperCase();
+    const isRead = trimmed.startsWith("SELECT") || trimmed.startsWith("PRAGMA") || trimmed.startsWith("WITH");
+    if (!isRead && !/\bRETURNING\b/i.test(this.sql)) {
+      const info = statement.run(...this.values);
+      return { results: [], meta: { changes: Number(info.changes) } };
+    }
     const results = statement.all(...this.values) as T[];
-    const { changes } = this.db.cachedStatement("SELECT changes() AS changes").get()!;
-    return { results, meta: { changes: Number(changes) } };
+    const changes = isRead
+      ? 0
+      : Number(this.db.cachedStatement("SELECT changes() AS changes").get()?.changes ?? 0);
+    return { results, meta: { changes } };
   }
   async all<T = Record<string, unknown>>() {
     return this.execute<T>();
@@ -87,24 +95,38 @@ export class SqliteDatabase implements LedgerDatabase {
     this.statements.set(sql, statement);
     return statement;
   }
-  atomic<T>(action: () => T): T {
-    this.connection.exec("BEGIN IMMEDIATE");
+  atomic<T>(action: () => T, mode: "IMMEDIATE" | "DEFERRED" = "IMMEDIATE"): T {
+    this.connection.exec(`BEGIN ${mode}`);
     try {
       const result = action();
       this.connection.exec("COMMIT");
       return result;
     } catch (error) {
-      this.connection.exec("ROLLBACK");
+      try {
+        if (this.connection.isTransaction) this.connection.exec("ROLLBACK");
+      } catch {
+        // Preserve the original root-cause error if SQLite already rolled back.
+      }
       throw error;
     }
   }
   async batch<T = Record<string, unknown>>(statements: PreparedStatement[]): Promise<QueryResult<T>[]> {
-    return this.atomic(() =>
-      statements.map((statement) => {
-        if (!(statement instanceof SqliteStatement) || statement.db !== this)
-          throw new Error("Batch statements must share one connection.");
-        return statement.execute<T>();
-      }),
+    const typed = statements.map((statement) => {
+      if (!(statement instanceof SqliteStatement) || statement.db !== this)
+        throw new Error("Batch statements must share one connection.");
+      return statement;
+    });
+    const isReadOnly = typed.every((statement) => {
+      const trimmed = statement.sql.trimStart().toUpperCase();
+      return (
+        trimmed.startsWith("SELECT") ||
+        trimmed.startsWith("WITH") ||
+        (trimmed.startsWith("PRAGMA") && !trimmed.includes("="))
+      );
+    });
+    return this.atomic(
+      () => typed.map((statement) => statement.execute<T>()),
+      isReadOnly ? "DEFERRED" : "IMMEDIATE",
     );
   }
   async exec(sql: string) {

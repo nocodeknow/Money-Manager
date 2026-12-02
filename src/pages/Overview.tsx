@@ -65,7 +65,7 @@ export default function Overview() {
 
   const flows = useMemo(() => monthlyFlows(transactions, months), [transactions, months]);
   const idx = months.indexOf(month);
-  const cur = flows[idx];
+  const cur = flows[idx] ?? { month, income: 0, expense: 0, net: 0 };
   const prev = idx > 0 ? flows[idx - 1] : null;
   const chartData = flows.slice(Math.max(0, idx - 5), idx + 1);
   const rate = cur.income > 0 ? cur.net / cur.income : NaN;

@@ -132,7 +132,12 @@ export function reducer(state: AppState, action: Action): AppState {
     case "delete_tx":
       return { ...state, transactions: state.transactions.filter((tx) => tx.id !== action.id) };
     case "add_tx":
-      return { ...state, transactions: [action.tx, ...state.transactions].sort(byDateDesc) };
+      return {
+        ...state,
+        transactions: [action.tx, ...state.transactions.filter((tx) => tx.id !== action.tx.id)].sort(
+          byDateDesc,
+        ),
+      };
     case "update_tx":
       return {
         ...state,

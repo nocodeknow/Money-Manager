@@ -40,6 +40,7 @@ export function CashflowChart({ data, height = 288 }: { data: MonthFlow[]; heigh
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const pid = useId().replace(/:/g, "");
+  if (data.length === 0) return null;
   const w = Math.max(width, 320);
   const m = { top: 26, right: 16, bottom: 34, left: 54 };
   const iw = w - m.left - m.right;
@@ -279,6 +280,7 @@ export function LineChart({
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const pid = useId().replace(/:/g, "");
+  if (data.length === 0) return null;
   const w = Math.max(width, 320);
   const m = { top: 26, right: 28, bottom: 32, left: 58 };
   const iw = w - m.left - m.right;

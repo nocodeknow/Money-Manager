@@ -10,7 +10,11 @@ import {
 } from "./api/client-portal";
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { googleRedirect, INBOX_SCOPE, TRANSACTIONS_READ_SCOPE, CONSENT_PATH } from "./auth/agent-oauth";
-import { authenticateOAuthAgent, verifiedConsent } from "./auth/agent-oauth-resource";
+import {
+  authenticateOAuthAgent,
+  deriveOAuthCredentialId,
+  verifiedConsent,
+} from "./auth/agent-oauth-resource";
 import { handleAgentMcp } from "./agent-mcp";
 import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -48,7 +52,19 @@ cloud.use(
   secureHeaders({
     referrerPolicy: "no-referrer",
     xFrameOptions: "DENY",
-    strictTransportSecurity: "max-age=31536000; includeSubDomains",
+    strictTransportSecurity: "max-age=63072000; includeSubDomains; preload",
+    contentSecurityPolicy: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "blob:"],
+      fontSrc: ["'self'"],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+      baseUri: ["'none'"],
+      formAction: ["'self'"],
+    },
   }),
 );
 cloud.use("/api/*", async (c, next) => {
@@ -185,11 +201,15 @@ cloud.all("/api/auth/*", async (c) => {
   }
   const response = await c.get("auth").handler(c.req.raw);
   // The browser uses HttpOnly cookies; do not expose Better Auth's session token in JSON.
-  if (path === "/sign-in/email" && response.ok)
+  if (path === "/sign-in/email" && response.ok) {
+    const headers = new Headers(response.headers);
+    headers.delete("content-length");
+    headers.set("content-type", "application/json; charset=utf-8");
     return new Response(JSON.stringify({ success: true }), {
       status: response.status,
-      headers: response.headers,
+      headers,
     });
+  }
   return response;
 });
 
@@ -286,10 +306,14 @@ cloud.post("/api/clients/:id/sign-out", async (c) => {
 });
 cloud.delete("/api/clients/:id", async (c) => {
   const id = c.req.param("id");
+  const ownerList = [...c.get("authSettings").approvedEmails];
+  const placeholders = ownerList.map(() => "?").join(",");
   await c.env.DB.batch([
     c.env.DB.prepare(
-      "DELETE FROM auth_session WHERE userId IN (SELECT u.id FROM auth_user u JOIN portal_clients p ON lower(u.email) = p.email WHERE p.id = ?)",
-    ).bind(id),
+      `DELETE FROM auth_user
+       WHERE lower(email) IN (SELECT lower(email) FROM portal_clients WHERE id = ?)
+         ${ownerList.length ? `AND lower(email) NOT IN (${placeholders})` : ""}`,
+    ).bind(id, ...ownerList),
     c.env.DB.prepare("DELETE FROM portal_clients WHERE id = ?").bind(id),
   ]);
   return c.body(null, 204);
@@ -385,7 +409,43 @@ cloud.post("/api/agent-import/credentials", async (c) =>
   ),
 );
 cloud.delete("/api/agent-import/credentials/:id", async (c) => {
-  await revokeAgentCredential(new D1LedgerDatabase(c.env.DB), c.req.param("id"));
+  const id = c.req.param("id");
+  const cred = await c.env.DB.prepare("SELECT owner_email FROM agent_import_credentials WHERE id = ?")
+    .bind(id)
+    .first<{ owner_email: string }>();
+  await revokeAgentCredential(new D1LedgerDatabase(c.env.DB), id);
+  if (cred) {
+    const user = await c.env.DB.prepare("SELECT id FROM auth_user WHERE lower(email) = ?")
+      .bind(cred.owner_email.toLowerCase())
+      .first<{ id: string }>();
+    if (user) {
+      const clients = await c.env.DB.prepare(
+        `SELECT DISTINCT clientId FROM oauthConsent WHERE userId = ?
+         UNION SELECT DISTINCT clientId FROM oauthRefreshToken WHERE userId = ?
+         UNION SELECT DISTINCT clientId FROM oauthAccessToken WHERE userId = ?`,
+      )
+        .bind(user.id, user.id, user.id)
+        .all<{ clientId: string }>();
+      const matching = clients.results.filter((row) => deriveOAuthCredentialId(row.clientId, user.id) === id);
+      if (matching.length) {
+        const statements = matching.flatMap(({ clientId }) => [
+          c.env.DB.prepare("DELETE FROM oauthAccessToken WHERE clientId = ? AND userId = ?").bind(
+            clientId,
+            user.id,
+          ),
+          c.env.DB.prepare("DELETE FROM oauthRefreshToken WHERE clientId = ? AND userId = ?").bind(
+            clientId,
+            user.id,
+          ),
+          c.env.DB.prepare("DELETE FROM oauthConsent WHERE clientId = ? AND userId = ?").bind(
+            clientId,
+            user.id,
+          ),
+        ]);
+        await c.env.DB.batch(statements);
+      }
+    }
+  }
   return c.body(null, 204);
 });
 
@@ -468,10 +528,21 @@ export default {
         env.DB.prepare("DELETE FROM auth_rate_limit WHERE lastRequest < ?").bind(
           Date.now() - 24 * 60 * 60 * 1000,
         ),
+        env.DB.prepare("DELETE FROM oauthAccessToken WHERE expiresAt < ?").bind(now),
+        env.DB.prepare("DELETE FROM oauthRefreshToken WHERE expiresAt < ?").bind(now),
+        env.DB.prepare("DELETE FROM oauthClientAssertion WHERE expiresAt < ?").bind(now),
+        env.DB.prepare(
+          "UPDATE portal_clients SET invite_hash = NULL, invite_expires_at = NULL WHERE invite_expires_at IS NOT NULL AND invite_expires_at < ?",
+        ).bind(now),
       ]);
-    } catch {
-      console.error(JSON.stringify({ event: "history_cleanup_failed" }));
-      throw new Error("History cleanup failed.");
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          event: "scheduled_cleanup_failed",
+          name: error instanceof Error ? error.name : "Unknown",
+        }),
+      );
+      throw new Error("Scheduled cleanup failed.");
     }
   },
 } satisfies ExportedHandler<CloudflareBindings>;

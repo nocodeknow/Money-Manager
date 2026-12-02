@@ -28,7 +28,6 @@
   },
   "vars": {
     "BETTER_AUTH_URL": "https://money-manager.meegonemad.qzz.io",
-    "AUTH_ALLOWED_EMAILS": "sugusuganthan0000@gmail.com",
   },
   "triggers": { "crons": ["17 * * * *"] },
   "d1_databases": [
@@ -55,7 +54,6 @@
       "triggers": { "crons": [] },
       "vars": {
         "BETTER_AUTH_URL": "http://127.0.0.1:46384",
-        "AUTH_ALLOWED_EMAILS": "sugusuganthan0000@gmail.com",
       },
       "d1_databases": [
         {

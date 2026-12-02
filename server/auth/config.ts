@@ -129,6 +129,7 @@ export function createMoneyManagerAuth(
       customRules: {
         "/sign-in/social": { window: 60, max: 10 },
         "/sign-in/email": { window: 60, max: 5 },
+        "/oauth2/register": { window: 300, max: 5 },
       },
     },
     advanced: {

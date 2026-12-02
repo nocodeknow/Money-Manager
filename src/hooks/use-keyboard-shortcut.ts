@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 /** Page shortcuts yield to text entry, composite controls, overlays and handled keys. */
 export function canUseAppShortcut(event: KeyboardEvent, options: { allowModifiers?: boolean } = {}) {
@@ -24,14 +24,18 @@ export function canUseAppShortcut(event: KeyboardEvent, options: { allowModifier
   return !document.querySelector('[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]');
 }
 export function useKeyboardShortcut(key: string, action: () => boolean | void) {
+  const actionRef = useRef(action);
+  useEffect(() => {
+    actionRef.current = action;
+  }, [action]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== key || (event.shiftKey && key !== "?") || !canUseAppShortcut(event)) return;
-      if (action() !== false) event.preventDefault();
+      if (actionRef.current() !== false) event.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [key, action]);
+  }, [key]);
 }
 
 export function useMonthShortcuts(months: string[], selected: string, onChange: (month: string) => void) {

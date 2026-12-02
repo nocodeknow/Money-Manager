@@ -39,6 +39,7 @@ export function Tabs<T extends string>({
         const active = t.value === value;
         return (
           <button
+            type="button"
             key={t.value}
             ref={(el) => {
               refs.current[t.value] = el;

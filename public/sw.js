@@ -1,11 +1,16 @@
-/* global self, fetch, Response, URL */
+/* global self, fetch, Response, URL, caches */
 // Keep ledger data and authenticated responses on the network. Nothing is cached.
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    Promise.all([
+      caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key)))),
+      self.clients.claim(),
+    ]),
+  );
 });
 
 self.addEventListener("fetch", (event) => {

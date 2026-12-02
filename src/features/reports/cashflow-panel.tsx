@@ -21,6 +21,7 @@ export function CashflowTab({
   const allExpense = r2(trendFlows.reduce((sum, flow) => sum + flow.expense, 0));
   const allNet = r2(allIncome - allExpense);
   const allRate = allIncome > 0 ? allNet / allIncome : NaN;
+  const avgHint = (n: number) => (flows.length > 0 ? `${inr(n / flows.length)} / month avg` : undefined);
   return (
     <div className="space-y-5">
       <MetricGrid>
@@ -29,21 +30,21 @@ export function CashflowTab({
           icon={ArrowDownLeft}
           value={inr(income)}
           tone="jade"
-          hint={`${inr(income / flows.length)} / month avg`}
+          hint={avgHint(income)}
         />
         <MetricCard
           label="Total expenses"
           icon={ArrowUpRight}
           value={inr(expense)}
           tone="violet"
-          hint={`${inr(expense / flows.length)} / month avg`}
+          hint={avgHint(expense)}
         />
         <MetricCard
           label="Net savings"
           icon={PiggyBank}
           value={inr(net, { sign: true })}
           tone="teal"
-          hint={`${inr(net / flows.length)} / month avg`}
+          hint={avgHint(net)}
         />
         <MetricCard
           label="Savings rate"

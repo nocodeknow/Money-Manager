@@ -112,19 +112,20 @@ export function SettingsWorkspace() {
           </div>
         </Card>
         <Card className="min-w-0 overflow-hidden rounded-2xl shadow-none">
-          {sections.map(({ id, panel: Panel }) => (
-            <div
-              key={id}
-              role="tabpanel"
-              id={`${uid}-panel-${id}`}
-              aria-labelledby={`${uid}-tab-${id}`}
-              hidden={selected !== id}
-              tabIndex={0}
-              className="rounded-2xl"
-            >
-              <Panel />
-            </div>
-          ))}
+          {sections
+            .filter(({ id }) => id === selected)
+            .map(({ id, panel: Panel }) => (
+              <div
+                key={id}
+                role="tabpanel"
+                id={`${uid}-panel-${id}`}
+                aria-labelledby={`${uid}-tab-${id}`}
+                tabIndex={0}
+                className="rounded-2xl"
+              >
+                <Panel />
+              </div>
+            ))}
         </Card>
       </div>
     </>

@@ -15,8 +15,6 @@ Your money, accounts and shared expenses in one place.
 
 ---
 
-![Money Manager in dark mode, showing account balances, people and recent ledger entries](docs/pr-evidence/dark-ledger-icons/after.png)
-
 ## ✨ What it does
 
 - **Track money** — income, expenses, transfers and split transactions.
