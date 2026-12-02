@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { accountLedger, accountLedgerPreview } from "../lib/account-ledger";
-import { balancesAsOf } from "../lib/ledger";
+import { balancesAsOf, netWorthAsOf, netWorthSeries } from "../lib/ledger";
 import { fixture } from "./fixtures/ledger";
 
 it("isolates one account and carries its opening balance through chronological entries", () => {
@@ -83,4 +83,12 @@ it("excludes entries after the balance date and keeps an empty ledger's opening"
   const empty = accountLedger(fixture.accounts[2], fixture.transactions, "2026-09-30");
   expect(empty.entries).toEqual([]);
   expect(empty.closingBalance).toBe(0);
+});
+
+it("matches netWorthAsOf across chronological dates in a single pass", () => {
+  const dates = ["2026-03-31", "2026-04-01", "2026-09-25", "2026-09-28", "2026-09-30"];
+  const series = netWorthSeries(fixture.accounts, fixture.people, fixture.transactions, dates);
+  expect(series).toEqual(
+    dates.map((date) => netWorthAsOf(fixture.accounts, fixture.people, fixture.transactions, date)),
+  );
 });

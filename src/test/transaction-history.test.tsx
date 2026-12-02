@@ -118,3 +118,45 @@ it("validates history responses and sends undo through the same-origin repositor
   expect(fetcher.mock.calls[1][1]).toMatchObject({ method: "POST", credentials: "same-origin", body: "{}" });
   await expect(repository.loadTransactionHistory()).rejects.toThrow();
 });
+
+it("renders bidirectional split lines on the same ledger without React key warnings", async () => {
+  const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  const repository = memoryRepository();
+  const splitTx = {
+    ...before,
+    id: "tx_bidir_split",
+    type: "split" as const,
+    description: "Bidirectional split",
+    amount: 100,
+    accountId: "acc_hdfc",
+    categoryId: undefined,
+    lines: [
+      { ledgerId: "acc_hdfc", debit: 0, credit: 100 },
+      { ledgerId: "acc_hdfc", debit: 30, credit: 0 },
+      { ledgerId: "exp_others", debit: 70, credit: 0 },
+    ],
+  };
+  repository.loadTransactionHistory = vi.fn().mockResolvedValue({
+    ...page,
+    entries: [
+      {
+        ...entry,
+        transactionId: splitTx.id,
+        action: "create",
+        before: null,
+        after: splitTx,
+      },
+    ],
+  });
+  const user = userEvent.setup();
+  render(
+    <StoreProvider repository={repository}>
+      <TransactionHistoryDialog onClose={vi.fn()} />
+    </StoreProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: /Bidirectional split/ }));
+  const afterRegion = screen.getByRole("region", { name: "After" });
+  expect(within(afterRegion).getAllByText("HDFC")).toHaveLength(2);
+  expect(errorSpy.mock.calls.flat().join(" ")).not.toContain("same key");
+  errorSpy.mockRestore();
+});

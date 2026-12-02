@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { TODAY, addDays, fmtDate, monthEnd, monthLabel, parseDate, toISO } from "../../lib/format";
+import { addDays, fmtDate, monthEnd, monthLabel, parseDate, toISO, todayIST } from "../../lib/format";
 import { cn } from "../../utils/cn";
 import { Button } from "./button";
 
@@ -14,7 +14,7 @@ export function Calendar({
   from,
   to,
   min = "0001-01-01",
-  max = TODAY,
+  max: maxProp,
   onSelect,
 }: {
   value?: string;
@@ -24,7 +24,9 @@ export function Calendar({
   max?: string;
   onSelect: (date: string) => void;
 }) {
-  const initial = [value, from, TODAY].find((date) => date && date >= min && date <= max) || max;
+  const today = todayIST();
+  const max = maxProp ?? today;
+  const initial = [value, from, today].find((date) => date && date >= min && date <= max) || max;
   const [month, setMonth] = useState(initial.slice(0, 7));
   const [focused, setFocused] = useState(initial);
   const [hovered, setHovered] = useState("");
@@ -219,7 +221,7 @@ export function Calendar({
                       type="button"
                       data-date={date}
                       aria-label={fmtDate(date)}
-                      aria-current={date === TODAY ? "date" : undefined}
+                      aria-current={date === today ? "date" : undefined}
                       disabled={disabled}
                       tabIndex={date === selectedFocus ? 0 : -1}
                       onFocus={() => {
@@ -256,7 +258,7 @@ export function Calendar({
                           ? "bg-primary font-semibold text-primary-foreground shadow-sm"
                           : "text-sand-12 hover:bg-teal-4",
                         outside && !endpoint && "text-sand-10",
-                        date === TODAY && !endpoint && "font-bold text-teal-11 ring-1 ring-inset ring-teal-7",
+                        date === today && !endpoint && "font-bold text-teal-11 ring-1 ring-inset ring-teal-7",
                       )}
                     >
                       {Number(date.slice(8))}
@@ -284,8 +286,8 @@ export function Calendar({
         <Button
           size="sm"
           variant="ghost"
-          disabled={TODAY < min || TODAY > max}
-          onClick={() => moveFocus(TODAY)}
+          disabled={today < min || today > max}
+          onClick={() => moveFocus(today)}
         >
           Today
         </Button>

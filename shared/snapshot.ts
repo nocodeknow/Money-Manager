@@ -1,5 +1,6 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 import type { Account, Category, Person, Transaction } from "../src/types";
+import { calendarDate, rupees, storedName } from "./contracts";
 import { fromPaise, toPaise } from "./money";
 const MAX_JOURNAL_LINES = 100;
 
@@ -11,64 +12,45 @@ export interface LedgerSnapshot {
 }
 
 const id = z.string().min(1).max(120);
-const name = z
-  .string()
-  .min(1)
-  .max(120)
-  .refine((s) => s.trim().length > 0);
-const money = z
-  .number()
-  .finite()
-  .refine((n) => {
-    try {
-      toPaise(n);
-      return true;
-    } catch {
-      return false;
-    }
-  }, "Amounts must be exact rupees and paise.");
-const date = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((value) => {
-    const parsed = new Date(`${value}T00:00:00Z`);
-    return (
-      value >= "0001-01-01" && !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value
-    );
-  }, "Use a valid calendar date.");
 
-const snapshotSchema = z.object({
+const snapshotSchema = z.strictObject({
   accounts: z.array(
-    z.object({
+    z.strictObject({
       id,
-      name,
+      name: storedName,
       kind: z.enum(["bank", "cash", "wallet", "giftcard", "other"]),
-      openingBalance: money,
-      openedOn: date,
+      openingBalance: rupees,
+      openedOn: calendarDate,
       detail: z.string().max(1000).optional(),
       archived: z.boolean().optional(),
     }),
   ),
   people: z.array(
-    z.object({ id, name, openingBalance: money, openedOn: date, archived: z.boolean().optional() }),
+    z.strictObject({
+      id,
+      name: storedName,
+      openingBalance: rupees,
+      openedOn: calendarDate,
+      archived: z.boolean().optional(),
+    }),
   ),
   categories: z.array(
-    z.object({
+    z.strictObject({
       id,
-      name,
+      name: storedName,
       kind: z.enum(["expense", "income"]),
       parentId: id.nullable(),
       archived: z.boolean().optional(),
     }),
   ),
   transactions: z.array(
-    z.object({
+    z.strictObject({
       id,
-      date,
+      date: calendarDate,
       type: z.enum(["expense", "income", "transfer", "split"]),
       description: z.string().max(500),
-      amount: money,
-      grossAmount: money.optional(),
+      amount: rupees,
+      grossAmount: rupees.optional(),
       accountId: id,
       toAccountId: id.optional(),
       categoryId: id.optional(),
@@ -77,7 +59,11 @@ const snapshotSchema = z.object({
       source: z.enum(["manual", "import"]),
       lines: z
         .array(
-          z.object({ ledgerId: id, debit: money.refine((n) => n >= 0), credit: money.refine((n) => n >= 0) }),
+          z.strictObject({
+            ledgerId: id,
+            debit: rupees.nonnegative(),
+            credit: rupees.nonnegative(),
+          }),
         )
         .min(2)
         .max(MAX_JOURNAL_LINES),

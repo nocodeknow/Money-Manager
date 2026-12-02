@@ -292,8 +292,8 @@ function HistorySnapshot({
                 </tr>
               </thead>
               <tbody className="divide-y divide-sand-4">
-                {tx.lines.map((line) => (
-                  <tr key={line.ledgerId}>
+                {tx.lines.map((line, index) => (
+                  <tr key={`${line.ledgerId}-${index}`}>
                     <td className="py-2 pr-2">{names[line.ledgerId] ?? line.ledgerId}</td>
                     <td className="px-2 py-2 text-right tabular-nums">
                       {line.debit ? inr(line.debit) : "—"}

@@ -152,6 +152,19 @@ export async function restoreBackup(binding: LedgerDatabase, input: RestoreReque
   if (state.revision !== input.expectedRevision)
     throw new ApiError(409, "Your ledger changed after review. Review the backup again before replacing it.");
   const protection = await protectCheckpoint(binding, "0001-01-01");
+  const peopleIds = new Set(backup.data.people.map((person) => person.id));
+  const hasPortalGrants = await binding
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'portal_grants'")
+    .first();
+  const preservedGrants = hasPortalGrants
+    ? (
+        await binding
+          .prepare("SELECT client_id, ledger_id FROM portal_grants")
+          .all<{ client_id: string; ledger_id: string }>()
+      ).results
+        .filter((row) => peopleIds.has(row.ledger_id))
+        .map((row) => [row.client_id, row.ledger_id])
+    : [];
   const statements = [
     binding
       .prepare(
@@ -186,6 +199,7 @@ export async function restoreBackup(binding: LedgerDatabase, input: RestoreReque
     10,
     ledgerRows(backup.data),
   );
+  if (preservedGrants.length) insertJson("portal_grants", "client_id,ledger_id", 2, preservedGrants);
   insertJson(
     "transactions",
     "id,date,type,description,note,source,account_id,to_account_id,modified_at",

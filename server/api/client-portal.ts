@@ -73,7 +73,9 @@ export async function saveClient(
       .prepare(
         `INSERT INTO portal_clients(id,email,name,enabled,google_enabled,password_enabled,created_at) VALUES(?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET name=excluded.name, enabled=excluded.enabled, google_enabled=excluded.google_enabled,
-      password_enabled=excluded.password_enabled, invite_hash=NULL, invite_expires_at=NULL`,
+      password_enabled=excluded.password_enabled,
+      invite_hash=CASE WHEN excluded.enabled=1 AND excluded.password_enabled=1 THEN portal_clients.invite_hash ELSE NULL END,
+      invite_expires_at=CASE WHEN excluded.enabled=1 AND excluded.password_enabled=1 THEN portal_clients.invite_expires_at ELSE NULL END`,
       )
       .bind(
         id,

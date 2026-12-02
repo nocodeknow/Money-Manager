@@ -1,7 +1,7 @@
 import { BookOpen } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { accountLedger, accountLedgerPreview } from "../lib/account-ledger";
-import { TODAY, fmtDate, inr } from "../lib/format";
+import { fmtDate, inr, todayIST } from "../lib/format";
 import { ledgerName } from "../lib/ledger";
 import { useLedgerStore } from "../store";
 import type { Account, Person } from "../types";
@@ -29,11 +29,12 @@ export function LedgerStatement({
   const tableRef = useRef<HTMLDivElement>(null);
   const [limit, setLimit] = useState(8);
   const [headerSpace, setHeaderSpace] = useState(0);
+  const today = todayIST();
   const statement = useMemo(() => {
-    if (preview) return accountLedgerPreview(ledger, state.transactions, TODAY, limit);
-    const full = accountLedger(ledger, state.transactions, TODAY);
+    if (preview) return accountLedgerPreview(ledger, state.transactions, today, limit);
+    const full = accountLedger(ledger, state.transactions, today);
     return { ...full, openingDate: ledger.openedOn, totalEntries: full.entries.length };
-  }, [ledger, state.transactions, preview, limit]);
+  }, [ledger, state.transactions, preview, limit, today]);
   const entries = statement.entries;
   useLayoutEffect(() => {
     const chrome = chromeRef.current;

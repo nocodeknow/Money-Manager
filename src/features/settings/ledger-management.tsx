@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { categoryIsArchived, categoryIsWithin } from "../../../shared/categories";
 import { accountWriteSchema, categoryWriteSchema, personWriteSchema } from "../../../shared/contracts";
 import {
@@ -14,7 +14,7 @@ import {
   accountKindLabel,
 } from "../../components/ui";
 import { LedgerIdentityFields, OpeningBalanceFields } from "../../components/ledger-fields";
-import { TODAY } from "../../lib/format";
+import { todayIST } from "../../lib/format";
 import { accountDetail } from "../../lib/account-detail";
 import { balancesAsOf, categoryPath } from "../../lib/ledger";
 import { nextId } from "../../state/store-model";
@@ -40,7 +40,10 @@ export function LedgerManagement({ mode }: { mode: Mode }) {
   const { state, setLedgerArchived } = useLedgerStore();
   const records: RecordType[] =
     mode === "account" ? state.accounts : mode === "person" ? state.people : state.categories;
-  const balances = balancesAsOf(state.accounts, state.people, state.transactions, "9999-12-31");
+  const balances = useMemo(
+    () => balancesAsOf(state.accounts, state.people, state.transactions, "9999-12-31"),
+    [state.accounts, state.people, state.transactions],
+  );
   const [editor, setEditor] = useState<{ record?: RecordType } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const pendingRef = useRef(false);
@@ -264,7 +267,7 @@ function LedgerEditor({
   const [opening, setOpening] = useState(
     record && "openingBalance" in record ? String(record.openingBalance) : "0",
   );
-  const [openedOn, setOpenedOn] = useState(record && "openedOn" in record ? record.openedOn : TODAY);
+  const [openedOn, setOpenedOn] = useState(record && "openedOn" in record ? record.openedOn : todayIST());
   const [detail, setDetail] = useState(record && "detail" in record ? accountDetail(record.detail) : "");
   const [parentId, setParentId] = useState(record && "parentId" in record ? (record.parentId ?? "") : "");
   const [busy, setBusy] = useState(false);

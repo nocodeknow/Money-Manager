@@ -4,14 +4,15 @@ import { Combobox } from "../components/ui/combobox";
 import { DateRangePicker } from "../components/ui/date-range-picker";
 import { DatePicker } from "../components/ui/date-picker";
 import { useLedgerStore } from "../store";
-import { TODAY } from "../lib/format";
+import { todayIST } from "../lib/format";
 export default function Components() {
   const {
     state: { accounts: seedAccounts, categories: seedCategories },
   } = useLedgerStore();
+  const today = todayIST();
   const [category, setCategory] = useState("");
   const [account, setAccount] = useState("");
-  const [date, setDate] = useState(TODAY);
+  const [date, setDate] = useState(today);
   const [range, setRange] = useState({ from: "", to: "" });
   const [dialog, setDialog] = useState(false);
   return (
@@ -48,7 +49,7 @@ export default function Components() {
               />
             </Field>
             <Field label="Date" htmlFor="preview-date">
-              <DatePicker id="preview-date" label="Date" value={date} onChange={setDate} max={TODAY} />
+              <DatePicker id="preview-date" label="Date" value={date} onChange={setDate} max={today} />
             </Field>
             <div>
               <p className="mb-1.5 text-[13px] font-medium text-sand-12">Date range</p>

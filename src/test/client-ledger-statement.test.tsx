@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ClientLedgerStatement } from "../components/client-ledger-statement";
-import { TODAY, inr, statementDate } from "../lib/format";
+import { inr, statementDate, todayIST } from "../lib/format";
 
 describe("Client person ledger", () => {
   it("formats statement dates with ordinal suffixes", () => {
@@ -129,7 +129,7 @@ it("filters from a single native start date through today", async () => {
             credit: 0,
             balance: 150,
           },
-          { id: "c", date: TODAY, description: "Today entry", debit: 0, credit: 0, balance: 150 },
+          { id: "c", date: todayIST(), description: "Today entry", debit: 0, credit: 0, balance: 150 },
           { id: "d", date: "2099-01-01", description: "Future entry", debit: 0, credit: 0, balance: 150 },
         ],
       }}
@@ -138,7 +138,7 @@ it("filters from a single native start date through today", async () => {
   const date = screen.getByLabelText("Start date");
   expect(date).toHaveAttribute("type", "date");
   expect(date).toHaveAttribute("inputmode", "none");
-  expect(date).toHaveAttribute("max", TODAY);
+  expect(date).toHaveAttribute("max", todayIST());
   fireEvent.change(date, { target: { value: "2020-01-03" } });
   expect(screen.queryByText("Earlier entry")).not.toBeInTheDocument();
   expect(screen.getByText("Start date entry")).toBeInTheDocument();

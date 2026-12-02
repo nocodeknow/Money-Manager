@@ -351,3 +351,25 @@ it("rejects deletion of used ledgers and parents, preserving history", async () 
   expect((await request("/ledgers/acc_missing", undefined, "DELETE")).status).toBe(404);
   expect(await loadSnapshot(env.DB)).toEqual(before);
 });
+
+it("returns 409 instead of 500 when deleting an account referenced by pending inbox entries", async () => {
+  const account = {
+    id: "acc_inbox_used",
+    name: "Pending inbox account",
+    kind: "bank",
+    openingBalance: 0,
+    openedOn: "2026-04-01",
+  };
+  expect((await request("/accounts", account, "POST")).status).toBe(201);
+  await env.DB.prepare(
+    `INSERT INTO inbox_entries (id,date,amount_paise,account_id,direction,narration_hint,received_at)
+     VALUES ('inb_block_del','2026-09-20',1000,'acc_inbox_used','debit','Pending alert','2026-09-20T00:00:00.000Z')`,
+  ).run();
+
+  const response = await request("/ledgers/acc_inbox_used", undefined, "DELETE");
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({
+    error: "Only ledgers with no entries, pending Inbox alerts, or child categories can be deleted.",
+  });
+  expect((await loadSnapshot(env.DB)).accounts.some((item) => item.id === "acc_inbox_used")).toBe(true);
+});

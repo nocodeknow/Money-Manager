@@ -170,17 +170,22 @@ export async function deleteLedger(binding: LedgerDatabase, id: string) {
   if (![...catalog.accounts, ...catalog.people, ...catalog.categories].some((record) => record.id === id))
     throw new ApiError(404, "This ledger no longer exists. Reload your ledger.");
   const db = createDatabase(binding);
-  // Guard the deletion itself, including unposted entries and display references.
+  // Guard the deletion itself, including unposted entries, pending inbox alerts, and display references.
   const blocked = await binding
     .prepare(
       `SELECT 1 WHERE
     EXISTS(SELECT 1 FROM journal_lines WHERE ledger_id=?) OR
     EXISTS(SELECT 1 FROM transactions WHERE account_id=? OR to_account_id=?) OR
+    EXISTS(SELECT 1 FROM inbox_entries WHERE account_id=?) OR
     EXISTS(SELECT 1 FROM ledgers WHERE parent_id=?)`,
     )
-    .bind(id, id, id, id)
+    .bind(id, id, id, id, id)
     .first();
-  if (blocked) throw new ApiError(409, "Only ledgers with no entries or child categories can be deleted.");
+  if (blocked)
+    throw new ApiError(
+      409,
+      "Only ledgers with no entries, pending Inbox alerts, or child categories can be deleted.",
+    );
   const balanceLedger = [...catalog.accounts, ...catalog.people].find((record) => record.id === id);
   const protection = await protectCheckpoint(
     binding,
@@ -195,6 +200,7 @@ export async function deleteLedger(binding: LedgerDatabase, id: string) {
           eq(ledgers.id, id),
           sql`NOT EXISTS (SELECT 1 FROM journal_lines WHERE ledger_id = ${id})`,
           sql`NOT EXISTS (SELECT 1 FROM transactions WHERE account_id = ${id} OR to_account_id = ${id})`,
+          sql`NOT EXISTS (SELECT 1 FROM inbox_entries WHERE account_id = ${id})`,
           sql`NOT EXISTS (SELECT 1 FROM ledgers WHERE parent_id = ${id})`,
         ),
       )
@@ -202,6 +208,9 @@ export async function deleteLedger(binding: LedgerDatabase, id: string) {
     db.select().from(ledgers).orderBy(asc(ledgers.sortOrder)),
   ]);
   if (!deleted.length)
-    throw new ApiError(409, "Only ledgers with no entries or child categories can be deleted.");
+    throw new ApiError(
+      409,
+      "Only ledgers with no entries, pending Inbox alerts, or child categories can be deleted.",
+    );
   return catalogFromRows(rows);
 }

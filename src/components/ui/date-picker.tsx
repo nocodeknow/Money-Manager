@@ -1,7 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { CalendarDays } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { TODAY, dateFromDisplay, fmtDate, parseDate, toISO } from "../../lib/format";
+import { dateFromDisplay, fmtDate, parseDate, toISO, todayIST } from "../../lib/format";
 import { cn } from "../../utils/cn";
 import { Calendar } from "./calendar";
 import { Input } from "./controls";
@@ -34,7 +34,8 @@ export function DatePicker({
   const errorId = useId();
   const content = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const lastDate = max && max < TODAY ? max : TODAY;
+  const today = todayIST();
+  const lastDate = max && max < today ? max : today;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<{ source: string; value: string; validated: boolean } | null>(null);
   const date = draft?.source === value ? draft.value : value ? fmtDate(value) : "";

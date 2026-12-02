@@ -2,7 +2,7 @@ import { ArrowDownLeft, ArrowUpRight, PiggyBank, Percent } from "lucide-react";
 import { MetricGrid } from "../../components/ui/metric-card";
 import { CashflowChart } from "../../components/charts";
 import { Card, CardHeader, MetricCard, Th } from "../../components/ui";
-import { TODAY, inr, monthLabel, pct, r2 } from "../../lib/format";
+import { inr, monthLabel, pct, r2, todayIST } from "../../lib/format";
 import { monthlyFlows } from "../../lib/ledger";
 
 export function CashflowTab({
@@ -16,6 +16,7 @@ export function CashflowTab({
   const expense = r2(flows.reduce((s, f) => s + f.expense, 0));
   const net = r2(income - expense);
   const rate = income > 0 ? net / income : NaN;
+  const currentMonth = todayIST().slice(0, 7);
   const allIncome = r2(trendFlows.reduce((sum, flow) => sum + flow.income, 0));
   const allExpense = r2(trendFlows.reduce((sum, flow) => sum + flow.expense, 0));
   const allNet = r2(allIncome - allExpense);
@@ -79,7 +80,7 @@ export function CashflowTab({
                   <tr key={f.month} className="hover:bg-sand-2">
                     <td className="px-4 py-2.5 font-medium text-sand-12">
                       {monthLabel(f.month)}
-                      {f.month === TODAY.slice(0, 7) && (
+                      {f.month === currentMonth && (
                         <span className="ml-2 text-xs font-normal text-sand-11">month to date</span>
                       )}
                     </td>

@@ -23,7 +23,7 @@ import {
   PageHeader,
   Select,
 } from "../components/ui";
-import { TODAY, addDays, fmtDate, inr, monthLabel, monthRange, pct } from "../lib/format";
+import { addDays, fmtDate, inr, monthLabel, monthRange, pct, todayIST } from "../lib/format";
 import {
   balancesAsOf,
   defaultActivityMonth,
@@ -41,14 +41,14 @@ export default function Overview() {
   const { state } = useStore();
   const { navigate, openTx } = useUI();
   const { accounts, people, transactions } = state;
-  const dataStart = ledgerStartDate(state, TODAY);
-  const months = useMemo(() => monthRange(dataStart.slice(0, 7), TODAY.slice(0, 7)), [dataStart]);
+  const asOf = todayIST();
+  const dataStart = ledgerStartDate(state, asOf);
+  const months = useMemo(() => monthRange(dataStart.slice(0, 7), asOf.slice(0, 7)), [dataStart, asOf]);
 
   const { params, patch } = usePageSearch();
-  const defaultMonth = useMemo(() => defaultActivityMonth(transactions, TODAY), [transactions]);
+  const defaultMonth = useMemo(() => defaultActivityMonth(transactions, asOf), [transactions, asOf]);
   const hasExplicitMonth = !!params.month && months.includes(params.month);
   const month = hasExplicitMonth ? params.month! : defaultMonth;
-  const asOf = TODAY;
   const setMonth = (month: string) => patch({ month });
   useMonthShortcuts(months, month, setMonth);
 
@@ -71,8 +71,8 @@ export default function Overview() {
   const rate = cur.income > 0 ? cur.net / cur.income : NaN;
 
   const balances = useMemo(
-    () => balancesAsOf(accounts, people, transactions, TODAY),
-    [accounts, people, transactions],
+    () => balancesAsOf(accounts, people, transactions, asOf),
+    [accounts, people, transactions, asOf],
   );
 
   const owedToYou = people
@@ -114,7 +114,7 @@ export default function Overview() {
     return () => observer.disconnect();
   }, []);
 
-  const isCurrent = month === TODAY.slice(0, 7);
+  const isCurrent = month === asOf.slice(0, 7);
 
   return (
     <>

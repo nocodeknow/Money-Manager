@@ -7,7 +7,7 @@ import { StoreProvider, useLedgerStore } from "../store";
 import { balancesAsOf } from "../lib/ledger";
 import type { AppState } from "../state/store-model";
 import type { Transaction, TxType } from "../types";
-import { TODAY } from "../lib/format";
+import { todayIST } from "../lib/format";
 
 it.each([
   ["Friends", "per_friends", "Alex", "per_alex"],
@@ -28,7 +28,8 @@ it.each([
         <AddTransactionDialog initialType="transfer" onClose={close} toast={vi.fn()} />
       </StoreProvider>,
     );
-    const before = balancesAsOf(state!.accounts, state!.people, state!.transactions, TODAY);
+    const today = todayIST();
+    const before = balancesAsOf(state!.accounts, state!.people, state!.transactions, today);
     const choose = async (field: string, name: string) => {
       await user.click(screen.getByRole("button", { name: field }));
       await user.type(screen.getByRole("combobox"), name);
@@ -53,7 +54,7 @@ it.each([
         { ledgerId: toId, credit: 0, debit: 50 },
       ]),
     );
-    const after = balancesAsOf(state!.accounts, state!.people, state!.transactions, TODAY);
+    const after = balancesAsOf(state!.accounts, state!.people, state!.transactions, today);
     expect(after.get(fromId)).toBeCloseTo(before.get(fromId)! - 50, 2);
     expect(after.get(toId)).toBeCloseTo(before.get(toId)! + 50, 2);
     for (const account of state!.accounts) expect(after.get(account.id)).toBe(before.get(account.id));

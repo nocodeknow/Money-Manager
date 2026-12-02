@@ -3,7 +3,7 @@ import { useInbox } from "../inbox-context";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { StoreProvider, useLedgerStore } from "../store";
+import { StoreProvider, useLedgerStore, useStoreActions } from "../store";
 import { fixture } from "./fixtures/ledger";
 import { memoryRepository } from "./fixtures/repository";
 
@@ -83,4 +83,42 @@ it("loads Inbox once at startup, keeps it across page remounts, and refreshes on
   expect(load).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: "Refresh Inbox" }));
   await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+});
+
+it("keeps ActionsContext identity stable across transaction edits", async () => {
+  const repository = memoryRepository();
+  const seenActions: ReturnType<typeof useStoreActions>[] = [];
+  function ActionObserver() {
+    const actions = useStoreActions();
+    seenActions.push(actions);
+    return (
+      <button
+        onClick={() =>
+          void actions.addTransaction({
+            date: "2026-09-29",
+            type: "expense",
+            amount: 10,
+            description: "Coffee",
+            categoryId: "exp_others",
+            accountId: "acc_hdfc",
+          })
+        }
+      >
+        Add tx
+      </button>
+    );
+  }
+  const user = userEvent.setup();
+  render(
+    <StoreProvider repository={repository}>
+      <LedgerConsumer />
+      <ActionObserver />
+    </StoreProvider>,
+  );
+  await screen.findByText("4 accounts · 4 transactions");
+  const countBefore = seenActions.length;
+  await user.click(screen.getByRole("button", { name: "Add tx" }));
+  await screen.findByText("4 accounts · 5 transactions");
+  expect(seenActions[0]).toBe(seenActions[countBefore - 1]);
+  expect(seenActions.every((entry) => entry === seenActions[0])).toBe(true);
 });

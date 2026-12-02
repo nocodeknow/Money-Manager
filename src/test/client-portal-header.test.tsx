@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ClientPortal from "../pages/ClientPortal";
@@ -46,5 +46,40 @@ describe("Client portal header", () => {
     } else {
       expect(screen.getByText(name[0])).toHaveAttribute("aria-hidden", "true");
     }
+  });
+
+  it("keeps loaded statements visible while refreshing on tab focus", async () => {
+    let resolveSecond!: (value: never[]) => void;
+    vi.mocked(clientAccess.loadStatements)
+      .mockResolvedValueOnce([
+        {
+          id: "per_alex",
+          name: "Alex",
+          openedOn: "2026-01-01",
+          openingBalance: 0,
+          closingBalance: 50,
+          entries: [],
+        },
+      ])
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+    render(<ClientPortal />);
+    expect(await screen.findByRole("heading", { name: "Alex", level: 1 })).toBeInTheDocument();
+
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(screen.queryByText(/Loading your ledger/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Alex", level: 1 })).toBeInTheDocument();
+
+    await act(async () => {
+      resolveSecond([]);
+    });
+    expect(await screen.findByText("No ledger assigned")).toBeInTheDocument();
   });
 });

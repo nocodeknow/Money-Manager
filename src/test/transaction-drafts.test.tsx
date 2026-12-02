@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { AddTransactionDialog } from "../features/transactions/add-transaction-dialog";
 import { StoreProvider } from "../store";
-import { TODAY, inr } from "../lib/format";
+import { inr, todayIST } from "../lib/format";
 import { memoryRepository } from "./fixtures/repository";
 
 async function choose(user: ReturnType<typeof userEvent.setup>, field: string, name: string) {
@@ -42,7 +42,7 @@ it("swaps both transfer accounts and saves the reversed journal without changing
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(save).toHaveBeenCalledWith(
     expect.objectContaining({
-      date: TODAY,
+      date: todayIST(),
       description: "Settlement",
       amount: 150.25,
       accountId: "per_friends",

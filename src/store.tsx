@@ -18,7 +18,7 @@ import {
 } from "react";
 import type { AccountWrite, PersonWrite, CategoryWrite } from "../shared/contracts";
 import { apiRepository, type FrontendRepository } from "./data/repository";
-import { TODAY } from "./lib/format";
+import { todayIST } from "./lib/format";
 import {
   initial,
   makeTx,
@@ -79,6 +79,10 @@ export function StoreProvider({
   const [state, dispatch] = useReducer(reducer, undefined, () =>
     structuredClone(repository.initialSnapshot ?? initial),
   );
+  const transactionsRef = useRef(state.transactions);
+  useEffect(() => {
+    transactionsRef.current = state.transactions;
+  }, [state.transactions]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     repository.initialSnapshot ? "ready" : "loading",
   );
@@ -203,13 +207,13 @@ export function StoreProvider({
   );
   const updateTransaction = useCallback(
     async (id: string, input: NewTransactionInput) => {
-      const original = state.transactions.find((tx) => tx.id === id);
+      const original = transactionsRef.current.find((tx) => tx.id === id);
       if (!original) throw new Error("Transaction no longer exists.");
       const tx = await repository.updateTransaction(makeTx({ ...input, source: original.source }, id));
       dispatch({ type: "update_tx", tx });
       return tx;
     },
-    [state.transactions, repository],
+    [repository],
   );
   const deleteTransaction = useCallback(
     async (id: string) => {
@@ -232,7 +236,7 @@ export function StoreProvider({
         name: name.trim(),
         kind,
         openingBalance: opening,
-        openedOn: TODAY,
+        openedOn: todayIST(),
         detail,
       });
       dispatch({ type: "add_account", account });
@@ -245,7 +249,7 @@ export function StoreProvider({
         id,
         name: name.trim(),
         openingBalance: 0,
-        openedOn: TODAY,
+        openedOn: todayIST(),
       });
       dispatch({ type: "add_person", person });
     },

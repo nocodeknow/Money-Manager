@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { evaluateAmountExpression, stripAmountFormatting } from "../../lib/amount-expression";
-import { TODAY } from "../../lib/format";
+import { todayIST } from "../../lib/format";
 
 /** Parse decimal or simple arithmetic input directly into paise. */
 export function parsePaise(value: string): number | null {
@@ -34,7 +34,7 @@ export const splitSchema = (fromIds: Set<string>, toIds: Set<string>, allowTrans
         new Date(values.date).toISOString().slice(0, 10) !== values.date
       )
         error(["date"], "Choose a valid date.");
-      else if (values.date > TODAY) error(["date"], "Date can’t be after today.");
+      else if (values.date > todayIST()) error(["date"], "Date can’t be after today.");
       const totals = { from: 0, to: 0 };
       let valid = true;
       for (const side of ["from", "to"] as const) {

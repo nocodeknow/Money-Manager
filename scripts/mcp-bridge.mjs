@@ -18,8 +18,16 @@ try {
   process.exit(1);
 }
 
-const endpoint = config.endpoint || "https://money-manager.meegonemad.qzz.io/api/agent/mcp";
+const endpoint =
+  process.env.MONEY_MANAGER_MCP_URL ||
+  config.endpoint ||
+  "https://money-manager.meegonemad.qzz.io/api/agent/mcp";
 const token = config.token;
+
+function writeJsonRpcError(id, code, message) {
+  if (id === undefined) return;
+  process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, error: { code, message } }) + "\n");
+}
 
 const rl = createInterface({
   input: process.stdin,
@@ -30,8 +38,15 @@ const rl = createInterface({
 rl.on("line", async (line) => {
   const trimmed = line.trim();
   if (!trimmed) return;
+  let json;
   try {
-    const json = JSON.parse(trimmed);
+    json = JSON.parse(trimmed);
+  } catch (err) {
+    console.error("Invalid JSON-RPC input:", err);
+    return;
+  }
+  const requestId = typeof json === "object" && json !== null && "id" in json ? json.id : undefined;
+  try {
     const res = await globalThis.fetch(endpoint, {
       method: "POST",
       headers: {
@@ -40,6 +55,7 @@ rl.on("line", async (line) => {
         Accept: "application/json, text/event-stream",
       },
       body: JSON.stringify(json),
+      signal: globalThis.AbortSignal.timeout(30_000),
     });
 
     if (res.status === 202 || res.status === 204) {
@@ -47,11 +63,32 @@ rl.on("line", async (line) => {
     }
 
     const text = await res.text();
+    if (!res.ok) {
+      if (text) {
+        try {
+          const parsed = JSON.parse(text);
+          if (typeof parsed === "object" && parsed !== null && "jsonrpc" in parsed) {
+            process.stdout.write(text.trim() + "\n");
+            return;
+          }
+        } catch {
+          // Non-JSON error response; wrap as a JSON-RPC error below.
+        }
+      }
+      writeJsonRpcError(requestId, -32603, `MCP endpoint returned HTTP ${res.status}.`);
+      return;
+    }
+
     if (text) {
       process.stdout.write(text.trim() + "\n");
     }
   } catch (err) {
     console.error("Error forwarding MCP message:", err);
+    writeJsonRpcError(
+      requestId,
+      -32603,
+      err instanceof Error ? err.message : "MCP transport request failed.",
+    );
   }
 });
 

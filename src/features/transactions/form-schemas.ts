@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { calendarDate, rupees } from "../../../shared/contracts";
 import { evaluateAmountExpression, stripAmountFormatting } from "../../lib/amount-expression";
-import { TODAY, fmtDate } from "../../lib/format";
+import { fmtDate, todayIST } from "../../lib/format";
 export const parseAmount = (value: string) => {
   const clean = stripAmountFormatting(value);
   return clean === "" ? 0 : evaluateAmountExpression(clean);
@@ -26,9 +26,10 @@ export const createTransactionSchema = () =>
       else if (!Number.isFinite(amount) || amount <= 0) error("amount", "Amount must be greater than ₹0.");
       else if (Math.round(amount * 100) / 100 !== amount) error("amount", "Use at most two decimal places.");
       else if (!rupees.safeParse(amount).success) error("amount", "Amount is too large.");
+      const today = todayIST();
       if (!v.date) error("date", "Choose a date.");
       else if (!calendarDate.safeParse(v.date).success) error("date", "Choose a valid date.");
-      else if (v.date > TODAY) error("date", `Date can’t be after today (${fmtDate(TODAY)}).`);
+      else if (v.date > today) error("date", `Date can’t be after today (${fmtDate(today)}).`);
       if (v.type !== "transfer" && !v.category) error("category", "Choose a category.");
       if (!v.account)
         error("account", v.type === "transfer" ? "Choose the source account." : "Choose an account.");

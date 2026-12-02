@@ -1,23 +1,20 @@
 import { useMemo } from "react";
 import { LineChart } from "../../components/charts";
 import { Card, CardHeader } from "../../components/ui";
-import { TODAY, monthEnd, monthLabel, monthLabelYear } from "../../lib/format";
-import { netWorthAsOf } from "../../lib/ledger";
+import { monthEnd, monthLabel, monthLabelYear, todayIST } from "../../lib/format";
+import { netWorthSeries } from "../../lib/ledger";
 import { useLedgerStore } from "../../store";
 
 export function AccountsTab({ months }: { months: string[] }) {
   const { state } = useLedgerStore();
   const { accounts, people, transactions } = state;
 
-  const nwSeries = useMemo(
-    () =>
-      months.map((m) => {
-        const asOf = monthEnd(m) > TODAY ? TODAY : monthEnd(m);
-        const nw = netWorthAsOf(accounts, people, transactions, asOf);
-        return { m, asOf, nw };
-      }),
-    [months, accounts, people, transactions],
-  );
+  const today = todayIST();
+  const nwSeries = useMemo(() => {
+    const asOfDates = months.map((m) => (monthEnd(m) > today ? today : monthEnd(m)));
+    const values = netWorthSeries(accounts, people, transactions, asOfDates);
+    return months.map((m, index) => ({ m, asOf: asOfDates[index], nw: values[index] }));
+  }, [months, accounts, people, transactions, today]);
 
   return (
     <div className="space-y-5">

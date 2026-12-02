@@ -4,7 +4,7 @@ import google from "../assets/google-g.png";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Input, Field } from "../components/ui/controls";
-import { googleSignIn, registerAppPassword } from "../lib/auth-client";
+import { googleSignIn, passwordSignIn, registerAppPassword } from "../lib/auth-client";
 
 export function SignInFrame({ children, login = false }: { children: ReactNode; login?: boolean }) {
   return (
@@ -33,13 +33,15 @@ export default function SignIn({
   returnTo: string;
   onRetry: () => void;
 }) {
-  const [busy, setBusy] = useState<"google" | null>(null);
+  const [busy, setBusy] = useState<"google" | "password" | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const callbackError = new URLSearchParams(window.location.search).get("error");
   const [error, setError] = useState(
     callbackError ? "Sign-in could not be completed. Try your approved account." : "",
   );
   const signInGoogle = async () => {
-    if (busy) return;
+    if (busy || !configured) return;
     setBusy("google");
     setError("");
     try {
@@ -49,29 +51,65 @@ export default function SignIn({
       setBusy(null);
     }
   };
+  const signInPassword = async () => {
+    const trimmedEmail = email.trim();
+    if (busy || !configured || !trimmedEmail || !password) return;
+    setBusy("password");
+    setError("");
+    try {
+      await passwordSignIn(trimmedEmail, password);
+      setPassword("");
+      onRetry();
+    } catch {
+      setError("Sign-in could not be completed. Check your email and password.");
+      setBusy(null);
+    }
+  };
   return (
     <SignInFrame login>
-      <div className="space-y-4" aria-describedby="google-sign-in-note">
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void signInPassword();
+        }}
+      >
         <Field label="Email address" htmlFor="sign-in-email">
-          <Input type="email" autoComplete="username" className="h-11 text-base sm:h-9 sm:text-sm" disabled />
+          <Input
+            type="email"
+            autoComplete="username"
+            required
+            className="h-11 text-base sm:h-9 sm:text-sm"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            disabled={!!busy || !configured}
+          />
         </Field>
         <Field label="Password" htmlFor="sign-in-password">
           <Input
             type="password"
             autoComplete="current-password"
+            required
+            maxLength={128}
             className="h-11 text-base sm:h-9 sm:text-sm"
-            disabled
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            disabled={!!busy || !configured}
           />
         </Field>
-        <Button type="button" variant="primary" className="h-11 w-full" disabled>
-          Sign in
+        <Button
+          type="submit"
+          variant="primary"
+          className="h-11 w-full"
+          loading={busy === "password"}
+          disabled={!!busy || !configured}
+        >
+          {busy === "password" ? "Signing in…" : "Sign in"}
         </Button>
-        <p id="google-sign-in-note" className="text-sm leading-6 text-sand-11">
-          Sign in with Google to continue. Email and password sign-in is unavailable.
-        </p>
-      </div>
+      </form>
       <div className="my-5 flex items-center gap-3 text-xs text-sand-10">
         <span className="h-px flex-1 bg-sand-5" />
+        <span>or</span>
         <span className="h-px flex-1 bg-sand-5" />
       </div>
       <Button

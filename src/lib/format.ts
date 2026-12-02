@@ -1,10 +1,14 @@
-/** The current date in India for date controls and reporting. */
-export const TODAY = new Intl.DateTimeFormat("en-CA", {
+const istDateFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Kolkata",
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
-}).format(new Date());
+});
+
+/** The current date in India for date controls and reporting. */
+export function todayIST(now = new Date()): string {
+  return istDateFormat.format(now);
+}
 
 const MINUS = "\u2212";
 

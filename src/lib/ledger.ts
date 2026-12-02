@@ -128,6 +128,46 @@ export function netWorthAsOf(
   return { accounts: r2(acc), receivables: r2(rec), payables: r2(pay), net: r2(acc + rec - pay) };
 }
 
+/** Net worth evaluated at chronological asOf dates in a single sorted pass over transactions. */
+export function netWorthSeries(
+  accounts: Account[],
+  people: Person[],
+  txs: Transaction[],
+  dates: string[],
+): NetWorth[] {
+  const running = new Map<string, number>();
+  for (const a of accounts) running.set(a.id, a.openingBalance);
+  for (const p of people) running.set(p.id, p.openingBalance);
+  const sortedTxs = [...txs].sort((a, b) => a.date.localeCompare(b.date));
+  const sortedDates = dates
+    .map((asOf, index) => ({ asOf, index }))
+    .sort((a, b) => a.asOf.localeCompare(b.asOf));
+  const results = new Array<NetWorth>(dates.length);
+  let txIndex = 0;
+
+  for (const { asOf, index } of sortedDates) {
+    while (txIndex < sortedTxs.length && sortedTxs[txIndex].date <= asOf) {
+      for (const l of sortedTxs[txIndex].lines) {
+        if (running.has(l.ledgerId))
+          running.set(l.ledgerId, r2((running.get(l.ledgerId) ?? 0) + l.debit - l.credit));
+      }
+      txIndex += 1;
+    }
+    let acc = 0;
+    let rec = 0;
+    let pay = 0;
+    for (const a of accounts) if (a.openedOn <= asOf) acc += running.get(a.id) ?? 0;
+    for (const p of people) {
+      if (p.openedOn > asOf) continue;
+      const v = running.get(p.id) ?? 0;
+      if (v > 0) rec += v;
+      else pay += -v;
+    }
+    results[index] = { accounts: r2(acc), receivables: r2(rec), payables: r2(pay), net: r2(acc + rec - pay) };
+  }
+  return results;
+}
+
 export interface MonthFlow {
   month: string;
   income: number;

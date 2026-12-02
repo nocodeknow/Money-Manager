@@ -274,3 +274,101 @@ it("requires exactly one people ledger on create and update without changing gra
     expect(result.statements.map((s) => s.id)).toEqual(["per_friends"]);
   }
 });
+
+it("preserves matching portal grants across backup restores while dropping removed ledgers", async () => {
+  const backupRes = await req("/api/backup", owner);
+  expect(backupRes.status).toBe(200);
+  const backup = await backupRes.json();
+
+  // Add an extra person ledger that is absent from the exported backup.
+  const createPerson = await req("/api/people", owner, "POST", {
+    id: "per_temp",
+    name: "Temporary",
+    openingBalance: 0,
+    openedOn: "2026-01-01",
+  });
+  expect(createPerson.status).toBe(201);
+
+  await create("kept@example.test", ["per_friends"]);
+  await create("dropped@example.test", ["per_temp"]);
+  const keptSession = await seedSession(bindings.DB, "kept@example.test");
+  const droppedSession = await seedSession(bindings.DB, "dropped@example.test");
+
+  const previewRes = await req("/api/backup/preview", owner, "POST", backup);
+  expect(previewRes.status).toBe(200);
+  const preview = await previewRes.json<{ revision: number }>();
+
+  const restoreRes = await req("/api/backup/restore", owner, "POST", {
+    backup,
+    confirm: "REPLACE",
+    expectedRevision: preview.revision,
+    requestId: crypto.randomUUID(),
+  });
+  expect(restoreRes.status).toBe(200);
+
+  const keptStatements = await (
+    await req("/api/portal/statements", keptSession.cookie)
+  ).json<{
+    statements: { id: string }[];
+  }>();
+  expect(keptStatements.statements.map((s) => s.id)).toEqual(["per_friends"]);
+
+  const droppedStatements = await (
+    await req("/api/portal/statements", droppedSession.cookie)
+  ).json<{
+    statements: { id: string }[];
+  }>();
+  expect(droppedStatements.statements).toEqual([]);
+});
+
+it("preserves pending invites across name updates and revokes them when disabled", async () => {
+  const email = "rename-invite@example.test";
+  const id = await create(email, ["per_friends"]);
+  const invite = await (await req(`/api/clients/${id}/invite`, owner, "POST", {})).json<{ url: string }>();
+  const token = invite.url.split("invite=")[1];
+
+  // Updating name while keeping password login enabled should preserve the pending invite.
+  expect(
+    (await req(`/api/clients/${id}`, owner, "PUT", { ...grant(email), name: "Renamed Client" })).status,
+  ).toBe(200);
+  // Disabling passwordEnabled should invalidate the pending invite.
+  expect(
+    (
+      await req(`/api/clients/${id}`, owner, "PUT", {
+        ...grant(email),
+        name: "Renamed Client",
+        passwordEnabled: false,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await req(
+        "/api/portal/register",
+        "",
+        "POST",
+        { token, password: "client-password-12345" },
+        "revoked-invite",
+      )
+    ).status,
+  ).toBe(400);
+
+  // Re-enabling and renaming keeps a fresh invite redeemable.
+  expect((await req(`/api/clients/${id}`, owner, "PUT", grant(email))).status).toBe(200);
+  const fresh = await (await req(`/api/clients/${id}/invite`, owner, "POST", {})).json<{ url: string }>();
+  const freshToken = fresh.url.split("invite=")[1];
+  expect(
+    (await req(`/api/clients/${id}`, owner, "PUT", { ...grant(email), name: "Updated Again" })).status,
+  ).toBe(200);
+  expect(
+    (
+      await req(
+        "/api/portal/register",
+        "",
+        "POST",
+        { token: freshToken, password: "client-password-12345" },
+        "kept-invite",
+      )
+    ).status,
+  ).toBe(200);
+});

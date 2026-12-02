@@ -124,12 +124,9 @@ function ClientPortalContent() {
           setError(e.message);
         }
       });
-    // Refresh on returning to the tab; no background polling of financial data.
+    // Refresh on returning to the tab without clearing already-loaded statements.
     const refresh = () => {
-      if (document.visibilityState === "visible") {
-        setStatements(null);
-        setAttempt((v) => v + 1);
-      }
+      if (document.visibilityState === "visible") setAttempt((v) => v + 1);
     };
     document.addEventListener("visibilitychange", refresh);
     return () => {

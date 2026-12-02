@@ -238,12 +238,12 @@ it("applies and clears a range using displayed dates", async () => {
 
 it("rejects future dates even without a max", async () => {
   const { DatePicker } = await import("../components/ui/date-picker");
-  const { TODAY, addDays } = await import("../lib/format");
+  const { todayIST, addDays } = await import("../lib/format");
   const onChange = vi.fn();
   render(<DatePicker label="Date" value="" onChange={onChange} />);
   const input = screen.getByLabelText("Date");
   expect(input).toHaveAttribute("placeholder", "DD-MM-YYYY");
-  fireEvent.change(input, { target: { value: addDays(TODAY, 1) } });
+  fireEvent.change(input, { target: { value: addDays(todayIST(), 1) } });
   fireEvent.blur(input);
   expect(input).toHaveAttribute("aria-invalid", "true");
   expect(onChange).toHaveBeenLastCalledWith("");

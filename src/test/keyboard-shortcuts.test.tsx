@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { createAppRouter } from "../router";
-import { TODAY, monthLabel } from "../lib/format";
+import { monthLabel, todayIST } from "../lib/format";
 import { TransactionDialogShell } from "../features/transactions/transaction-dialog-shell";
 
 it.each([
@@ -39,9 +39,10 @@ it("starts from the latest month in All time reports and stops at month bounds",
   render(<RouterProvider router={router} />);
   await screen.findByRole("button", { name: "Report period" });
   fireEvent.keyDown(document.body, { key: "ArrowLeft" });
-  await waitFor(() => expect(router.state.location.search.month).toBe(TODAY.slice(0, 7)));
+  const currentMonth = todayIST().slice(0, 7);
+  await waitFor(() => expect(router.state.location.search.month).toBe(currentMonth));
   fireEvent.keyDown(document.body, { key: "ArrowRight" });
-  expect(router.state.location.search.month).toBe(TODAY.slice(0, 7));
+  expect(router.state.location.search.month).toBe(currentMonth);
   await router.navigate({ to: "/reports", search: { month: "2026-04" } });
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Report period" })).toHaveTextContent(monthLabel("2026-04")),

@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { createAppRouter } from "../router";
-import { TODAY, monthLabel } from "../lib/format";
+import { monthLabel, todayIST } from "../lib/format";
 import { apiRepository } from "../data/repository";
 
 it("offers individual months and All time in Reports", async () => {
@@ -13,7 +13,7 @@ it("offers individual months and All time in Reports", async () => {
   await user.click(await screen.findByRole("button", { name: "Report period" }));
   const options = screen.getAllByRole("option");
   expect(options[0]).toHaveTextContent("All time");
-  expect(options.some((option) => option.textContent === monthLabel(TODAY.slice(0, 7)))).toBe(true);
+  expect(options.some((option) => option.textContent === monthLabel(todayIST().slice(0, 7)))).toBe(true);
   expect(screen.queryByText(/Last [36] months/)).not.toBeInTheDocument();
   await user.click(screen.getByRole("option", { name: monthLabel("2026-09") }));
   expect(router.state.location.search.month).toBe("2026-09");
@@ -58,7 +58,7 @@ it("keeps trend charts and the monthly table all time while totals and breakdown
   expect(within(monthlyTable).getByText(monthLabel("2026-09"))).toBeInTheDocument();
   const tableRows = within(monthlyTable).getAllByRole("row");
   expect(tableRows[1]).toHaveTextContent(monthLabel("2026-04"));
-  expect(tableRows[tableRows.length - 2]).toHaveTextContent(monthLabel(TODAY.slice(0, 7)));
+  expect(tableRows[tableRows.length - 2]).toHaveTextContent(monthLabel(todayIST().slice(0, 7)));
   const totals = within(tableRows[tableRows.length - 1]).getAllByRole("cell");
   expect(totals[0]).toHaveTextContent(`Total · ${chartMonths.length} months`);
   expect(totals[1]).toHaveTextContent("₹10,000.00");

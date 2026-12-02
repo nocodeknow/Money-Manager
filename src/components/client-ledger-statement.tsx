@@ -1,7 +1,7 @@
 import { Search, SearchX } from "lucide-react";
 import { Fragment, useState } from "react";
 import type { PortalStatement } from "../../shared/portal";
-import { TODAY, statementDate, inr, fmtDate } from "../lib/format";
+import { fmtDate, inr, statementDate, todayIST } from "../lib/format";
 import { ledgerDatePresets, ledgerDateRange } from "../lib/ledger-date-range";
 import { cn } from "../utils/cn";
 import { Button, Card, EmptyState, Input, Th } from "./ui";
@@ -13,7 +13,8 @@ export function ClientLedgerStatement({ statement }: { statement: PortalStatemen
   const [period, setPeriod] = useState("30");
   const [startDate, setStartDate] = useState("");
   const [limit, setLimit] = useState(25);
-  const [from, to] = ledgerDateRange(period, startDate, TODAY, TODAY);
+  const today = todayIST();
+  const [from, to] = ledgerDateRange(period, startDate, today, today);
   const opening = from
     ? (statement.entries.filter((e) => e.date < from).at(-1)?.balance ?? statement.openingBalance)
     : statement.openingBalance;
@@ -67,7 +68,7 @@ export function ClientLedgerStatement({ statement }: { statement: PortalStatemen
                     aria-label="Start date"
                     title="Show entries from this date through today"
                     inputMode="none"
-                    max={TODAY}
+                    max={today}
                     value={startDate}
                     className="absolute inset-0 size-full cursor-pointer opacity-0"
                     onClick={(event) => {
@@ -80,7 +81,7 @@ export function ClientLedgerStatement({ statement }: { statement: PortalStatemen
                     }}
                     onChange={(event) => {
                       const date = event.target.value;
-                      if (!date || date > TODAY) return;
+                      if (!date || date > today) return;
                       setStartDate(date);
                       setPeriod("custom");
                       setLimit(25);

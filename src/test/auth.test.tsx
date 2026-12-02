@@ -141,26 +141,42 @@ it.each(["https://evil.test", "//evil.test", "/\\evil.test", "/api/backup", "/si
   (value) => expect(safeReturnTo(value)).toBe("/"),
 );
 
-it("retains disabled email and password fields with Google as the only sign-in option", async () => {
-  const fetcher = vi.fn();
+it("signs in with email and password and allows retry after failure", async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(new Response("{}", { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ success: true }));
+  const onRetry = vi.fn();
   vi.stubGlobal("fetch", fetcher);
-  render(<SignIn configured returnTo="/accounts" onRetry={vi.fn()} />);
+  render(<SignIn configured returnTo="/accounts" onRetry={onRetry} />);
   const user = userEvent.setup();
   const email = screen.getByRole("textbox", { name: "Email address" });
   const password = screen.getByLabelText("Password");
   const signIn = screen.getByRole("button", { name: "Sign in" });
-  expect(email).toBeDisabled();
-  expect(password).toBeDisabled();
-  expect(signIn).toBeDisabled();
-  await user.type(email, "owner@example.test");
+  expect(email).toBeEnabled();
+  expect(password).toBeEnabled();
+  expect(signIn).toBeEnabled();
+
+  await user.type(email, " client@example.test ");
   await user.type(password, "My app password 2026!");
   await user.click(signIn);
-  expect(email).toHaveValue("");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Sign-in could not be completed. Check your email and password.",
+  );
+  expect(onRetry).not.toHaveBeenCalled();
+  expect(fetcher).toHaveBeenCalledWith(
+    "/api/auth/sign-in/email",
+    expect.objectContaining({
+      method: "POST",
+      credentials: "same-origin",
+      body: JSON.stringify({ email: "client@example.test", password: "My app password 2026!" }),
+    }),
+  );
+
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+  await waitFor(() => expect(onRetry).toHaveBeenCalledTimes(1));
   expect(password).toHaveValue("");
-  expect(fetcher).not.toHaveBeenCalled();
-  await user.tab();
-  expect(screen.getByRole("button", { name: "Continue with Google" })).toHaveFocus();
-  expect(screen.getByText(/Sign in with Google to continue/)).toBeInTheDocument();
 });
 
 it("requires a separate app password after Google registration before mounting the ledger", async () => {

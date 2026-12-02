@@ -161,7 +161,8 @@ cloud.all("/api/auth/*", async (c) => {
       .get("auth")
       .api.setPassword({ headers: c.req.raw.headers, body: input.data, returnHeaders: true });
     for (const cookie of result.headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
-    await c.get("access")("owner");
+    // Refresh the compact session cookie cache after password enrollment.
+    await c.get("access")("password-enrollment");
     return c.json({ success: true });
   }
   if (path === "/sign-in/email") {
@@ -206,7 +207,9 @@ cloud.post("/api/portal/register", async (c) => {
   if (c.req.header("Content-Type")?.split(";")[0].trim() !== "application/json")
     return c.json({ error: "Send an application/json request." }, 415);
   // Persistent IP rate limiting precedes the expensive password hash.
-  const key = `portal:${c.req.header("cf-connecting-ip") ?? "unknown"}`;
+  // Cloudflare Workers always populates cf-connecting-ip at the edge; fallback covers local tests/non-edge dev.
+  const ip = c.req.header("cf-connecting-ip")?.trim() || "unknown";
+  const key = `portal:${ip}`;
   const now = Date.now();
   const rate = await c.env.DB.prepare(
     `INSERT INTO auth_rate_limit(id,key,count,lastRequest) VALUES(?,?,1,?)

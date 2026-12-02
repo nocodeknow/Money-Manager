@@ -4,7 +4,7 @@ import { PageHeader, Select, Tabs } from "../components/ui";
 import { AccountsTab } from "../features/reports/accounts-panel";
 import { CashflowTab } from "../features/reports/cashflow-panel";
 import { CategoriesTab } from "../features/reports/categories-panel";
-import { TODAY, monthRange, monthLabel } from "../lib/format";
+import { monthLabel, monthRange, todayIST } from "../lib/format";
 import { ledgerStartDate, monthlyFlows } from "../lib/ledger";
 import { usePageSearch } from "../navigation";
 import { useLedgerStore } from "../store";
@@ -17,18 +17,18 @@ export default function Reports() {
   const tab = params.tab ?? "cashflow";
   const setTab = (tab: Tab) => patch({ tab });
   const setPeriod = (period: string) => patch({ month: period === "all" ? undefined : period, range: "all" });
-  const dataStart = ledgerStartDate(state, TODAY);
-  const through = state.transactions.reduce(
-    (latest, tx) => (tx.date > latest ? tx.date : latest),
-    TODAY > dataStart ? TODAY : dataStart,
-  );
-  const allMonths = useMemo(
-    () => monthRange(dataStart.slice(0, 7), through.slice(0, 7)),
-    [dataStart, through],
-  );
+  const today = todayIST();
+  const allMonths = useMemo(() => {
+    const dataStart = ledgerStartDate(state, today);
+    const through = state.transactions.reduce(
+      (latest, tx) => (tx.date > latest ? tx.date : latest),
+      today > dataStart ? today : dataStart,
+    );
+    return monthRange(dataStart.slice(0, 7), through.slice(0, 7));
+  }, [state, today]);
   const period = params.month && allMonths.includes(params.month) ? params.month : "all";
   useMonthShortcuts(
-    allMonths.filter((month) => month <= TODAY.slice(0, 7)),
+    allMonths.filter((month) => month <= today.slice(0, 7)),
     period,
     setPeriod,
   );

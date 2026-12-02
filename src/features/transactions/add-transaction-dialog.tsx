@@ -6,7 +6,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { AccountSelect, CategorySelect } from "../../components/shared";
 import { AmountInput, Button, Field, Input, typeMeta } from "../../components/ui";
 import { DatePicker } from "../../components/ui/date-picker";
-import { TODAY, inr } from "../../lib/format";
+import { inr, todayIST } from "../../lib/format";
 import { nextId } from "../../state/store-model";
 import { useLedgerStore } from "../../store";
 import type { Transaction, TxType, SimpleTxType } from "../../types";
@@ -258,7 +258,7 @@ function SimpleTransactionForm({
       resolver: zodResolver(createTransactionSchema()),
       defaultValues: {
         type: initialType,
-        date: transaction?.date ?? review?.item.date ?? TODAY,
+        date: transaction?.date ?? review?.item.date ?? todayIST(),
         amount:
           transaction && transaction.type !== "split"
             ? String(transaction.amount)
@@ -418,7 +418,7 @@ function SimpleTransactionForm({
             <DatePicker
               id={f("date")}
               label="Date"
-              max={TODAY}
+              max={todayIST()}
               min={[...accounts, ...people]
                 .filter(
                   (ledger) => ledger.id === accountId || (type === "transfer" && ledger.id === toAccountId),

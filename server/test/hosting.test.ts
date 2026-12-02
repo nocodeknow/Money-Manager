@@ -44,6 +44,8 @@ it("serves the UI, nested SPA routes and API separately over Node HTTP", async (
     const snapshot = await fetch(base + "/api/snapshot");
     expect(await snapshot.json()).toEqual(await loadSnapshot(env.DB));
     expect(snapshot.headers.get("Cache-Control")).toBe("no-store");
+    expect(snapshot.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(snapshot.headers.get("Referrer-Policy")).toBe("no-referrer");
     const rejected = await fetch(base + "/api/inbox/sync", {
       method: "POST",
       headers: { Origin: "http://other.local", "Content-Type": "application/json" },

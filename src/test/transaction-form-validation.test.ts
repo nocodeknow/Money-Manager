@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { createTransactionSchema, parseAmount } from "../features/transactions/form-schemas";
 import { parsePaise } from "../features/transactions/split-schema";
 
@@ -54,3 +54,13 @@ it.each(["10/0", "10++5", "(10+5", "10-20"])(
     expect(createTransactionSchema().safeParse({ ...valid, amount }).success).toBe(false);
   },
 );
+
+afterEach(() => vi.useRealTimers());
+
+it("updates today's validation bound dynamically across midnight IST", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-17T18:29:59.000Z")); // 23:59:59 IST on 2026-10-17
+  expect(createTransactionSchema().safeParse({ ...valid, date: "2026-10-18" }).success).toBe(false);
+  vi.setSystemTime(new Date("2026-10-17T18:30:01.000Z")); // 00:00:01 IST on 2026-10-18
+  expect(createTransactionSchema().safeParse({ ...valid, date: "2026-10-18" }).success).toBe(true);
+});

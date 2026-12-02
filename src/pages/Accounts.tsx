@@ -22,7 +22,7 @@ import {
   PageHeader,
   accountKindLabel,
 } from "../components/ui";
-import { TODAY, inr } from "../lib/format";
+import { inr, todayIST } from "../lib/format";
 import { accountDetail } from "../lib/account-detail";
 import { balancesAsOf, netWorthAsOf } from "../lib/ledger";
 import { usePageSearch } from "../navigation";
@@ -53,13 +53,14 @@ export default function Accounts() {
     }
   };
 
+  const today = todayIST();
   const balances = useMemo(
-    () => balancesAsOf(accounts, people, transactions, TODAY),
-    [accounts, people, transactions],
+    () => balancesAsOf(accounts, people, transactions, today),
+    [accounts, people, transactions, today],
   );
   const nw = useMemo(
-    () => netWorthAsOf(accounts, people, transactions, TODAY),
-    [accounts, people, transactions],
+    () => netWorthAsOf(accounts, people, transactions, today),
+    [accounts, people, transactions, today],
   );
 
   const account = activeAccounts.find((a) => a.id === selected);

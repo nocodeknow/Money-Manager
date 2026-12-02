@@ -11,13 +11,15 @@ export function CategoriesTab({ months }: { months: string[] }) {
   const set = useMemo(() => new Set(months), [months]);
   const exp = useMemo(() => categoryTotals(transactions, "expense", set), [transactions, set]);
   const inc = useMemo(() => categoryTotals(transactions, "income", set), [transactions, set]);
-  const [open, setOpen] = useState<Record<string, boolean>>({ exp_food: true });
+  const [open, setOpen] = useState<Record<string, boolean>>({});
 
   const E = useMemo(() => categoryReport(categories, "expense", exp), [exp, categories]);
   const I = useMemo(() => categoryReport(categories, "income", inc), [inc, categories]);
 
   const expandable = E.parents.filter(({ p, kids }) => kids.some(({ c }) => c.id !== p.id));
-  const allOpen = expandable.every((x) => open[x.p.id]);
+  const defaultOpenId = expandable[0]?.p.id;
+  const isParentOpen = (id: string) => (id in open ? open[id] : id === defaultOpenId);
+  const allOpen = expandable.every((x) => isParentOpen(x.p.id));
 
   return (
     <div className="grid items-start gap-5 xl:grid-cols-12">
@@ -39,7 +41,7 @@ export function CategoriesTab({ months }: { months: string[] }) {
         <ul className="px-5 pb-4">
           {E.parents.map(({ p, v, kids }) => {
             const hasChildren = kids.some(({ c }) => c.id !== p.id);
-            const isOpen = hasChildren && !!open[p.id];
+            const isOpen = hasChildren && isParentOpen(p.id);
             const Row = hasChildren ? "button" : "div";
             return (
               <li
@@ -51,7 +53,7 @@ export function CategoriesTab({ months }: { months: string[] }) {
                     ? {
                         type: "button" as const,
                         "aria-expanded": isOpen,
-                        onClick: () => setOpen((o) => ({ ...o, [p.id]: !o[p.id] })),
+                        onClick: () => setOpen((o) => ({ ...o, [p.id]: !isParentOpen(p.id) })),
                       }
                     : {})}
                   className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-1.5 py-3 text-left"

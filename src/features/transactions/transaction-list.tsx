@@ -28,7 +28,7 @@ import {
   TypeBadge,
 } from "../../components/ui";
 import { DateRangePicker } from "../../components/ui/date-range-picker";
-import { TODAY, addDays, fmtDate, inr } from "../../lib/format";
+import { addDays, fmtDate, inr, todayIST } from "../../lib/format";
 import { accountLedger, counterLedgerLabel, personPortalStatement } from "../../lib/account-ledger";
 import { categoryPath, effectOn, touches } from "../../lib/ledger";
 import { copyLedgerImage } from "../../lib/ledger-image";
@@ -52,24 +52,24 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
   const [exporting, setExporting] = useState(false);
   const isCompact = useIsCompactViewport();
   const { transactions, categories, accounts, people } = state;
-  const defaultLedger = accounts.find(
-    (account) => !account.archived && (account.id === "acc_hdfc" || /\bhdfc\b/i.test(account.name)),
-  );
+  const defaultLedger =
+    accounts.find((account) => !account.archived) ?? people.find((person) => !person.archived);
   const ledgerId = params.ledgerId ?? defaultLedger?.id;
   const selected = ledger ? [...accounts, ...people].find((item) => item.id === ledgerId) : undefined;
   const selectedId = selected?.id;
   const selectedPerson = ledger ? people.find((person) => person.id === selectedId) : undefined;
+  const today = todayIST();
   const runningBalances = useMemo(
     () =>
       new Map(
         selected
-          ? accountLedger(selected, transactions, TODAY).entries.map((entry) => [
+          ? accountLedger(selected, transactions, today).entries.map((entry) => [
               entry.transaction.id,
               entry.balance,
             ])
           : [],
       ),
-    [selected, transactions],
+    [selected, transactions, today],
   );
   const ledgerAmounts = useMemo(
     () => new Map(selectedId ? transactions.map((t) => [t.id, effectOn(t, selectedId)]) : []),
@@ -87,8 +87,8 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
         ? "15"
         : "all";
   const [from, to] = useMemo(
-    () => ledgerDateRange(period, params.from ?? "", params.to ?? "", TODAY),
-    [period, params.from, params.to],
+    () => ledgerDateRange(period, params.from ?? "", params.to ?? "", today),
+    [period, params.from, params.to, today],
   );
   const sort = useMemo<{ key: SortKey; dir: "asc" | "desc" }>(
     () => ({
@@ -313,7 +313,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                 <DateRangePicker
                   from={from}
                   to={to}
-                  max={TODAY}
+                  max={today}
                   onChange={(range) => {
                     patch({
                       period: "custom",

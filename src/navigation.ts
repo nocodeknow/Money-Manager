@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { z } from "zod";
-import { TODAY } from "./lib/format";
+import { todayIST } from "./lib/format";
 import { settingsSectionIds } from "./features/settings/section-ids";
 import type { Page } from "./types";
 
@@ -44,7 +44,7 @@ export const searchSchema = z.object({
   month: z
     .string()
     .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
-    .refine((v) => v >= "0001-01" && v <= TODAY.slice(0, 7))
+    .refine((v) => v >= "0001-01" && v <= todayIST().slice(0, 7))
     .optional()
     .catch(undefined),
   asOf: date,

@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import * as ledgerImage from "../lib/ledger-image";
 import { apiRepository } from "../data/repository";
 import { createAppRouter } from "../router";
-import { TODAY, addDays, fmtDate } from "../lib/format";
+import { addDays, fmtDate, todayIST } from "../lib/format";
 
 function mount(path: string) {
   const history = createMemoryHistory({ initialEntries: [path] });
@@ -175,21 +175,22 @@ it("offers the requested Ledger presets and displays only the opening date besid
   expect(screen.queryByRole("button", { name: "Last 90 days" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "This month" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Last month" })).not.toBeInTheDocument();
+  const today = todayIST();
   await user.click(screen.getByRole("button", { name: "7 Days" }));
   expect(screen.getByRole("button", { name: "7 Days" })).toHaveAttribute("aria-pressed", "true");
   expect(router.state.location.search.period).toBe("7");
   expect(screen.getByRole("status", { name: "Ledger opening balance" })).toHaveTextContent(
-    `Opening balance as on ${fmtDate(addDays(TODAY, -6))}`,
+    `Opening balance as on ${fmtDate(addDays(today, -6))}`,
   );
   await user.click(screen.getByRole("button", { name: "30 Days" }));
   expect(router.state.location.search.period).toBe("30");
   expect(screen.getByRole("status", { name: "Ledger opening balance" })).toHaveTextContent(
-    `Opening balance as on ${fmtDate(addDays(TODAY, -29))}`,
+    `Opening balance as on ${fmtDate(addDays(today, -29))}`,
   );
   expect(screen.queryByRole("button", { name: "Choose date range" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Custom" }));
   expect(screen.getByRole("button", { name: "Choose date range" })).toHaveTextContent(
-    `${fmtDate(addDays(TODAY, -29))} – ${fmtDate(TODAY)}`,
+    `${fmtDate(addDays(today, -29))} – ${fmtDate(today)}`,
   );
   await user.click(screen.getByRole("button", { name: "All time" }));
   expect(screen.queryByRole("button", { name: "Choose date range" })).not.toBeInTheDocument();

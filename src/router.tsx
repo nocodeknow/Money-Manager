@@ -36,11 +36,15 @@ const routes = [
     path: "/checkpoints",
     component: lazyRouteComponent(() => import("./pages/Checkpoints")),
   }),
-  createRoute({
-    getParentRoute: () => root,
-    path: "/components",
-    component: lazyRouteComponent(() => import("./pages/Components")),
-  }),
+  ...(import.meta.env.DEV
+    ? [
+        createRoute({
+          getParentRoute: () => root,
+          path: "/components",
+          component: lazyRouteComponent(() => import("./pages/Components")),
+        }),
+      ]
+    : []),
   createRoute({
     getParentRoute: () => root,
     path: "/",

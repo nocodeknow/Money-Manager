@@ -6,7 +6,7 @@ import { useId, useMemo, useRef, useState, useImperativeHandle, type Ref, type F
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { Field, Input } from "../../components/ui";
 import { DatePicker } from "../../components/ui/date-picker";
-import { TODAY, inr } from "../../lib/format";
+import { inr, todayIST } from "../../lib/format";
 import { nextId } from "../../state/store-model";
 import { useLedgerStore } from "../../store";
 import type { Transaction } from "../../types";
@@ -92,7 +92,7 @@ export function SplitTransactionForm({
     useForm<SplitFormValues>({
       resolver: zodResolver(schema),
       defaultValues: {
-        date: transaction?.date ?? review?.item.date ?? TODAY,
+        date: transaction?.date ?? review?.item.date ?? todayIST(),
         description: transaction?.description ?? "",
         note: transaction?.note ?? "",
         from: transaction
@@ -293,7 +293,7 @@ export function SplitTransactionForm({
               id={`${uid}-date`}
               label="Date"
               value={values.date}
-              max={TODAY}
+              max={todayIST()}
               min={[...state.accounts, ...state.people]
                 .filter((ledger) => [...values.from, ...values.to].some((row) => row.ledgerId === ledger.id))
                 .map((ledger) => ledger.openedOn)

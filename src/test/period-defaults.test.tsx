@@ -2,7 +2,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { TODAY, monthLabel } from "../lib/format";
+import { monthLabel, todayIST } from "../lib/format";
 import { defaultActivityMonth } from "../lib/ledger";
 import { apiRepository } from "../data/repository";
 import { createAppRouter } from "../router";
@@ -33,14 +33,13 @@ it.each([
   ["/", "Month"],
   ["/reports", "Report period"],
 ])("respects an explicitly selected empty month on %s", async (path, label) => {
+  const currentMonth = todayIST().slice(0, 7);
   render(
     <RouterProvider
-      router={createAppRouter(
-        createMemoryHistory({ initialEntries: [`${path}?month=${TODAY.slice(0, 7)}`] }),
-      )}
+      router={createAppRouter(createMemoryHistory({ initialEntries: [`${path}?month=${currentMonth}`] }))}
     />,
   );
-  expect(await screen.findByRole("button", { name: label })).toHaveTextContent(monthLabel(TODAY.slice(0, 7)));
+  expect(await screen.findByRole("button", { name: label })).toHaveTextContent(monthLabel(currentMonth));
   expect(screen.queryByText(/No entries this month/)).not.toBeInTheDocument();
 });
 
@@ -51,7 +50,7 @@ it.each([
   apiRepository.initialSnapshot!.transactions = [];
   render(<RouterProvider router={createAppRouter(createMemoryHistory({ initialEntries: [path] }))} />);
   expect(await screen.findByRole("button", { name: label })).toHaveTextContent(
-    path === "/reports" ? "All time" : monthLabel(TODAY.slice(0, 7)),
+    path === "/reports" ? "All time" : monthLabel(todayIST().slice(0, 7)),
   );
   expect(screen.queryByText(/No entries this month/)).not.toBeInTheDocument();
 });
