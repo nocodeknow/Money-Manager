@@ -190,8 +190,50 @@ it("uses manual redirects and rejects provider redirects", async () => {
       [{ role: "user", content: "Reply with OK." }],
       async (_url, init) => {
         expect(init?.redirect).toBe("manual");
+        expect(JSON.parse(String(init?.body))).toMatchObject({ stream: false });
         return new Response(null, { status: 302, headers: { Location: "https://other.example.com" } });
       },
     ),
   ).rejects.toMatchObject({ status: 502, message: "The AI provider redirected the request." });
+});
+
+it("parses SSE streams and surfaces provider error details", async () => {
+  const row = await bindings.DB.prepare(
+    "SELECT base_url, model, encrypted_key FROM live_classification_settings WHERE id = 1",
+  ).first<{ base_url: string; model: string; encrypted_key: string }>();
+  const config = { baseUrl: row!.base_url, model: row!.model, encryptedKey: row!.encrypted_key };
+  const sse = [
+    'data: {"choices":[{"delta":{"role":"assistant"}}]}',
+    'data: {"choices":[{"delta":{"content":"OK"}}]}',
+    'data: {"choices":[]}',
+    "data: [DONE]",
+  ].join("\n\n");
+  const text = await requestClassificationCompletion(
+    bindings.BETTER_AUTH_SECRET,
+    config,
+    [{ role: "user", content: "Reply with OK." }],
+    async () => new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } }),
+  );
+  expect(text).toBe("OK");
+
+  await expect(
+    requestClassificationCompletion(
+      bindings.BETTER_AUTH_SECRET,
+      config,
+      [{ role: "user", content: "Reply with OK." }],
+      async () => Response.json({ error: { message: "Model not found" } }, { status: 400 }),
+    ),
+  ).rejects.toMatchObject({ status: 502, message: "The AI provider returned HTTP 400: Model not found" });
+
+  await expect(
+    requestClassificationCompletion(
+      bindings.BETTER_AUTH_SECRET,
+      config,
+      [{ role: "user", content: "Reply with OK." }],
+      async () => Response.json({ error: { message: "Upstream unavailable" } }, { status: 200 }),
+    ),
+  ).rejects.toMatchObject({
+    status: 502,
+    message: "The AI provider returned an error: Upstream unavailable",
+  });
 });

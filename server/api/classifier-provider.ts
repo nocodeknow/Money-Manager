@@ -122,9 +122,107 @@ export async function saveClassifierSettings(db: LedgerDatabase, secret: string,
   return publicClassifierSettings(await readClassifierConfig(db));
 }
 
-const completionSchema = z.object({
-  choices: z.array(z.object({ message: z.object({ content: z.string().min(1) }) })).min(1),
+function clipErrorText(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const singleLine = raw.replace(/\s+/g, " ").trim();
+  if (!singleLine) return null;
+  return singleLine.length > 160 ? `${singleLine.slice(0, 157)}...` : singleLine;
+}
+
+function extractProviderError(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  const err = (payload as { error?: unknown }).error;
+  if (typeof err === "string") return clipErrorText(err);
+  if (err && typeof err === "object") {
+    return clipErrorText((err as { message?: unknown }).message);
+  }
+  return clipErrorText((payload as { message?: unknown }).message);
+}
+
+function extractMessageContent(content: unknown): string | null {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return null;
+  let text = "";
+  for (const part of content) {
+    if (part && typeof part === "object" && (part as { type?: unknown }).type === "text") {
+      const chunk = (part as { text?: unknown }).text;
+      if (typeof chunk === "string") text += chunk;
+    }
+  }
+  return text || null;
+}
+
+const completionChoiceSchema = z.object({
+  message: z.object({ content: z.unknown() }).optional(),
+  delta: z.object({ content: z.unknown() }).optional(),
+  text: z.unknown().optional(),
 });
+
+const completionSchema = z.object({
+  choices: z.array(completionChoiceSchema).min(1),
+});
+
+function parseCompletionPayload(body: string, contentType: string): string {
+  const trimmed = body.trim();
+  if (contentType.includes("text/event-stream") || trimmed.startsWith("data:")) {
+    let assembled = "";
+    for (const rawLine of body.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      const chunk = JSON.parse(data) as unknown;
+      const err = extractProviderError(chunk);
+      if (err) throw new ApiError(502, `The AI provider returned an error: ${err}`);
+      const parsed = completionSchema.safeParse(chunk);
+      if (!parsed.success) continue;
+      const first = parsed.data.choices[0];
+      const text =
+        extractMessageContent(first.delta?.content) ??
+        extractMessageContent(first.message?.content) ??
+        extractMessageContent(first.text);
+      if (text) assembled += text;
+    }
+    if (assembled.trim().length > 0) return assembled;
+    throw new Error("Empty SSE completion");
+  }
+
+  const parsedJson = JSON.parse(trimmed) as unknown;
+  const parsed = completionSchema.safeParse(parsedJson);
+  if (!parsed.success) {
+    const err = extractProviderError(parsedJson);
+    if (err) throw new ApiError(502, `The AI provider returned an error: ${err}`);
+    throw new Error("Invalid completion shape");
+  }
+  const first = parsed.data.choices[0];
+  const content =
+    extractMessageContent(first.message?.content) ??
+    extractMessageContent(first.delta?.content) ??
+    extractMessageContent(first.text);
+  if (!content || !content.trim()) {
+    const err = extractProviderError(parsedJson);
+    if (err) throw new ApiError(502, `The AI provider returned an error: ${err}`);
+    throw new Error("Empty completion content");
+  }
+  return content;
+}
+
+async function readBoundedBody(response: Response, limit: number): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const decoder = new TextDecoder();
+  let body = "";
+  while (true) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    body += decoder.decode(chunk.value, { stream: true });
+    if (body.length > limit) {
+      await reader.cancel();
+      throw new Error("Response too large");
+    }
+  }
+  return body + decoder.decode();
+}
 
 export async function requestClassificationCompletion(
   secret: string,
@@ -138,8 +236,12 @@ export async function requestClassificationCompletion(
   try {
     response = await fetcher(`${config.baseUrl}/chat/completions`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: config.model, messages }),
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ model: config.model, messages, stream: false }),
       // Cloudflare Workers rejects redirect: "error"; handle redirects manually without forwarding Authorization.
       redirect: "manual",
       signal,
@@ -155,24 +257,25 @@ export async function requestClassificationCompletion(
     throw new ApiError(502, "The AI provider redirected the request.");
   }
   if (!response.ok) {
-    await response.body?.cancel();
-    throw new ApiError(502, `The AI provider returned HTTP ${response.status}.`);
-  }
-  const reader = response.body?.getReader();
-  const decoder = new TextDecoder();
-  let body = "";
-  try {
-    while (reader) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      body += decoder.decode(chunk.value, { stream: true });
-      if (body.length > 250_000) {
-        await reader.cancel();
-        throw new Error("Invalid response");
-      }
+    let detail: string | null = null;
+    try {
+      const errorBody = await readBoundedBody(response, 4_096);
+      detail = extractProviderError(JSON.parse(errorBody));
+    } catch {
+      await response.body?.cancel().catch(() => {});
     }
-    return completionSchema.parse(JSON.parse(body + decoder.decode())).choices[0].message.content;
-  } catch {
+    throw new ApiError(
+      502,
+      detail
+        ? `The AI provider returned HTTP ${response.status}: ${detail}`
+        : `The AI provider returned HTTP ${response.status}.`,
+    );
+  }
+  try {
+    const body = await readBoundedBody(response, 250_000);
+    return parseCompletionPayload(body, (response.headers.get("content-type") ?? "").toLowerCase());
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
     throw new ApiError(
       502,
       signal.aborted ? "The AI provider timed out." : "The AI provider returned an invalid response.",
