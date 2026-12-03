@@ -70,11 +70,9 @@ Apply new forward migrations with `wrangler d1 migrations apply DB --remote` aga
 
 ## Imports and secrets
 
-Cloud Inbox keeps the existing Local JSON method, with **Choose JSON file** in place of a server-side file path. Choose the agent's file from the current device; limits remain 64 KiB and 100 entries. Existing validation, review and approval still apply. Re-importing the same file intentionally imports its entries again. The app does not clear the source file.
+Raw transaction alerts arrive via Gmail Pub/Sub (`/api/ingest/gmail-pubsub`) and the `SMS Companion/` Android app (`/api/ingest/sms`), authenticated with `INGEST_WEBHOOK_SECRET` and staged in `raw_ingest_events`. In-Worker regex pre-filtering ignores obvious OTPs/promos with zero AI calls ([ADR-0001](adr-0001-direct-ingest-and-prefilter.md)); enabled live classification ([ADR-0002](adr-0002-live-inbox-classification.md)) classifies clear alerts into Inbox immediately via the provider configured in **Settings → Agent imports**, while a scheduled MCP agent (`/api/agent/mcp`) sweeps remaining `pending` events at 22:00 IST.
 
-Local hosting continues to read the configured laptop file. Cloud hosting cannot watch or read that file. An unattended agent-to-cloud ingestion integration is not configured in this rollout.
-
-Agent delivery is the only import method. The legacy `INBOX_SHEET_URL` secret is no longer read and can be removed from existing deployments. Do not commit credentials or financial exports.
+Agent delivery is the only import method. Manual JSON upload, Google Sheets sync, and the legacy `INBOX_SHEET_URL` secret have been removed. Encrypted live-classification API keys use `BETTER_AUTH_SECRET` via HKDF. Do not commit credentials or financial exports.
 
 ## Backups and operations
 

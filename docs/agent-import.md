@@ -16,6 +16,13 @@ Management routes:
 - `PUT /api/agent-import/settings` with `{"enabled":true}` or `false`.
 - `POST /api/agent-import/credentials` with `{"name":"Gemini agent"}`: one-time token and credential metadata.
 - `DELETE /api/agent-import/credentials/:id`: revoke, including if the remote runner is unavailable.
+- `GET /api/agent-import/classifier/settings` and `PUT /api/agent-import/classifier/settings`: read or save live-classification provider settings (returns only a masked key suffix, never the stored key).
+- `POST /api/agent-import/classifier/test`: test the draft or saved provider endpoint, model and key.
+- `GET /api/agent-import/classifier/activity` and `POST /api/agent-import/classifier/run`: list `pending`/`processed` raw ingest events with the latest live-classifier status, or manually classify up to 2 pending events per call.
+
+## Live classification
+
+In-Worker live classification (`0021_live_classification.sql`, see [ADR-0002](adr-0002-live-inbox-classification.md) and [Review Inbox](inbox.md#live-classification)) runs automatically in `ctx.waitUntil(...)` after `/api/ingest/sms`, `/api/ingest/gmail-pubsub`, `/api/ingest/gmail-watch`, and `/api/ingest/webhook/:source` stage a new `pending` event (after the [regex pre-filter](adr-0001-direct-ingest-and-prefilter.md) marks obvious OTPs/promos `ignored`). It uses an internal 60-second `classifier_lease` on `raw_ingest_events`, calls the configured OpenAI-compatible provider with active accounts, `checkpointDate`, pending Inbox entries and up to 100 recent ledger transactions (last 14 days), and stages clear transactions through `importAgentInbox` under `source = 'raw:' || alert.source` using the same `reviewed` revision guard and durable receipt/bank-reference deduplication as external agents. The 22:00 IST MCP agent remains as the backup sweep for anything left `pending`.
 
 The app reports successful delivery/check times, not mailbox coverage. An empty submission means the runner reports a completed check; Money Manager cannot independently verify whether mailbox retrieval succeeded. Last import error is cleared by a successful check; network errors before the app receives a request remain the runner's responsibility.
 
@@ -53,7 +60,7 @@ Migration `0015_agent_inbox_imports.sql` only adds three agent tables, their ide
 
 Auth migration `0003_agent_oauth.sql` adds the OAuth provider tables and indexes. Apply it to the shared database using the existing `AUTH_DB` migration history, alongside ledger migration `0015` through `DB`, before releasing OAuth code.
 
-Follow [GitHub delivery](github.md): verify a full production export, rehearse migration against a private restored copy, then apply the forward-compatible migration and release the code. The independent off-host backup schedule remains deferred by the owner; this schema change is a reminder to revisit that open task, not a request to block release on a new storage choice. Keep private exports out of version control.
+Apply migrations `0020_raw_ingest_staging.sql` and `0021_live_classification.sql` through `DB` before releasing raw-ingest or live-classification code. Follow [GitHub delivery](github.md): verify a full production export, rehearse migration against a private restored copy, then apply the forward-compatible migration and release the code. The independent off-host backup schedule remains deferred by the owner; this schema change is a reminder to revisit that open task, not a request to block release on a new storage choice. Keep private exports out of version control.
 
 After deployment, connect Gemini by URL using the linked instructions, leaving its optional client credentials blank. Verify a small real delivery, an identical retry (zero new entries), and ordinary Inbox review. Do not disable the existing automation until Gemini delivery is confirmed. No production token is embedded in this feature or its docs.
 
