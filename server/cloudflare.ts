@@ -16,7 +16,7 @@ import {
   verifiedConsent,
 } from "./auth/agent-oauth-resource";
 import { handleAgentMcp } from "./agent-mcp";
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import { z } from "zod/v4";
@@ -42,6 +42,13 @@ import {
   verifySharedSecret,
 } from "./api/raw-ingest";
 import { ensureGmailWatch, syncGmailHistory } from "./api/gmail-sync";
+import { classifyPendingPage, classifyRawEvent, readClassificationActivity } from "./api/live-classification";
+import {
+  publicClassifierSettings,
+  readClassifierConfig,
+  saveClassifierSettings,
+  testClassifierConnection,
+} from "./api/classifier-provider";
 import { genericWebhookPayloadSchema } from "../shared/raw-ingest";
 import { approvedIdentity, createMoneyManagerAuth, readAuthSettings, type AuthSettings } from "./auth/config";
 
@@ -389,6 +396,38 @@ cloud.all("/api/agent/mcp", async (c) => {
   return handleAgentMcp(c.req.raw, db, credential.credentialId, credential.canReadTransactions);
 });
 
+function scheduleLiveClassification(c: Context<CloudEnvironment>, ids: string[]) {
+  if (!ids.length) return;
+  let execution: Pick<ExecutionContext, "waitUntil">;
+  try {
+    execution = c.executionCtx;
+  } catch {
+    return; // Direct request tests can omit the Worker execution context.
+  }
+  const db = new D1LedgerDatabase(c.env.DB);
+  const secret = c.get("authSettings").secret;
+  execution.waitUntil(
+    (async () => {
+      // Gmail notifications can stage several alerts. Compare each against entries staged by the previous call.
+      for (const id of ids) await classifyRawEvent(db, secret, id);
+    })().catch(() => console.error(JSON.stringify({ event: "live_classification_failed" }))),
+  );
+}
+
+async function syncAndClassifyGmail(
+  c: Context<CloudEnvironment>,
+  incoming?: { emailAddress?: string; historyId?: string },
+) {
+  const pending: string[] = [];
+  try {
+    return await syncGmailHistory(new D1LedgerDatabase(c.env.DB), c.env, incoming, fetch, (id) =>
+      pending.push(id),
+    );
+  } finally {
+    scheduleLiveClassification(c, pending);
+  }
+}
+
 cloud.use(
   "/api/ingest/*",
   bodyLimit({
@@ -403,6 +442,7 @@ cloud.post("/api/ingest/sms", async (c) => {
   }
   const body = await c.req.json();
   const result = await stageSmsPayload(new D1LedgerDatabase(c.env.DB), body);
+  if (result.inserted && result.status === "pending") scheduleLiveClassification(c, [result.id]);
   return c.json({ ok: true, ...result }, result.inserted ? 201 : 200);
 });
 cloud.post("/api/ingest/webhook/:source", async (c) => {
@@ -425,6 +465,7 @@ cloud.post("/api/ingest/webhook/:source", async (c) => {
     bodyText: payload.text,
     metadata: payload.metadata ?? null,
   });
+  if (result.inserted && result.status === "pending") scheduleLiveClassification(c, [result.id]);
   return c.json({ ok: true, ...result }, result.inserted ? 201 : 200);
 });
 cloud.post("/api/ingest/gmail-pubsub", async (c) => {
@@ -448,7 +489,7 @@ cloud.post("/api/ingest/gmail-pubsub", async (c) => {
   }
   const historyId =
     decoded.historyId !== undefined && decoded.historyId !== null ? String(decoded.historyId) : undefined;
-  const result = await syncGmailHistory(new D1LedgerDatabase(c.env.DB), c.env, {
+  const result = await syncAndClassifyGmail(c, {
     emailAddress: typeof decoded.emailAddress === "string" ? decoded.emailAddress : undefined,
     historyId,
   });
@@ -460,13 +501,13 @@ cloud.post("/api/ingest/gmail-watch", async (c) => {
   const db = new D1LedgerDatabase(c.env.DB);
   const watch = await ensureGmailWatch(db, c.env, true);
   if (!watch.configured) return c.json({ error: "Gmail Pub/Sub env vars are not configured." }, 503);
-  const sync = await syncGmailHistory(db, c.env);
+  const sync = await syncAndClassifyGmail(c);
   return c.json({ ok: true, watch, sync });
 });
 
 cloud.use(
   "/api/agent-import/*",
-  bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: "Request is too large." }, 413) }),
+  bodyLimit({ maxSize: 4096, onError: (c) => c.json({ error: "Request is too large." }, 413) }),
 );
 cloud.use("/api/agent-import/*", async (c, next) => {
   const session = await c.get("access")("owner");
@@ -485,6 +526,43 @@ cloud.get("/api/agent-import/settings", async (c) =>
 cloud.put("/api/agent-import/settings", async (c) => {
   const { enabled } = agentSettingsWriteSchema.parse(await c.req.json());
   return c.json(await setAgentEnabled(new D1LedgerDatabase(c.env.DB), enabled));
+});
+cloud.get("/api/agent-import/classifier/settings", async (c) =>
+  c.json(publicClassifierSettings(await readClassifierConfig(new D1LedgerDatabase(c.env.DB)))),
+);
+cloud.put("/api/agent-import/classifier/settings", async (c) =>
+  c.json(
+    await saveClassifierSettings(
+      new D1LedgerDatabase(c.env.DB),
+      c.get("authSettings").secret,
+      await c.req.json(),
+    ),
+  ),
+);
+cloud.post("/api/agent-import/classifier/test", async (c) =>
+  c.json(
+    await testClassifierConnection(
+      new D1LedgerDatabase(c.env.DB),
+      c.get("authSettings").secret,
+      await c.req.json(),
+    ),
+  ),
+);
+const activityCursor = z.string().min(1).max(256).optional();
+cloud.get("/api/agent-import/classifier/activity", async (c) =>
+  c.json(
+    await readClassificationActivity(
+      new D1LedgerDatabase(c.env.DB),
+      z.enum(["pending", "processed"]).default("pending").parse(c.req.query("status")),
+      activityCursor.parse(c.req.query("cursor")),
+    ),
+  ),
+);
+cloud.post("/api/agent-import/classifier/run", async (c) => {
+  const { cursor } = z.strictObject({ cursor: activityCursor }).parse(await c.req.json());
+  return c.json(
+    await classifyPendingPage(new D1LedgerDatabase(c.env.DB), c.get("authSettings").secret, cursor),
+  );
 });
 cloud.post("/api/agent-import/credentials", async (c) =>
   c.json(
@@ -599,7 +677,8 @@ cloud.onError((error, c) => {
   });
 });
 
-export const handleCloudRequest = (request: Request, env: CloudflareBindings) => cloud.fetch(request, env);
+export const handleCloudRequest = (request: Request, env: CloudflareBindings, ctx?: ExecutionContext) =>
+  cloud.fetch(request, env, ctx);
 export default {
   fetch: handleCloudRequest,
   async scheduled(_event, env) {

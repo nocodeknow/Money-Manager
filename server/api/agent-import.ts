@@ -117,10 +117,24 @@ export async function authorizeAgentCredential(
   return id;
 }
 
-/** One transaction persists both delivery identities and pending entries. Retries survive review/clear. */
+export interface LiveClassificationDelivery {
+  rawId: string;
+  lease: string;
+  version: number;
+}
+
+export const liveClassificationGuard = `
+  EXISTS (SELECT 1 FROM live_classification_settings WHERE id = 1 AND enabled = 1 AND version = ?)
+  AND EXISTS (SELECT 1 FROM agent_import_state WHERE id = 1 AND enabled = 1)
+  AND EXISTS (SELECT 1 FROM raw_ingest_events WHERE id = ? AND status = 'pending' AND classifier_lease = ?)`;
+
+/**
+ * One transaction persists delivery identities and pending entries. Retries survive review and clearing.
+ * Agent routes pass a credential ID. Only the Worker supplies the internal delivery context.
+ */
 export async function importAgentInbox(
   db: LedgerDatabase,
-  credentialId: string,
+  delivery: string | LiveClassificationDelivery,
   body: unknown,
   requireReviewed = false,
 ): Promise<AgentReceipt> {
@@ -198,15 +212,23 @@ export async function importAgentInbox(
       ...rows[rowIndex],
     })),
   );
+  const live = typeof delivery === "string" ? null : delivery;
+  const authorization = live
+    ? liveClassificationGuard
+    : `EXISTS (SELECT 1 FROM agent_import_credentials WHERE id = ? AND revoked_at IS NULL)
+       AND EXISTS (SELECT 1 FROM agent_import_state WHERE id = 1 AND enabled = 1)`;
+  const authorizationParams = live ? [live.version, live.rawId, live.lease] : [delivery];
   let results;
   try {
     results = await db.batch([
-      db
-        .prepare(
-          `UPDATE agent_import_credentials SET last_used_at = ? WHERE id = ? AND revoked_at IS NULL
-        AND EXISTS (SELECT 1 FROM agent_import_state WHERE id = 1 AND enabled = 1)`,
-        )
-        .bind(now, credentialId),
+      live
+        ? db.prepare(`SELECT 1 WHERE ${authorization}`).bind(...authorizationParams)
+        : db
+            .prepare(
+              `UPDATE agent_import_credentials SET last_used_at = ? WHERE id = ? AND revoked_at IS NULL
+               AND EXISTS (SELECT 1 FROM agent_import_state WHERE id = 1 AND enabled = 1)`,
+            )
+            .bind(now, delivery),
       // Validate the agent's comparison in the same transaction as its delivery.
       // Exact source-ID retries remain safe even after the comparison has changed.
       db
@@ -228,22 +250,20 @@ export async function importAgentInbox(
           `INSERT INTO agent_inbox_receipts (source, source_id, fingerprint, inbox_id, owner, received_at, event_key, event_fingerprint, bank_reference)
         SELECT ?, json_extract(value, '$.sourceId'), json_extract(value, '$.fingerprint'),
           json_extract(value, '$.id'), ?, ?, json_extract(value,'$.eventKey'), json_extract(value,'$.eventFingerprint'), json_extract(value,'$.bankReference') FROM json_each(?)
-        WHERE EXISTS (SELECT 1 FROM agent_import_credentials WHERE id = ? AND revoked_at IS NULL)
-          AND EXISTS (SELECT 1 FROM agent_import_state WHERE id = 1 AND enabled = 1)
+        WHERE ${authorization}
         ON CONFLICT(event_key) DO NOTHING
         ON CONFLICT(source, source_id) DO UPDATE SET fingerprint = excluded.fingerprint`,
         )
-        .bind(source, owner, now, input, credentialId),
+        .bind(source, owner, now, input, ...authorizationParams),
       db
         .prepare(
           `INSERT INTO agent_inbox_receipts (source,source_id,fingerprint,inbox_id,owner,received_at,bank_reference)
         SELECT ?,json_extract(j.value,'$.sourceId'),json_extract(j.value,'$.fingerprint'),r.inbox_id,?,?,json_extract(j.value,'$.bankReference')
         FROM json_each(?) j JOIN agent_inbox_receipts r ON r.event_key=json_extract(j.value,'$.eventKey')
-        WHERE EXISTS (SELECT 1 FROM agent_import_credentials WHERE id=? AND revoked_at IS NULL)
-          AND EXISTS (SELECT 1 FROM agent_import_state WHERE id=1 AND enabled=1)
+        WHERE ${authorization}
         ON CONFLICT(source,source_id) DO UPDATE SET fingerprint=excluded.fingerprint`,
         )
-        .bind(source, `alias_${owner}`, now, input, credentialId),
+        .bind(source, `alias_${owner}`, now, input, ...authorizationParams),
       db
         .prepare(
           `INSERT INTO inbox_entries (id, date, amount_paise, account_id, direction, narration_hint, received_at, bank_reference)
@@ -253,13 +273,26 @@ export async function importAgentInbox(
         WHERE r.owner = ?`,
         )
         .bind(now, input, source, owner),
-      db
-        .prepare(
-          `UPDATE agent_import_state SET last_checked_at = ?, last_error = NULL,
-        last_import_at = CASE WHEN EXISTS (SELECT 1 FROM agent_inbox_receipts WHERE source = ? AND source_id IN (SELECT value FROM json_each(?)) AND owner = ?) THEN ? ELSE last_import_at END
-        WHERE id = 1 AND enabled = 1 AND EXISTS (SELECT 1 FROM agent_import_credentials WHERE id = ? AND revoked_at IS NULL)`,
-        )
-        .bind(now, source, ids, owner, now, credentialId),
+      live
+        ? db
+            .prepare(
+              `UPDATE raw_ingest_events SET
+                status = CASE WHEN EXISTS (
+                  SELECT 1 FROM agent_inbox_receipts WHERE source = ? AND source_id IN (SELECT value FROM json_each(?)) AND owner = ?
+                ) THEN 'processed' ELSE 'ignored' END,
+                processed_at = ?, inbox_ids_json = (
+                  SELECT json_group_array(inbox_id) FROM agent_inbox_receipts WHERE source = ? AND source_id IN (SELECT value FROM json_each(?))
+                )
+              WHERE id = ? AND ${authorization}`,
+            )
+            .bind(source, ids, owner, now, source, ids, live.rawId, ...authorizationParams)
+        : db
+            .prepare(
+              `UPDATE agent_import_state SET last_checked_at = ?, last_error = NULL,
+                last_import_at = CASE WHEN EXISTS (SELECT 1 FROM agent_inbox_receipts WHERE source = ? AND source_id IN (SELECT value FROM json_each(?)) AND owner = ?) THEN ? ELSE last_import_at END
+                WHERE id = 1 AND enabled = 1 AND EXISTS (SELECT 1 FROM agent_import_credentials WHERE id = ? AND revoked_at IS NULL)`,
+            )
+            .bind(now, source, ids, owner, now, delivery),
       db
         .prepare(
           `SELECT source_id, inbox_id, owner FROM agent_inbox_receipts
@@ -285,7 +318,9 @@ export async function importAgentInbox(
       );
     throw error;
   }
-  if (!results[0].meta.changes)
+  if (live && !results[5].meta.changes)
+    throw new ApiError(409, "Classification was interrupted by a settings change or another delivery.");
+  if (!live && !results[0].meta.changes)
     throw new ApiError(403, "Agent imports are paused or this credential was revoked.");
   const receipts = new Map(
     (results[6].results as { source_id: string; inbox_id: string; owner: string }[]).map((row) => [
