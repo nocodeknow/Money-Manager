@@ -7,6 +7,7 @@ import {
 } from "cloudflare:test";
 import { beforeAll, expect, it, vi } from "vitest";
 import { classifyRawEvent, readClassificationActivity } from "../../server/api/live-classification";
+import { requestClassificationCompletion } from "../../server/api/classifier-provider";
 import { stageRawEvent } from "../../server/api/raw-ingest";
 import { handleCloudRequest } from "../../server/cloudflare";
 import { bootstrapLocalDatabase } from "../../server/db/bootstrap";
@@ -106,6 +107,7 @@ it("keeps provider settings owner-only and stores a masked, encrypted key", asyn
 
 it("classifies new SMS deliveries in waitUntil once and reconciles duplicate references", async () => {
   const provider = vi.fn(async (_url: string, init: RequestInit) => {
+    expect(init.redirect).toBe("manual");
     expect(init.headers).toMatchObject({ Authorization: `Bearer ${providerKey}` });
     expect(String(init.body)).toContain("Gift card");
     expect(String(init.body)).toContain("Lunch");
@@ -174,4 +176,22 @@ it("leaves unmatched reconciled alerts pending and respects a pause during class
   const provider = vi.fn(async () => complete());
   await classifyRawEvent(db, bindings.BETTER_AUTH_SECRET, alert.id, provider);
   expect(provider).not.toHaveBeenCalled();
+});
+
+it("uses manual redirects and rejects provider redirects", async () => {
+  const row = await bindings.DB.prepare(
+    "SELECT base_url, model, encrypted_key FROM live_classification_settings WHERE id = 1",
+  ).first<{ base_url: string; model: string; encrypted_key: string }>();
+  expect(row?.encrypted_key).toBeTruthy();
+  await expect(
+    requestClassificationCompletion(
+      bindings.BETTER_AUTH_SECRET,
+      { baseUrl: row!.base_url, model: row!.model, encryptedKey: row!.encrypted_key },
+      [{ role: "user", content: "Reply with OK." }],
+      async (_url, init) => {
+        expect(init?.redirect).toBe("manual");
+        return new Response(null, { status: 302, headers: { Location: "https://other.example.com" } });
+      },
+    ),
+  ).rejects.toMatchObject({ status: 502, message: "The AI provider redirected the request." });
 });

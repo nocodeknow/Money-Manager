@@ -133,14 +133,15 @@ export async function requestClassificationCompletion(
   fetcher: typeof fetch = fetch,
 ) {
   const apiKey = decryptKey(secret, config.baseUrl, config.encryptedKey);
-  const signal = AbortSignal.timeout(10_000);
+  const signal = AbortSignal.timeout(20_000);
   let response: Response;
   try {
     response = await fetcher(`${config.baseUrl}/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: config.model, messages }),
-      redirect: "error",
+      // Cloudflare Workers rejects redirect: "error"; handle redirects manually without forwarding Authorization.
+      redirect: "manual",
       signal,
     });
   } catch {
@@ -148,6 +149,10 @@ export async function requestClassificationCompletion(
       502,
       signal.aborted ? "The AI provider timed out." : "Could not reach the AI provider.",
     );
+  }
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel();
+    throw new ApiError(502, "The AI provider redirected the request.");
   }
   if (!response.ok) {
     await response.body?.cancel();
