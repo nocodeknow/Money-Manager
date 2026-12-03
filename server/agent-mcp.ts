@@ -17,6 +17,13 @@ import { agentSubmissionSchema, agentReceiptSchema } from "../shared/agent-impor
 import { deliverAgentInbox } from "./api/agent-import";
 import { ApiError } from "./api/errors";
 import type { LedgerDatabase } from "./db/sqlite";
+import {
+  rawIngestAckResultSchema,
+  rawIngestAckSchema,
+  rawIngestListPageSchema,
+  rawIngestListQuerySchema,
+} from "../shared/raw-ingest";
+import { ackRawEvents, listRawEvents } from "./api/raw-ingest";
 
 /** Stateless JSON transport: no isolate-global sessions, SSE connections or browser cookies. */
 export async function handleAgentMcp(
@@ -160,6 +167,75 @@ export async function handleAgentMcp(
                   error instanceof ApiError
                     ? error.message
                     : "Money Manager could not complete this import. Retry the identical batch.",
+              }),
+            },
+          ],
+        };
+      }
+    },
+  );
+  server.registerTool(
+    "list_raw_events",
+    {
+      title: "Read staged raw email, SMS, and webhook alerts",
+      description:
+        "Read-only paginated list of raw alerts staged by Money Manager webhooks and Gmail Pub/Sub sync (defaults to status='pending'). Follow nextCursor until null. Do not acknowledge events until submit_inbox_entries confirms accepted or already_received.",
+      inputSchema: rawIngestListQuerySchema,
+      outputSchema: rawIngestListPageSchema,
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (input) => {
+      try {
+        if (!canReadTransactions)
+          throw new ApiError(403, "Reconnect and approve transactions:read to read staged raw events.");
+        const page = await listRawEvents(db, input);
+        return { structuredContent: page, content: [{ type: "text", text: JSON.stringify(page) }] };
+      } catch (error) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                status: error instanceof ApiError ? error.status : 503,
+                error: error instanceof ApiError ? error.message : "Could not read staged raw events.",
+              }),
+            },
+          ],
+        };
+      }
+    },
+  );
+  server.registerTool(
+    "ack_raw_events",
+    {
+      title: "Acknowledge staged raw events after Inbox delivery",
+      description:
+        "Mark staged raw events as 'processed' (after submit_inbox_entries returns accepted or already_received) or 'ignored' (for OTPs, promotions, reminders, or failed payments). Never mark events processed before Inbox delivery succeeds.",
+      inputSchema: rawIngestAckSchema,
+      outputSchema: rawIngestAckResultSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (input) => {
+      try {
+        if (!canReadTransactions)
+          throw new ApiError(403, "Reconnect and approve transactions:read to acknowledge raw events.");
+        const result = await ackRawEvents(db, input);
+        return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
+      } catch (error) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                status: error instanceof ApiError ? error.status : 503,
+                error: error instanceof ApiError ? error.message : "Could not acknowledge raw events.",
               }),
             },
           ],

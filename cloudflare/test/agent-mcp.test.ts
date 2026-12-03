@@ -99,6 +99,8 @@ it("connects with the official MCP client, discovers scoped tools and delivers d
       "list_transactions",
       "list_inbox",
       "submit_inbox_entries",
+      "list_raw_events",
+      "ack_raw_events",
     ]);
     expect(tools.find((tool) => tool.name === "submit_inbox_entries")?.annotations).toMatchObject({
       readOnlyHint: false,

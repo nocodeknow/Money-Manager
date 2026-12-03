@@ -34,6 +34,15 @@ import {
 import { agentSettingsWriteSchema } from "../shared/agent-import";
 import { D1LedgerDatabase } from "./db/d1";
 import { pruneTransactionHistory } from "./api/history-retention";
+import {
+  extractSecretFromRequest,
+  pruneRawEvents,
+  stageRawEvent,
+  stageSmsPayload,
+  verifySharedSecret,
+} from "./api/raw-ingest";
+import { ensureGmailWatch, syncGmailHistory } from "./api/gmail-sync";
+import { genericWebhookPayloadSchema } from "../shared/raw-ingest";
 import { approvedIdentity, createMoneyManagerAuth, readAuthSettings, type AuthSettings } from "./auth/config";
 
 type Auth = ReturnType<typeof createMoneyManagerAuth>;
@@ -381,6 +390,81 @@ cloud.all("/api/agent/mcp", async (c) => {
 });
 
 cloud.use(
+  "/api/ingest/*",
+  bodyLimit({
+    maxSize: 256 * 1024,
+    onError: (c) => c.json({ error: "Ingest payload is too large." }, 413),
+  }),
+);
+cloud.post("/api/ingest/sms", async (c) => {
+  if (!c.env.INGEST_WEBHOOK_SECRET) return c.json({ error: "Ingest webhook is not configured." }, 503);
+  if (!(await verifySharedSecret(extractSecretFromRequest(c.req.raw), c.env.INGEST_WEBHOOK_SECRET))) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+  const body = await c.req.json();
+  const result = await stageSmsPayload(new D1LedgerDatabase(c.env.DB), body);
+  return c.json({ ok: true, ...result }, result.inserted ? 201 : 200);
+});
+cloud.post("/api/ingest/webhook/:source", async (c) => {
+  if (!c.env.INGEST_WEBHOOK_SECRET) return c.json({ error: "Ingest webhook is not configured." }, 503);
+  if (!(await verifySharedSecret(extractSecretFromRequest(c.req.raw), c.env.INGEST_WEBHOOK_SECRET))) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+  const rawSource = c.req.param("source").trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9_-]{0,47}$/.test(rawSource)) {
+    return c.json({ error: "Invalid webhook source name." }, 400);
+  }
+  const payload = genericWebhookPayloadSchema.parse(await c.req.json());
+  const externalId = payload.externalId ?? crypto.randomUUID();
+  const result = await stageRawEvent(new D1LedgerDatabase(c.env.DB), {
+    source: `webhook:${rawSource}`,
+    externalId,
+    occurredAt: payload.occurredAt ?? null,
+    sender: payload.sender ?? null,
+    subject: payload.subject ?? null,
+    bodyText: payload.text,
+    metadata: payload.metadata ?? null,
+  });
+  return c.json({ ok: true, ...result }, result.inserted ? 201 : 200);
+});
+cloud.post("/api/ingest/gmail-pubsub", async (c) => {
+  if (!c.env.INGEST_WEBHOOK_SECRET) return c.json({ error: "Ingest webhook is not configured." }, 503);
+  if (!(await verifySharedSecret(extractSecretFromRequest(c.req.raw), c.env.INGEST_WEBHOOK_SECRET))) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+  const envelope = z
+    .object({
+      message: z.object({
+        data: z.string().min(1),
+        messageId: z.string().optional(),
+      }),
+    })
+    .parse(await c.req.json());
+  let decoded: { emailAddress?: string; historyId?: string | number };
+  try {
+    decoded = JSON.parse(Buffer.from(envelope.message.data, "base64").toString("utf8"));
+  } catch {
+    return c.json({ error: "Invalid Pub/Sub message data." }, 400);
+  }
+  const historyId =
+    decoded.historyId !== undefined && decoded.historyId !== null ? String(decoded.historyId) : undefined;
+  const result = await syncGmailHistory(new D1LedgerDatabase(c.env.DB), c.env, {
+    emailAddress: typeof decoded.emailAddress === "string" ? decoded.emailAddress : undefined,
+    historyId,
+  });
+  return c.json({ ok: true, ...result });
+});
+cloud.post("/api/ingest/gmail-watch", async (c) => {
+  if (!(await c.get("access")("owner")))
+    return c.json({ error: "Sign in as owner to manage Gmail sync." }, 401);
+  const db = new D1LedgerDatabase(c.env.DB);
+  const watch = await ensureGmailWatch(db, c.env, true);
+  if (!watch.configured) return c.json({ error: "Gmail Pub/Sub env vars are not configured." }, 503);
+  const sync = await syncGmailHistory(db, c.env);
+  return c.json({ ok: true, watch, sync });
+});
+
+cloud.use(
   "/api/agent-import/*",
   bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: "Request is too large." }, 413) }),
 );
@@ -520,7 +604,19 @@ export default {
   fetch: handleCloudRequest,
   async scheduled(_event, env) {
     try {
-      await pruneTransactionHistory(new D1LedgerDatabase(env.DB));
+      const db = new D1LedgerDatabase(env.DB);
+      await pruneTransactionHistory(db);
+      await pruneRawEvents(db, new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString());
+      try {
+        await ensureGmailWatch(db, env);
+      } catch (watchError) {
+        console.error(
+          JSON.stringify({
+            event: "gmail_watch_renew_failed",
+            message: watchError instanceof Error ? watchError.message : "Unknown",
+          }),
+        );
+      }
       const now = new Date().toISOString();
       await env.DB.batch([
         env.DB.prepare("DELETE FROM auth_session WHERE expiresAt < ?").bind(now),

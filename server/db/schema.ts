@@ -307,3 +307,44 @@ export const inboxReadState = sqliteTable(
   },
   (t) => [check("inbox_read_singleton", sql`${t.id}=1`), check("inbox_read_revision", sql`${t.revision}>=0`)],
 );
+
+// Temporary staging queue for raw webhook/email/SMS alerts awaiting agent classification.
+export const rawIngestEvents = sqliteTable(
+  "raw_ingest_events",
+  {
+    id: text("id").primaryKey(),
+    source: text("source").notNull(),
+    externalId: text("external_id").notNull(),
+    receivedAt: text("received_at").notNull(),
+    occurredAt: text("occurred_at"),
+    sender: text("sender"),
+    subject: text("subject"),
+    bodyText: text("body_text").notNull(),
+    metadataJson: text("metadata_json"),
+    status: text("status", { enum: ["pending", "processed", "ignored"] })
+      .notNull()
+      .default("pending"),
+    processedAt: text("processed_at"),
+    inboxIdsJson: text("inbox_ids_json"),
+  },
+  (t) => [
+    uniqueIndex("raw_ingest_source_ext_idx").on(t.source, t.externalId),
+    index("raw_ingest_status_time_idx").on(t.status, t.receivedAt, t.id),
+    check("raw_ingest_status", sql`${t.status} IN ('pending', 'processed', 'ignored')`),
+  ],
+);
+
+// Singleton state for Gmail API users.watch() cursor and 7-day watch renewal.
+export const gmailWatchState = sqliteTable(
+  "gmail_watch_state",
+  {
+    id: integer("id").primaryKey(),
+    emailAddress: text("email_address"),
+    historyId: text("history_id"),
+    expiration: text("expiration"),
+    lastSyncedAt: text("last_synced_at"),
+    lastRenewedAt: text("last_renewed_at"),
+    lastError: text("last_error"),
+  },
+  (t) => [check("gmail_watch_singleton", sql`${t.id} = 1`)],
+);
