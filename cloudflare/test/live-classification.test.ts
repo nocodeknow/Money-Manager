@@ -237,3 +237,35 @@ it("parses SSE streams and surfaces provider error details", async () => {
     message: "The AI provider returned an error: Upstream unavailable",
   });
 });
+
+it("strips reasoning tags and empty bankReference values when parsing predictions", async () => {
+  await bindings.DB.prepare("UPDATE agent_import_state SET enabled = 1 WHERE id = 1").run();
+  const alert = await stageRawEvent(db, {
+    source: "sms",
+    externalId: "think-sms",
+    bodyText: "HDFC debited INR 45.00 at Tea Stall.",
+  });
+  await classifyRawEvent(db, bindings.BETTER_AUTH_SECRET, alert.id, async () =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            content: `<think>Checking accounts...</think>\n\`\`\`json\n${JSON.stringify({
+              decision: "transaction",
+              entry: {
+                date: today,
+                amount: 45,
+                account: "HDFC",
+                direction: "debit",
+                narration: "Tea Stall",
+                bankReference: null,
+              },
+            })}\n\`\`\``,
+          },
+        },
+      ],
+    }),
+  );
+  const processed = await readClassificationActivity(db, "processed");
+  expect(processed.events.map(({ id }) => id)).toContain(alert.id);
+});

@@ -82,6 +82,34 @@ function referenceInAlert(reference: string, alert: Alert) {
 }
 
 type Prediction = z.infer<typeof predictionSchema>;
+
+function parsePrediction(content: string): Prediction {
+  const cleaned = content
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .trim()
+    .replace(/^```(?:json)?\s*|\s*```$/gi, "")
+    .trim();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start < 0 || end <= start) throw new Error("Missing JSON object");
+    raw = JSON.parse(cleaned.slice(start, end + 1));
+  }
+  if (raw && typeof raw === "object" && "entry" in raw) {
+    const entry = (raw as { entry?: unknown }).entry;
+    if (entry && typeof entry === "object") {
+      const ref = (entry as { bankReference?: unknown }).bankReference;
+      if (ref === null || (typeof ref === "string" && !ref.trim())) {
+        delete (entry as { bankReference?: unknown }).bankReference;
+      }
+    }
+  }
+  return predictionSchema.parse(raw);
+}
+
 function decide(prediction: Prediction, alert: Alert, context: Awaited<ReturnType<typeof readComparison>>) {
   if (!("entry" in prediction)) return prediction;
   const { entry } = prediction;
@@ -166,9 +194,7 @@ export async function classifyRawEvent(
     );
     let prediction: Prediction;
     try {
-      prediction = predictionSchema.parse(
-        JSON.parse(content.trim().replace(/^```(?:json)?\s*|\s*```$/gi, "")),
-      );
+      prediction = parsePrediction(content);
     } catch {
       throw new ApiError(502, "The model did not return a valid classification.");
     }
