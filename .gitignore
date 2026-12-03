@@ -16,3 +16,11 @@ data/
 
 # Generated from Wrangler configuration after npm ci/install.
 cloudflare-bindings.d.ts
+
+# Android SMS Companion build artifacts
+SMS Companion/.gradle/
+SMS Companion/build/
+SMS Companion/app/build/
+SMS Companion/local.properties
+SMS Companion/.tools/
+*.apk

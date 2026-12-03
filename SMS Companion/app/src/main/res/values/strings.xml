@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">SMS Forwarder</string>
+    <string name="status_listening">Actively Capturing Messages</string>
+    <string name="status_permission_needed">Permissions Required</string>
+    <string name="notification_access_title">Notification Listener</string>
+    <string name="notification_access_desc">Required to capture RCS chats and notifications from Google Messages.</string>
+    <string name="sms_permission_title">SMS Receiver</string>
+    <string name="sms_permission_desc">Required to receive incoming SMS messages directly from carrier.</string>
+    <string name="otp_filter_title">OTP Auto-Filter Active</string>
+    <string name="otp_filter_desc">All verification codes and one-time passwords are strictly blocked from being forwarded.</string>
+    <string name="captured_messages">Captured Messages</string>
+    <string name="filtered_otps">Blocked OTPs</string>
+    <string name="test_simulator">Filter Tester</string>
+    <string name="clear_logs">Clear Logs</string>
+    <string name="empty_captured_list">No messages captured yet.\nIncoming non-OTP messages will appear here in real time.</string>
+    <string name="empty_filtered_list">No OTPs filtered yet.\nIncoming verification codes will be safely isolated here.</string>
+</resources>
