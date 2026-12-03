@@ -4,6 +4,7 @@ import { bootstrapLocalDatabase } from "../db/bootstrap";
 import { fixture } from "../../src/test/fixtures/ledger";
 import {
   ackRawEvents,
+  classifyIrrelevantRawEvent,
   listRawEvents,
   pruneRawEvents,
   stageRawEvent,
@@ -147,4 +148,121 @@ it("renews Gmail watch and syncs new messages from history.list into raw_ingest_
     subject: "Transaction Alert",
     bodyText: "INR 450.00 spent on HDFC Card at Amazon",
   });
+});
+
+it("auto-ignores irrelevant OTP, declined, notice, promo, delivery, and e-mandate alerts while keeping real transactions", async () => {
+  const irrelevantCases = [
+    {
+      subject: "OTP for Net Banking login",
+      bodyText: "One Time Password (OTP) to log into Net Banking for CRN XXXXXX973 is 426853.",
+      expected: "otp_or_security_alert",
+    },
+    {
+      subject: "You have successfully logged in to Kotak Net Banking!",
+      bodyText: "Dear Customer, You have successfully logged into Kotak Net Banking.",
+      expected: "otp_or_security_alert",
+    },
+    {
+      subject: "Card transaction- declined",
+      bodyText:
+        "The Kotak Bank Debit Card XX6723 transaction of Rs. 2700.00 is declined as you have exceeded the limit.",
+      expected: "declined_transaction",
+    },
+    {
+      subject: "Card Transaction declined- Insufficient funds",
+      bodyText: "Your transaction at SWIGGY INSTAMART PRI was declined.",
+      expected: "declined_transaction",
+    },
+    {
+      subject: "Important Notice: Scheduled Maintenance activity",
+      bodyText: "Important Update Scheduled Downtime Dear Customer...",
+      expected: "bank_notice_or_advisory",
+    },
+    {
+      subject: "Asked to transfer money to avoid “Digital Arrest”?",
+      bodyText: "Beware, it's a scam.",
+      expected: "bank_notice_or_advisory",
+    },
+    {
+      subject: "Missed Call from your HDFC Bank Relationship Manager",
+      bodyText: "Dear Suganthan M, Your Relationship Manager tried reaching you.",
+      expected: "bank_notice_or_advisory",
+    },
+    {
+      subject: "Payment Reminder",
+      bodyText: "Hi Suganthan, Your electricity bill payment is due on 14 Dec 2026.",
+      expected: "payment_reminder_or_promo",
+    },
+    {
+      subject: "Action Required on your Amazon Pay Wallet account",
+      bodyText: "Your Aadhaar OTP based eKYC for Amazon Pay Wallet is due to expire.",
+      expected: "payment_reminder_or_promo",
+    },
+    {
+      subject: "Renew your Honda Dio policy at ₹854 per year",
+      bodyText: "Amazon Pay - Auto insurance",
+      expected: "payment_reminder_or_promo",
+    },
+    {
+      subject: "Book from your order has been delivered",
+      bodyText: "Flipkart.com Item Delivered. An item has been delivered.",
+      expected: "flipkart_delivery_status",
+    },
+    {
+      subject: "Update on your Flipkart order for Book",
+      bodyText: "We are sorry to let you know that the delivery of your order is delayed.",
+      expected: "flipkart_delivery_status",
+    },
+    {
+      subject: "View: Account update for your HDFC Bank A/c",
+      bodyText: "Greetings from HDFC Bank! Your payment for OpenAILLC is registered for E-mandate.",
+      expected: "emandate_registration",
+    },
+  ];
+
+  for (const c of irrelevantCases) {
+    expect(classifyIrrelevantRawEvent(c)).toBe(c.expected);
+  }
+
+  const keptCases = [
+    {
+      subject: "Your Order for JYORESHA Hearing Machine has been successfully placed",
+      bodyText: "Flipkart.com Order Placed. Amount Paid Rs. 488",
+    },
+    {
+      subject: "Flipkart Gift Card(s) : Redemption Notification",
+      bodyText: "Here are the details of the Gift Cards redeemed during your purchase.",
+    },
+    {
+      subject: "Your payment of ₹ 588.82 to Airtel Postpaid New was successful",
+      bodyText: "Your payment to Airtel Postpaid New was Approved. Paid ₹588.82.",
+    },
+    {
+      subject: "UPI Credit Alert: ₹10000.00 received in your Kotak A/c",
+      bodyText: "You've received a UPI Credit in your Kotak A/c (XX9963).",
+    },
+    {
+      subject: "You have done a UPI txn. Check details!",
+      bodyText: "Rs.50.00 is debited from your account ending 6866. OTP not required.",
+    },
+  ];
+
+  for (const c of keptCases) {
+    expect(classifyIrrelevantRawEvent(c)).toBeNull();
+  }
+
+  const ignoredStage = await stageRawEvent(env.DB, {
+    source: "gmail",
+    externalId: "msg-ignored-1",
+    subject: "Payment Reminder",
+    bodyText: "Your electricity bill payment is due on 14 Dec 2026.",
+  });
+  expect(ignoredStage).toMatchObject({
+    inserted: true,
+    status: "ignored",
+    ignoredReason: "payment_reminder_or_promo",
+  });
+
+  expect((await listRawEvents(env.DB, { status: "pending" })).events).toHaveLength(0);
+  expect((await listRawEvents(env.DB, { status: "ignored" })).events).toHaveLength(1);
 });

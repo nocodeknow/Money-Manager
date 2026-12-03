@@ -44,6 +44,6 @@ Open **http://127.0.0.1:46382**. Run `npm run check` before pushing changes.
 
 ## 📚 More details
 
-[Sign-in](docs/auth.md) · [Agent imports](docs/agent-import.md) · [Backups & operations](docs/operations.md) · [Deployment](docs/github.md)
+[Sign-in](docs/auth.md) · [Agent imports](docs/agent-import.md) · [Backups & operations](docs/operations.md) · [Deployment](docs/github.md) · [To-Do](TODO.md)
 
-Built with React, TypeScript, Tailwind CSS and Hono. The live app runs on Cloudflare Workers + D1; local development uses Node.js + SQLite.
+Built with React, TypeScript, Tailwind CSS and Hono. The live app runs on Cloudflare Workers + D1 (with Gmail Pub/Sub + `SMS Companion/` Android SMS ingestion); local development uses Node.js + SQLite.

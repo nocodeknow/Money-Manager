@@ -111,10 +111,73 @@ export function extractSecretFromRequest(request: Request): string | null {
   );
 }
 
+const TRANSACTION_ACTION_RE =
+  /\b(?:debited|credited|spent|paid|received|payment\s+of|txn|transaction\s+of|upi)\b/i;
+const PAYMENT_SUCCESS_RE = /\b(?:is\s+successful|was\s+successful|was\s+paid|approved)\b/i;
+
+const IRRELEVANT_EVENT_RULES: Array<{ reason: string; test: (text: string) => boolean }> = [
+  {
+    reason: "payment_reminder_or_promo",
+    test: (text) =>
+      (/\b(?:payment\s+reminder|bill\s+payment\s+(?:is|was)\s+due)\b/i.test(text) &&
+        !PAYMENT_SUCCESS_RE.test(text)) ||
+      /\b(?:action\s+required\s+on\s+your\s+amazon\s+pay\s+wallet|ekyc\s+for\s+(?:amazon\s+pay\s+)?wallet\s+is\s+due\s+to\s+expire|amazon\s+pay\s*-\s*auto\s+insurance)\b/i.test(
+        text,
+      ) ||
+      /\brenew\s+your\b.*\bpolicy\s+at\b/i.test(text),
+  },
+  {
+    reason: "otp_or_security_alert",
+    test: (text) =>
+      /\b(?:otp\s+for\s+net\s+banking\s+login|incorrect\s+otp\s+alert|successfully\s+logged\s+in\s+to\s+kotak\s+net\s+banking|netbanking\s+password\s+changed|limit\s+modification\s+on\s+kotak\s+card|activation\s*\/\s*deactivation\s+of\s+kotak\s+card)\b/i.test(
+        text,
+      ) ||
+      (/\b(?:one\s+time\s+password|otp)\b/i.test(text) && !TRANSACTION_ACTION_RE.test(text)),
+  },
+  {
+    reason: "declined_transaction",
+    test: (text) =>
+      /\bcard\s+transaction\s*[-:]\s*declined\b/i.test(text) ||
+      /\btransaction\b.*\bis\s+declined\b/i.test(text) ||
+      /\bdeclined\s*[-:]\s*insufficient\s+funds\b/i.test(text),
+  },
+  {
+    reason: "bank_notice_or_advisory",
+    test: (text) =>
+      /\b(?:important\s+notice:\s*scheduled\s+maintenance|scheduled\s+downtime|your\s+voice\s+matters\.\s*we're\s+listening|sounding\s+too\s+good\s+to\s+be\s+true)\b/i.test(
+        text,
+      ) ||
+      (/\basked\s+to\s+transfer\s+money\s+to\s+avoid\b/i.test(text) && /\bdigital\s+arrest\b/i.test(text)) ||
+      /\bmissed\s+call\s+from\s+your\b.*\brelationship\s+manager\b/i.test(text),
+  },
+  {
+    reason: "flipkart_delivery_status",
+    test: (text) =>
+      /\b(?:flipkart\.com\s+item\s+delivered|from\s+your\s+order\s+has\s+been\s+delivered|update\s+on\s+your\s+flipkart\s+order\s+for|could\s+not\s+be\s+delivered|flipkart\.com\s+item\(s\)\s+undelivered)\b/i.test(
+        text,
+      ),
+  },
+  {
+    reason: "emandate_registration",
+    test: (text) => /\bis\s+registered\s+for\s+e-mandate\b/i.test(text),
+  },
+];
+
+export function classifyIrrelevantRawEvent(input: {
+  subject?: string | null;
+  bodyText: string;
+}): string | null {
+  const combined = `${input.subject ?? ""}\n${input.bodyText}`.trim();
+  for (const rule of IRRELEVANT_EVENT_RULES) {
+    if (rule.test(combined)) return rule.reason;
+  }
+  return null;
+}
+
 export async function stageRawEvent(
   db: LedgerDatabase,
   input: StageRawEventInput,
-): Promise<{ id: string; inserted: boolean }> {
+): Promise<{ id: string; inserted: boolean; status?: "pending" | "ignored"; ignoredReason?: string }> {
   const source = input.source.trim().slice(0, 64);
   const externalId = input.externalId.trim().slice(0, 256);
   const bodyText = input.bodyText.slice(0, MAX_BODY_CHARS);
@@ -125,12 +188,18 @@ export async function stageRawEvent(
   const id = crypto.randomUUID();
   const receivedAt = new Date().toISOString();
   const metadataJson = input.metadata ? JSON.stringify(input.metadata).slice(0, MAX_BODY_CHARS) : null;
+  const ignoredReason = classifyIrrelevantRawEvent({
+    subject: input.subject,
+    bodyText,
+  });
+  const initialStatus = ignoredReason ? "ignored" : "pending";
+  const processedAt = ignoredReason ? receivedAt : null;
 
   const insertResult = await db
     .prepare(
       `INSERT INTO raw_ingest_events (
-        id, source, external_id, received_at, occurred_at, sender, subject, body_text, metadata_json, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+        id, source, external_id, received_at, occurred_at, sender, subject, body_text, metadata_json, status, processed_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(source, external_id) DO NOTHING
       RETURNING id`,
     )
@@ -144,11 +213,18 @@ export async function stageRawEvent(
       clip(input.subject, 512),
       bodyText,
       metadataJson,
+      initialStatus,
+      processedAt,
     )
     .all<{ id: string }>();
 
   if (insertResult.results.length > 0) {
-    return { id: insertResult.results[0].id, inserted: true };
+    return {
+      id: insertResult.results[0].id,
+      inserted: true,
+      status: initialStatus,
+      ...(ignoredReason ? { ignoredReason } : {}),
+    };
   }
 
   const existing = await db
