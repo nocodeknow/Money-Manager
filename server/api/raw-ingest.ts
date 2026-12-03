@@ -174,10 +174,14 @@ export function classifyIrrelevantRawEvent(input: {
   return null;
 }
 
-export async function stageRawEvent(
-  db: LedgerDatabase,
-  input: StageRawEventInput,
-): Promise<{ id: string; inserted: boolean; status?: "pending" | "ignored"; ignoredReason?: string }> {
+interface StagedRawEvent {
+  id: string;
+  inserted: boolean;
+  status?: "pending" | "ignored";
+  ignoredReason?: string;
+}
+
+export async function stageRawEvent(db: LedgerDatabase, input: StageRawEventInput): Promise<StagedRawEvent> {
   const source = input.source.trim().slice(0, 64);
   const externalId = input.externalId.trim().slice(0, 256);
   const bodyText = input.bodyText.slice(0, MAX_BODY_CHARS);
@@ -235,10 +239,7 @@ export async function stageRawEvent(
   return { id: existing?.id ?? id, inserted: false };
 }
 
-export async function stageSmsPayload(
-  db: LedgerDatabase,
-  rawPayload: unknown,
-): Promise<{ id: string; inserted: boolean }> {
+export async function stageSmsPayload(db: LedgerDatabase, rawPayload: unknown): Promise<StagedRawEvent> {
   if (!rawPayload || typeof rawPayload !== "object" || Array.isArray(rawPayload)) {
     throw new ApiError(400, "SMS payload must be a JSON object.");
   }
