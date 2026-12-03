@@ -71,8 +71,8 @@ it("stages SMS payloads idempotently, paginates pending events, acks them, and p
 
 it("renews Gmail watch and syncs new messages from history.list into raw_ingest_events", async () => {
   const gmailEnv = {
-    GMAIL_CLIENT_ID: "cid",
-    GMAIL_CLIENT_SECRET: "csec",
+    GOOGLE_CLIENT_ID: "cid",
+    GOOGLE_CLIENT_SECRET: "csec",
     GMAIL_REFRESH_TOKEN: "rtok",
     GMAIL_WATCH_TOPIC: "projects/demo/topics/gmail-trx",
     GMAIL_WATCH_LABEL_ID: "Label_Trx",

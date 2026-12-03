@@ -4,6 +4,8 @@ import { stageRawEvent } from "./raw-ingest";
 export interface GmailSyncEnv {
   GMAIL_CLIENT_ID?: string;
   GMAIL_CLIENT_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   GMAIL_REFRESH_TOKEN?: string;
   GMAIL_WATCH_TOPIC?: string;
   GMAIL_WATCH_LABEL_ID?: string;
@@ -43,8 +45,17 @@ interface GmailMessageResponse {
 
 const RENEW_WINDOW_MS = 48 * 60 * 60 * 1000;
 
+function resolveGmailOAuthCredentials(env: GmailSyncEnv) {
+  return {
+    clientId: env.GMAIL_CLIENT_ID || env.GOOGLE_CLIENT_ID,
+    clientSecret: env.GMAIL_CLIENT_SECRET || env.GOOGLE_CLIENT_SECRET,
+    refreshToken: env.GMAIL_REFRESH_TOKEN,
+  };
+}
+
 export function hasGmailOAuthConfig(env: GmailSyncEnv): boolean {
-  return Boolean(env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN);
+  const { clientId, clientSecret, refreshToken } = resolveGmailOAuthCredentials(env);
+  return Boolean(clientId && clientSecret && refreshToken);
 }
 
 function decodeBase64Url(data: string): string {
@@ -111,13 +122,14 @@ export async function refreshGmailAccessToken(
   env: GmailSyncEnv,
   fetchFn: typeof fetch = fetch,
 ): Promise<string> {
-  if (!hasGmailOAuthConfig(env)) {
+  const { clientId, clientSecret, refreshToken } = resolveGmailOAuthCredentials(env);
+  if (!clientId || !clientSecret || !refreshToken) {
     throw new Error("Gmail OAuth credentials are not configured.");
   }
   const body = new URLSearchParams({
-    client_id: env.GMAIL_CLIENT_ID!,
-    client_secret: env.GMAIL_CLIENT_SECRET!,
-    refresh_token: env.GMAIL_REFRESH_TOKEN!,
+    client_id: clientId,
+    client_secret: clientSecret,
+    refresh_token: refreshToken,
     grant_type: "refresh_token",
   });
   const res = await fetchFn("https://oauth2.googleapis.com/token", {
