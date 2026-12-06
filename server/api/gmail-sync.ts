@@ -45,6 +45,8 @@ interface GmailMessageResponse {
 
 const RENEW_WINDOW_MS = 48 * 60 * 60 * 1000;
 
+export class GmailSyncError extends Error {}
+
 function resolveGmailOAuthCredentials(env: GmailSyncEnv) {
   return {
     clientId: env.GMAIL_CLIENT_ID || env.GOOGLE_CLIENT_ID,
@@ -124,7 +126,7 @@ export async function refreshGmailAccessToken(
 ): Promise<string> {
   const { clientId, clientSecret, refreshToken } = resolveGmailOAuthCredentials(env);
   if (!clientId || !clientSecret || !refreshToken) {
-    throw new Error("Gmail OAuth credentials are not configured.");
+    throw new GmailSyncError("Gmail OAuth credentials are not configured.");
   }
   const body = new URLSearchParams({
     client_id: clientId,
@@ -138,11 +140,25 @@ export async function refreshGmailAccessToken(
     body: body.toString(),
   });
   if (!res.ok) {
-    throw new Error(`Gmail OAuth token refresh failed (${res.status}).`);
+    const payload: unknown = await res.json().catch(() => null);
+    const code = payload && typeof payload === "object" && "error" in payload ? payload.error : null;
+    const detail =
+      typeof code === "string" &&
+      [
+        "invalid_grant",
+        "invalid_client",
+        "unauthorized_client",
+        "deleted_client",
+        "invalid_scope",
+        "admin_policy_enforced",
+      ].includes(code)
+        ? `, ${code}`
+        : "";
+    throw new GmailSyncError(`Gmail OAuth token refresh failed (HTTP ${res.status}${detail}).`);
   }
   const data = (await res.json()) as { access_token?: string };
   if (!data.access_token) {
-    throw new Error("Gmail OAuth response missing access_token.");
+    throw new GmailSyncError("Gmail OAuth response is missing the access token.");
   }
   return data.access_token;
 }
@@ -157,7 +173,13 @@ async function gmailGetJson<T>(
   });
   if (res.status === 404) return { status: 404, data: null };
   if (!res.ok) {
-    throw new Error(`Gmail API GET ${new URL(url).pathname} failed (${res.status}).`);
+    const path = new URL(url).pathname;
+    const operation = path.endsWith("/history")
+      ? "history list"
+      : path.endsWith("/messages")
+        ? "message list"
+        : "message fetch";
+    throw new GmailSyncError(`Gmail API ${operation} failed (HTTP ${res.status}).`);
   }
   return { status: res.status, data: (await res.json()) as T };
 }

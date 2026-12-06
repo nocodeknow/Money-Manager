@@ -41,7 +41,7 @@ import {
   stageSmsPayload,
   verifySharedSecret,
 } from "./api/raw-ingest";
-import { ensureGmailWatch, syncGmailHistory } from "./api/gmail-sync";
+import { ensureGmailWatch, GmailSyncError, syncGmailHistory } from "./api/gmail-sync";
 import {
   classifyPendingPage,
   classifyRawEvent,
@@ -417,11 +417,21 @@ async function syncAndClassifyGmail(
   c: Context<CloudEnvironment>,
   incoming?: { emailAddress?: string; historyId?: string },
 ) {
+  const db = new D1LedgerDatabase(c.env.DB);
   const pending: string[] = [];
   try {
-    return await syncGmailHistory(new D1LedgerDatabase(c.env.DB), c.env, incoming, fetch, (id) =>
-      pending.push(id),
-    );
+    return await syncGmailHistory(db, c.env, incoming, fetch, (id) => pending.push(id));
+  } catch (error) {
+    const message = error instanceof GmailSyncError ? error.message : "Gmail sync failed unexpectedly.";
+    console.error(JSON.stringify({ event: "gmail_sync_failed", message }));
+    await db
+      .prepare(
+        `INSERT INTO gmail_watch_state (id, last_error) VALUES (1, ?)
+         ON CONFLICT(id) DO UPDATE SET last_error = excluded.last_error`,
+      )
+      .bind(message)
+      .run();
+    throw error;
   } finally {
     await enqueueLiveClassification(c.env, pending);
   }

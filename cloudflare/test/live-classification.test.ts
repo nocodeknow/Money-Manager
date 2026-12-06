@@ -215,6 +215,33 @@ it("queues a burst from one Gmail sync and gives each alert its own provider tim
   }
 });
 
+it("records a Gmail OAuth failure without advancing the history cursor or storing Google's error description", async () => {
+  const prior = await bindings.DB.prepare("SELECT history_id, last_synced_at FROM gmail_watch_state").first();
+  vi.stubGlobal("fetch", async () =>
+    Response.json(
+      { error: "invalid_grant", error_description: "Sensitive upstream diagnostics" },
+      { status: 400 },
+    ),
+  );
+  try {
+    const response = await request(
+      "/api/ingest/gmail-pubsub",
+      { message: { data: Buffer.from(JSON.stringify({ historyId: "2000" })).toString("base64") } },
+      "POST",
+      { "X-Forwarder-Key": bindings.INGEST_WEBHOOK_SECRET },
+    );
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("invalid_grant");
+    expect(
+      await bindings.DB.prepare(
+        "SELECT history_id, last_synced_at, last_error FROM gmail_watch_state",
+      ).first(),
+    ).toEqual({ ...prior, last_error: "Gmail OAuth token refresh failed (HTTP 400, invalid_grant)." });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("retries a stale comparison against Inbox changes made while the provider was running", async () => {
   const alert = await stageRawEvent(db, {
     source: "sms",
