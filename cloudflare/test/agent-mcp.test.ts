@@ -8,6 +8,7 @@ import { D1LedgerDatabase } from "../../server/db/d1";
 import { bootstrapLocalDatabase } from "../../server/db/bootstrap";
 import { loadSnapshot } from "../../server/db/repository";
 import { createAgentCredential, revokeAgentCredential, setAgentEnabled } from "../../server/api/agent-import";
+import { parseBackup } from "../../shared/backup";
 import { agentReceiptSchema } from "../../shared/agent-import";
 import { agentCheckpointSchema, agentInstructionsSchema } from "../../server/api/agent-instructions";
 import { fixture } from "../../src/test/fixtures/ledger";
@@ -101,6 +102,7 @@ it("connects with the official MCP client, discovers scoped tools and delivers d
       "submit_inbox_entries",
       "list_raw_events",
       "ack_raw_events",
+      "download_backup",
     ]);
     expect(tools.find((tool) => tool.name === "submit_inbox_entries")?.annotations).toMatchObject({
       readOnlyHint: false,
@@ -126,6 +128,31 @@ it("connects with the official MCP client, discovers scoped tools and delivers d
     );
     expect(await httpRetry.json()).toMatchObject({ imported: 0, alreadyReceived: 1 });
     expect(await loadSnapshot(db)).toEqual(before);
+  } finally {
+    await client.close();
+  }
+});
+
+it("exports the complete Settings backup with a regular agent token", async () => {
+  const browser = await handleCloudRequest(
+    new Request("https://money.test/api/backup", { headers: { Cookie: cookie } }),
+    bindings,
+  );
+  expect(browser.status).toBe(200);
+  const expected = parseBackup(await browser.json());
+
+  const client = await connect();
+  try {
+    const { tools } = await client.listTools();
+    expect(tools.find(({ name }) => name === "download_backup")?.annotations?.readOnlyHint).toBe(true);
+    const result = await client.callTool({ name: "download_backup", arguments: {} });
+    expect(result.isError).not.toBe(true);
+    const [{ resource }] = result.content as { resource: { uri: string; mimeType: string; text: string } }[];
+    const actual = parseBackup(JSON.parse(resource.text));
+    expect(actual).toEqual({ ...expected, exportedOn: actual.exportedOn, exportedAt: actual.exportedAt });
+    expect(actual.data).toEqual(await loadSnapshot(db));
+    expect(resource.mimeType).toBe("application/json");
+    expect(resource.uri).toBe(`money-manager://backup/money-manager-backup-${actual.exportedOn}.json`);
   } finally {
     await client.close();
   }

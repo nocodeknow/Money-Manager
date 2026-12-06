@@ -20,9 +20,10 @@ it("shows scope and callback before approval and preserves the signed request on
     .mockResolvedValueOnce(Response.json({ error: "expired" }, { status: 400 }));
   vi.stubGlobal("fetch", fetcher);
   render(<AgentConsent />);
-  const allow = await screen.findByRole("button", { name: "Allow Inbox delivery" });
+  const allow = await screen.findByRole("button", { name: "Allow connection" });
   expect(fetcher).toHaveBeenCalledTimes(1);
-  expect(screen.getByText(/cannot read balances or transactions/)).toBeInTheDocument();
+  expect(screen.getByText(/download your full ledger JSON backup/)).toBeInTheDocument();
+  expect(screen.queryByText(/use the comparison tools/)).toBeNull();
   fireEvent.click(allow);
   await screen.findByRole("alert");
   expect(fetcher).toHaveBeenLastCalledWith(
@@ -73,9 +74,7 @@ it("explains transaction comparison access only when the read scope was requeste
   );
   render(<AgentConsent />);
   expect(await screen.findByText(/read ledger transactions and pending Inbox entries/)).toBeInTheDocument();
-  expect(
-    screen.getByText(/cannot approve entries, edit transactions or change balances/),
-  ).toBeInTheDocument();
+  expect(screen.getByText(/download your full ledger JSON backup/)).toBeInTheDocument();
 });
 
 it("blocks unsafe or mismatched redirect destinations returned by the consent endpoint", async () => {
@@ -103,7 +102,7 @@ it("blocks unsafe or mismatched redirect destinations returned by the consent en
         .mockResolvedValueOnce(Response.json({ url })),
     );
     const { unmount } = render(<AgentConsent />);
-    fireEvent.click(await screen.findByRole("button", { name: "Allow Inbox delivery" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Allow connection" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Start again from Gemini.");
     expect(assign).not.toHaveBeenCalled();
     unmount();

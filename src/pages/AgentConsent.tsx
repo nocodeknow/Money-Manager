@@ -67,19 +67,20 @@ export default function AgentConsent() {
       {details ? (
         <>
           <p className="mt-3 text-sm text-sand-11">
-            {details.name} is requesting permission to deliver transaction entries to your Inbox.
+            {details.name} is requesting permission to deliver transaction entries to your Inbox and download
+            your full ledger JSON backup.
           </p>
           <p className="mt-3 text-sm text-sand-11">
             You will review each entry before it becomes a transaction. This connection can read ingestion
             instructions, the reconciliation checkpoint date and account names.{" "}
             {details.scope === null || details.scope.split(" ").includes("transactions:read")
-              ? "It can also read ledger transactions and pending Inbox entries to check for duplicates. It cannot approve entries, edit transactions or change balances."
-              : "It cannot read balances or transactions, approve entries or change balances."}
+              ? "It can also use the comparison tools to read ledger transactions and pending Inbox entries."
+              : null}
           </p>
           <p className="mt-3 text-xs text-sand-11">Return address: {details.callbackHost}</p>
           <div className="mt-6 flex gap-3">
             <Button loading={busy} onClick={() => void decide(true)}>
-              Allow Inbox delivery
+              Allow connection
             </Button>
             <Button disabled={busy} variant="ghost" onClick={() => void decide(false)}>
               Cancel
