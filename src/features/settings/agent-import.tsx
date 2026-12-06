@@ -137,6 +137,9 @@ export function AgentImportControls() {
               Advanced · Token credentials
             </summary>
             <SettingsGroup title="Token credentials">
+              <p className="mb-3 text-sm text-sand-11">
+                Every agent token can download the full ledger JSON backup.
+              </p>
               <div className="flex max-w-2xl items-end gap-3">
                 <div className="min-w-0 flex-1">
                   <label htmlFor="agent-name" className="text-sm font-medium text-sand-12">

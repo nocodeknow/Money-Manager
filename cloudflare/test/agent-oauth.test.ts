@@ -204,6 +204,20 @@ it.each([false, true])(
     const readResult = (await read.json()) as { result: { isError?: boolean; structuredContent?: unknown } };
     if (allowRead) expect(readResult.result.structuredContent).toHaveProperty("transactions");
     else expect(readResult.result.isError).toBe(true);
+    const backup = await request(
+      "/api/agent/mcp",
+      "POST",
+      { ...rpc, params: { name: "download_backup", arguments: {} } },
+      {
+        Authorization: `Bearer ${next.access_token}`,
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2025-11-25",
+      },
+    );
+    expect(backup.status).toBe(200);
+    expect(await backup.json()).toMatchObject({
+      result: { content: [{ type: "resource", resource: { mimeType: "application/json" } }] },
+    });
     expect(
       (await request("/api/snapshot", "GET", undefined, { Authorization: `Bearer ${next.access_token}` }))
         .status,

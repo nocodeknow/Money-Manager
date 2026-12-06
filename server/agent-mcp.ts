@@ -15,6 +15,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { agentSubmissionSchema, agentReceiptSchema } from "../shared/agent-import";
 import { deliverAgentInbox } from "./api/agent-import";
+import { exportBackup } from "./api/backup";
 import { ApiError } from "./api/errors";
 import type { LedgerDatabase } from "./db/sqlite";
 import {
@@ -236,6 +237,51 @@ export async function handleAgentMcp(
               text: JSON.stringify({
                 status: error instanceof ApiError ? error.status : 503,
                 error: error instanceof ApiError ? error.message : "Could not acknowledge raw events.",
+              }),
+            },
+          ],
+        };
+      }
+    },
+  );
+  server.registerTool(
+    "download_backup",
+    {
+      title: "Download the Money Manager ledger backup",
+      description:
+        "Returns the same restorable JSON file as Settings → Backup, including all accounts, people, categories and posted transactions across all dates. Save the embedded resource text as the JSON file named in its URI.",
+      inputSchema: z.strictObject({}),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async () => {
+      try {
+        const backup = await exportBackup(db);
+        return {
+          content: [
+            {
+              type: "resource",
+              resource: {
+                uri: `money-manager://backup/money-manager-backup-${backup.exportedOn}.json`,
+                mimeType: "application/json",
+                text: JSON.stringify(backup),
+              },
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                status: error instanceof ApiError ? error.status : 503,
+                error: error instanceof ApiError ? error.message : "Could not export the ledger backup.",
               }),
             },
           ],
