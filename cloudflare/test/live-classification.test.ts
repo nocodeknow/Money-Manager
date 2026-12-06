@@ -2,22 +2,27 @@ import { env } from "cloudflare:workers";
 import {
   applyD1Migrations,
   createExecutionContext,
-  waitOnExecutionContext,
+  createMessageBatch,
+  createScheduledController,
+  getQueueResult,
   type D1Migration,
 } from "cloudflare:test";
 import { beforeAll, expect, it, vi } from "vitest";
 import { classifyRawEvent, readClassificationActivity } from "../../server/api/live-classification";
 import { requestClassificationCompletion } from "../../server/api/classifier-provider";
 import { stageRawEvent } from "../../server/api/raw-ingest";
-import { handleCloudRequest } from "../../server/cloudflare";
+import worker, { handleCloudRequest } from "../../server/cloudflare";
 import { bootstrapLocalDatabase } from "../../server/db/bootstrap";
 import { D1LedgerDatabase } from "../../server/db/d1";
 import { fixture } from "../../src/test/fixtures/ledger";
 import { seedSession } from "./auth-fixture";
 
+const sendBatch = vi.fn<Queue<string>["sendBatch"]>();
 const bindings = {
   ...(env as CloudflareBindings & { TEST_MIGRATIONS: D1Migration[]; TEST_AUTH_MIGRATIONS: D1Migration[] }),
   INGEST_WEBHOOK_SECRET: "test-ingest-secret",
+  GMAIL_REFRESH_TOKEN: "test-refresh-token",
+  CLASSIFICATION_QUEUE: { sendBatch, send: vi.fn(), metrics: vi.fn() } satisfies Queue<string>,
 };
 const db = new D1LedgerDatabase(bindings.DB);
 const path = "/api/agent-import/classifier";
@@ -38,7 +43,6 @@ function request(
   body?: unknown,
   method = body ? "POST" : "GET",
   headers: Record<string, string> = {},
-  context?: ExecutionContext,
 ) {
   return handleCloudRequest(
     new Request(`https://money.test${url}`, {
@@ -47,8 +51,15 @@ function request(
       ...(body ? { body: JSON.stringify(body) } : {}),
     }),
     bindings,
-    context,
   );
+}
+
+async function deliver(id: string, attempts = 1) {
+  const batch = createMessageBatch("money-manager-classification-local", [
+    { id, body: id, timestamp: Date.now(), attempts },
+  ]);
+  await worker.queue(batch, bindings);
+  return getQueueResult(batch, createExecutionContext());
 }
 
 function completion(decision: unknown) {
@@ -105,7 +116,8 @@ it("keeps provider settings owner-only and stores a masked, encrypted key", asyn
   ).toBe(400);
 });
 
-it("classifies new SMS deliveries in waitUntil once and reconciles duplicate references", async () => {
+it("queues new SMS alerts and reconciles duplicate references on redelivery", async () => {
+  sendBatch.mockClear();
   const provider = vi.fn(async (_url: string, init: RequestInit) => {
     expect(init.redirect).toBe("manual");
     expect(init.headers).toMatchObject({ Authorization: `Bearer ${providerKey}` });
@@ -120,7 +132,6 @@ it("classifies new SMS deliveries in waitUntil once and reconciles duplicate ref
       ["live-sms", 200],
       ["duplicate-sms", 201],
     ]) {
-      const context = createExecutionContext();
       const response = await request(
         "/api/ingest/sms",
         {
@@ -129,11 +140,16 @@ it("classifies new SMS deliveries in waitUntil once and reconciles duplicate ref
         },
         "POST",
         { "X-Forwarder-Key": bindings.INGEST_WEBHOOK_SECRET },
-        context,
       );
       expect(response.status).toBe(expected);
-      await waitOnExecutionContext(context);
+      if (expected === 201) {
+        const { id } = await response.json<{ id: string }>();
+        expect(sendBatch).toHaveBeenLastCalledWith([{ body: id }]);
+        expect((await deliver(id)).explicitAcks).toEqual([id]);
+        expect((await deliver(id, 2)).explicitAcks).toEqual([id]);
+      }
     }
+    expect(sendBatch).toHaveBeenCalledTimes(2);
     expect(provider).toHaveBeenCalledTimes(2);
     const activity = await readClassificationActivity(db, "processed");
     expect(activity.events).toHaveLength(1);
@@ -145,6 +161,114 @@ it("classifies new SMS deliveries in waitUntil once and reconciles duplicate ref
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("queues a burst from one Gmail sync and gives each alert its own provider timeout", async () => {
+  sendBatch.mockClear();
+  const messageIds = ["gmail-1", "gmail-2", "gmail-3", "gmail-4"];
+  const timeout = vi.spyOn(AbortSignal, "timeout");
+  const provider = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.hostname === "oauth2.googleapis.com") return Response.json({ access_token: "gmail-token" });
+    if (url.pathname.endsWith("/messages")) {
+      return Response.json({ messages: messageIds.map((id) => ({ id })) });
+    }
+    if (url.hostname === "gmail.googleapis.com") {
+      const id = url.pathname.split("/").at(-1)!;
+      const amount = 201 + messageIds.indexOf(id);
+      return Response.json({
+        id,
+        payload: {
+          mimeType: "text/plain",
+          body: { data: Buffer.from(`HDFC debited INR ${amount} at Shop.`).toString("base64url") },
+        },
+      });
+    }
+    const context = JSON.parse(JSON.parse(String(init?.body)).messages[1].content);
+    const amount = 201 + messageIds.indexOf(context.alert.externalId);
+    expect(context.inbox).toHaveLength(amount - 200);
+    return completion({ decision: "transaction", entry: { ...entry, amount, bankReference: undefined } });
+  });
+  vi.stubGlobal("fetch", provider);
+  try {
+    const response = await request(
+      "/api/ingest/gmail-pubsub",
+      { message: { data: Buffer.from(JSON.stringify({ historyId: "1005" })).toString("base64") } },
+      "POST",
+      { "X-Forwarder-Key": bindings.INGEST_WEBHOOK_SECRET },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ staged: 4 });
+    expect(sendBatch).toHaveBeenCalledTimes(1);
+    const jobs = sendBatch.mock.calls[0][0];
+    expect(jobs).toHaveLength(4);
+    expect(provider).toHaveBeenCalledTimes(6); // Gmail auth, listing and message fetches.
+    for (const { body: id } of jobs) {
+      expect((await deliver(id)).explicitAcks).toEqual([id]);
+    }
+    expect(timeout.mock.calls.filter(([ms]) => ms === 90_000)).toHaveLength(4);
+    const activity = await readClassificationActivity(db, "processed");
+    expect(activity.events.filter(({ source }) => source === "gmail")).toHaveLength(4);
+  } finally {
+    timeout.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("retries a stale comparison against Inbox changes made while the provider was running", async () => {
+  const alert = await stageRawEvent(db, {
+    source: "sms",
+    externalId: "stale-review",
+    bodyText: "HDFC debited INR 32 at Shop.",
+  });
+  const otherAlert = await stageRawEvent(db, {
+    source: "sms",
+    externalId: "concurrent-review",
+    bodyText: "HDFC debited INR 33 at Shop.",
+  });
+  const prediction = { decision: "transaction", entry: { ...entry, amount: 32, bankReference: undefined } };
+  const provider = vi
+    .fn(async (_url: string, init: RequestInit) => {
+      const comparison = JSON.parse(JSON.parse(String(init.body)).messages[1].content);
+      expect(comparison.inbox).toEqual(expect.arrayContaining([expect.objectContaining({ amount: 33 })]));
+      return completion(prediction);
+    })
+    .mockImplementationOnce(async () => {
+      await classifyRawEvent(db, bindings.BETTER_AUTH_SECRET, otherAlert.id, async () =>
+        completion({ ...prediction, entry: { ...prediction.entry, amount: 33 } }),
+      );
+      return completion(prediction);
+    });
+  vi.stubGlobal("fetch", provider);
+  try {
+    expect((await deliver(alert.id)).retryMessages.map(({ msgId }) => msgId)).toEqual([alert.id]);
+    expect((await readClassificationActivity(db, "pending")).lastError).toContain(
+      "Ledger or Inbox changed after comparison.",
+    );
+    expect((await deliver(alert.id, 2)).explicitAcks).toEqual([alert.id]);
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect((await readClassificationActivity(db, "processed")).events.map(({ id }) => id)).toContain(
+      alert.id,
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("recovers a staged alert after the initial queue send fails", async () => {
+  sendBatch.mockClear();
+  sendBatch.mockRejectedValueOnce(new Error("Queue unavailable"));
+  const response = await request(
+    "/api/ingest/webhook/recovery",
+    { text: "HDFC debited INR 19 at Shop.", externalId: "recovery-1" },
+    "POST",
+    { "X-Forwarder-Key": bindings.INGEST_WEBHOOK_SECRET },
+  );
+  expect(response.status).toBe(201);
+  const { id } = await response.json<{ id: string }>();
+  await worker.scheduled(createScheduledController(), { ...bindings, GMAIL_REFRESH_TOKEN: "" });
+  expect(sendBatch).toHaveBeenCalledTimes(2);
+  expect(sendBatch).toHaveBeenLastCalledWith([{ body: id }]);
 });
 
 it("leaves unmatched reconciled alerts pending and respects a pause during classification", async () => {

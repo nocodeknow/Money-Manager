@@ -229,9 +229,10 @@ export async function requestClassificationCompletion(
   config: { baseUrl: string; model: string; encryptedKey: string },
   messages: { role: "system" | "user"; content: string }[],
   fetcher: typeof fetch = fetch,
+  timeoutMs = 20_000,
 ) {
   const apiKey = decryptKey(secret, config.baseUrl, config.encryptedKey);
-  const signal = AbortSignal.timeout(20_000);
+  const signal = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await fetcher(`${config.baseUrl}/chat/completions`, {
@@ -264,6 +265,7 @@ export async function requestClassificationCompletion(
     } catch {
       await response.body?.cancel().catch(() => {});
     }
+    if (signal.aborted) throw new ApiError(502, "The AI provider timed out.");
     throw new ApiError(
       502,
       detail

@@ -123,6 +123,15 @@ export interface LiveClassificationDelivery {
   version: number;
 }
 
+export class ReviewStateConflict extends ApiError {
+  constructor() {
+    super(
+      409,
+      "Ledger or Inbox changed after comparison. Read both lists again and retry unresolved entries with the same IDs.",
+    );
+  }
+}
+
 export const liveClassificationGuard = `
   EXISTS (SELECT 1 FROM live_classification_settings WHERE id = 1 AND enabled = 1 AND version = ?)
   AND EXISTS (SELECT 1 FROM agent_import_state WHERE id = 1 AND enabled = 1)
@@ -302,10 +311,7 @@ export async function importAgentInbox(
     ]);
   } catch (error) {
     if (error instanceof Error && error.message.includes("inbox_read_singleton"))
-      throw new ApiError(
-        409,
-        "Ledger or Inbox changed after comparison. Read both lists again and retry unresolved entries with the same IDs.",
-      );
+      throw new ReviewStateConflict();
     if (error instanceof Error && error.message.includes("Agent bank reference conflict"))
       throw new ApiError(
         409,

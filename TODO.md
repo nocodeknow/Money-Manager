@@ -11,6 +11,6 @@ Context:
   - [x] Add regex OTP/promo pre-filter (0 AI requests for obvious OTPs)
   - [x] Add one-shot Worker classification with a configurable OpenAI-compatible provider, Inbox review, and a 22:00 IST backup sweep for pending alerts.
 
-- [ ] **Burst & Slow-LLM Live Classification Resilience (Phase 3):**
-  - [ ] Decouple live classification from Cloudflare's 30-second `ctx.waitUntil` cap (e.g., via Cloudflare Workflows / Queues or hourly Cron retries with a longer timeout) so 3–4+ alerts in a single sync batch and slower (>20–30s) open-source LLMs complete without timing out.
-  - [ ] Serialize or auto-retry overlapping live classifications across concurrent Pub/Sub or SMS deliveries so an `inboxRevision` `409` conflict automatically re-compares against the updated Inbox instead of leaving the later alert `pending` until the next sweep.
+- [x] **Burst & Slow-LLM Live Classification Resilience (Phase 3)**
+  - [x] Run live classification in Cloudflare Queues, with a separate job per alert and a 90-second provider timeout.
+  - [x] Serialize queued classifications and retry stale comparisons against current Inbox and ledger data.

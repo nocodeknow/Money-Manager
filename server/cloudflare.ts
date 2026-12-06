@@ -42,7 +42,12 @@ import {
   verifySharedSecret,
 } from "./api/raw-ingest";
 import { ensureGmailWatch, syncGmailHistory } from "./api/gmail-sync";
-import { classifyPendingPage, classifyRawEvent, readClassificationActivity } from "./api/live-classification";
+import {
+  classifyPendingPage,
+  classifyRawEvent,
+  listUnattemptedClassifications,
+  readClassificationActivity,
+} from "./api/live-classification";
 import {
   publicClassifierSettings,
   readClassifierConfig,
@@ -396,22 +401,16 @@ cloud.all("/api/agent/mcp", async (c) => {
   return handleAgentMcp(c.req.raw, db, credential.credentialId, credential.canReadTransactions);
 });
 
-function scheduleLiveClassification(c: Context<CloudEnvironment>, ids: string[]) {
+async function enqueueLiveClassification(env: CloudflareBindings, ids: string[]) {
   if (!ids.length) return;
-  let execution: Pick<ExecutionContext, "waitUntil">;
   try {
-    execution = c.executionCtx;
+    for (let offset = 0; offset < ids.length; offset += 100) {
+      await env.CLASSIFICATION_QUEUE.sendBatch(ids.slice(offset, offset + 100).map((body) => ({ body })));
+    }
   } catch {
-    return; // Direct request tests can omit the Worker execution context.
+    // The hourly job can enqueue these already-staged alerts again.
+    console.error(JSON.stringify({ event: "live_classification_enqueue_failed" }));
   }
-  const db = new D1LedgerDatabase(c.env.DB);
-  const secret = c.get("authSettings").secret;
-  execution.waitUntil(
-    (async () => {
-      // Gmail notifications can stage several alerts. Compare each against entries staged by the previous call.
-      for (const id of ids) await classifyRawEvent(db, secret, id);
-    })().catch(() => console.error(JSON.stringify({ event: "live_classification_failed" }))),
-  );
 }
 
 async function syncAndClassifyGmail(
@@ -424,7 +423,7 @@ async function syncAndClassifyGmail(
       pending.push(id),
     );
   } finally {
-    scheduleLiveClassification(c, pending);
+    await enqueueLiveClassification(c.env, pending);
   }
 }
 
@@ -442,7 +441,7 @@ cloud.post("/api/ingest/sms", async (c) => {
   }
   const body = await c.req.json();
   const result = await stageSmsPayload(new D1LedgerDatabase(c.env.DB), body);
-  if (result.inserted && result.status === "pending") scheduleLiveClassification(c, [result.id]);
+  if (result.inserted && result.status === "pending") await enqueueLiveClassification(c.env, [result.id]);
   return c.json({ ok: true, ...result }, result.inserted ? 201 : 200);
 });
 cloud.post("/api/ingest/webhook/:source", async (c) => {
@@ -465,7 +464,7 @@ cloud.post("/api/ingest/webhook/:source", async (c) => {
     bodyText: payload.text,
     metadata: payload.metadata ?? null,
   });
-  if (result.inserted && result.status === "pending") scheduleLiveClassification(c, [result.id]);
+  if (result.inserted && result.status === "pending") await enqueueLiveClassification(c.env, [result.id]);
   return c.json({ ok: true, ...result }, result.inserted ? 201 : 200);
 });
 cloud.post("/api/ingest/gmail-pubsub", async (c) => {
@@ -681,9 +680,29 @@ export const handleCloudRequest = (request: Request, env: CloudflareBindings, ct
   cloud.fetch(request, env, ctx);
 export default {
   fetch: handleCloudRequest,
+  async queue(batch, env) {
+    const settings = readAuthSettings(env);
+    if (!settings) throw new Error("Sign-in is not configured.");
+
+    const db = new D1LedgerDatabase(env.DB);
+    for (const message of batch.messages) {
+      const result = await classifyRawEvent(db, settings.secret, message.body, fetch, 90_000);
+      if (result === "stale") message.retry({ delaySeconds: 1 });
+      else if (result === "busy") message.retry();
+      else message.ack();
+    }
+  },
   async scheduled(_event, env) {
+    const db = new D1LedgerDatabase(env.DB);
     try {
-      const db = new D1LedgerDatabase(env.DB);
+      const config = await readClassifierConfig(db);
+      if (config.enabled && config.importsEnabled && config.encrypted_key) {
+        await enqueueLiveClassification(env, await listUnattemptedClassifications(db));
+      }
+    } catch {
+      console.error(JSON.stringify({ event: "live_classification_recovery_failed" }));
+    }
+    try {
       await pruneTransactionHistory(db);
       await pruneRawEvents(db, new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString());
       try {
@@ -720,4 +739,4 @@ export default {
       throw new Error("Scheduled cleanup failed.");
     }
   },
-} satisfies ExportedHandler<CloudflareBindings>;
+} satisfies ExportedHandler<CloudflareBindings, string>;

@@ -4,7 +4,12 @@ import { agentInboxPageSchema, agentTransactionSchema } from "../../shared/agent
 import { inboxSubmissionSchema } from "../../shared/inbox";
 import type { ClassificationActivity, ClassificationStatus } from "../../shared/live-classification";
 import type { LedgerDatabase } from "../db/sqlite";
-import { importAgentInbox, liveClassificationGuard, type LiveClassificationDelivery } from "./agent-import";
+import {
+  importAgentInbox,
+  liveClassificationGuard,
+  ReviewStateConflict,
+  type LiveClassificationDelivery,
+} from "./agent-import";
 import { agentInboxColumns, agentReviewStateSql, agentTransactionColumns } from "./agent-review";
 import { readClassifierConfig, requestClassificationCompletion } from "./classifier-provider";
 import { ApiError } from "./errors";
@@ -36,6 +41,19 @@ type Alert = {
   bodyText: string;
 };
 const indiaDate = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(date);
+const leaseCutoff = () => new Date(Date.now() - 120_000).toISOString();
+
+export async function listUnattemptedClassifications(db: LedgerDatabase) {
+  const { results } = await db
+    .prepare(
+      `SELECT id FROM raw_ingest_events WHERE status = 'pending'
+       AND (classifier_attempted_at IS NULL OR (classifier_lease IS NOT NULL AND classifier_attempted_at <= ?))
+       ORDER BY received_at, id LIMIT 100`,
+    )
+    .bind(leaseCutoff())
+    .all<{ id: string }>();
+  return results.map(({ id }) => id);
+}
 
 async function readComparison(db: LedgerDatabase) {
   const cutoff = indiaDate(new Date(Date.now() - 13 * 86_400_000));
@@ -150,6 +168,7 @@ export async function classifyRawEvent(
   secret: string,
   id: string,
   fetcher: typeof fetch = fetch,
+  timeoutMs?: number,
 ) {
   const config = await readClassifierConfig(db);
   if (!config.enabled || !config.importsEnabled || !config.encrypted_key) return;
@@ -159,15 +178,23 @@ export async function classifyRawEvent(
   const alert = await db
     .prepare(
       `UPDATE raw_ingest_events SET classifier_attempted_at = ?, classifier_lease = ?
-       WHERE id = ? AND status = 'pending' AND (classifier_lease IS NULL OR classifier_attempted_at < ?)
+       WHERE id = ? AND status = 'pending' AND (classifier_lease IS NULL OR classifier_attempted_at <= ?)
        AND EXISTS (SELECT 1 FROM live_classification_settings WHERE enabled = 1 AND version = ?)
        AND EXISTS (SELECT 1 FROM agent_import_state WHERE id = 1 AND enabled = 1)
        RETURNING source, external_id AS externalId, received_at AS receivedAt, occurred_at AS occurredAt,
                  sender, subject, body_text AS bodyText`,
     )
-    .bind(new Date().toISOString(), lease, id, new Date(Date.now() - 60_000).toISOString(), config.version)
+    .bind(new Date().toISOString(), lease, id, leaseCutoff(), config.version)
     .first<Alert>();
-  if (!alert) return;
+  if (!alert) {
+    const busy = await db
+      .prepare(
+        "SELECT 1 FROM raw_ingest_events WHERE id = ? AND status = 'pending' AND classifier_lease IS NOT NULL",
+      )
+      .bind(id)
+      .first();
+    return busy ? "busy" : undefined;
+  }
 
   let status: ClassificationStatus = "pending";
   let message: string | null = null;
@@ -191,6 +218,7 @@ export async function classifyRawEvent(
         },
       ],
       fetcher,
+      timeoutMs,
     );
     let prediction: Prediction;
     try {
@@ -231,6 +259,13 @@ export async function classifyRawEvent(
         )
         .run();
       if (result.meta.changes) status = "ignored";
+      else {
+        const stillAuthorized = await db
+          .prepare(`SELECT 1 WHERE ${liveClassificationGuard}`)
+          .bind(...authorization)
+          .first();
+        if (stillAuthorized) throw new ReviewStateConflict();
+      }
     }
   } catch (failure) {
     status = "error";
@@ -238,6 +273,7 @@ export async function classifyRawEvent(
       failure instanceof ApiError
         ? failure.message
         : "Classification could not finish. The alert remains pending.";
+    if (failure instanceof ReviewStateConflict) return "stale";
   } finally {
     await db.batch([
       db
