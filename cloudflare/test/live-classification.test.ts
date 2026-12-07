@@ -451,3 +451,70 @@ it("strips reasoning tags and empty bankReference values when parsing prediction
   const processed = await readClassificationActivity(db, "processed");
   expect(processed.events.map(({ id }) => id)).toContain(alert.id);
 });
+
+it("tolerates extra keys, stray closing think tags, string amounts, and numeric references", async () => {
+  await bindings.DB.prepare("UPDATE agent_import_state SET enabled = 1 WHERE id = 1").run();
+  const alert = await stageRawEvent(db, {
+    source: "sms",
+    externalId: "flexible-json-sms",
+    bodyText: "Rs.331.67 credited to HDFC Bank A/c XX6866 (UPI 633457293717)",
+  });
+  await classifyRawEvent(db, bindings.BETTER_AUTH_SECRET, alert.id, async () =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            content: `Let me check the ledger first.</think>\nHere is the result:\n\`\`\`json\n${JSON.stringify(
+              {
+                decision: "Transaction",
+                reason: "Clear credit alert",
+                entry: {
+                  date: today,
+                  amount: "331.67",
+                  account: "HDFC",
+                  direction: "Credit",
+                  narration: "UPI credit",
+                  bankReference: 633457293717,
+                  currency: "INR",
+                },
+              },
+            )}\n\`\`\``,
+          },
+        },
+      ],
+    }),
+  );
+  const processed = await readClassificationActivity(db, "processed");
+  expect(processed.events.map(({ id }) => id)).toContain(alert.id);
+
+  const uncertainAlert = await stageRawEvent(db, {
+    source: "sms",
+    externalId: "uncertain-extra-keys-sms",
+    bodyText: "Rs.5000.00 credited to HDFC Bank A/c XX6866",
+  });
+  await classifyRawEvent(db, bindings.BETTER_AUTH_SECRET, uncertainAlert.id, async () =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({ decision: "uncertain", entry: null, reason: "Before checkpoint" }),
+          },
+        },
+      ],
+    }),
+  );
+  const pending = await readClassificationActivity(db, "pending");
+  expect(pending.events.map(({ id }) => id)).toContain(uncertainAlert.id);
+
+  const brokenAlert = await stageRawEvent(db, {
+    source: "sms",
+    externalId: "broken-json-sms",
+    bodyText: "Rs.10.00 debited from HDFC Bank",
+  });
+  await classifyRawEvent(db, bindings.BETTER_AUTH_SECRET, brokenAlert.id, async () =>
+    Response.json({ choices: [{ message: { content: "Sorry, I cannot classify this." } }] }),
+  );
+  const failed = await readClassificationActivity(db, "pending");
+  expect(failed.lastStatus).toBe("error");
+  expect(failed.lastError).toBe("The model did not return a valid classification (missing JSON).");
+});

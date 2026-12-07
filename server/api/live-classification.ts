@@ -20,11 +20,20 @@ import { readClassifierConfig, requestClassificationCompletion } from "./classif
 import { ApiError } from "./errors";
 import { listRawEvents } from "./raw-ingest";
 
+const predictionEntrySchema = z.object({
+  date: inboxSubmissionSchema.shape.entries.element.shape.date,
+  amount: inboxSubmissionSchema.shape.entries.element.shape.amount,
+  account: inboxSubmissionSchema.shape.entries.element.shape.account,
+  direction: inboxSubmissionSchema.shape.entries.element.shape.direction,
+  narration: inboxSubmissionSchema.shape.entries.element.shape.narration,
+  bankReference: inboxSubmissionSchema.shape.entries.element.shape.bankReference,
+});
+
 const predictionSchema = z.discriminatedUnion("decision", [
-  z.strictObject({ decision: z.literal("transaction"), entry: inboxSubmissionSchema.shape.entries.element }),
-  z.strictObject({ decision: z.literal("duplicate"), entry: inboxSubmissionSchema.shape.entries.element }),
-  z.strictObject({ decision: z.literal("ignore") }),
-  z.strictObject({ decision: z.literal("uncertain") }),
+  z.object({ decision: z.literal("transaction"), entry: predictionEntrySchema }),
+  z.object({ decision: z.literal("duplicate"), entry: predictionEntrySchema }),
+  z.object({ decision: z.literal("ignore") }),
+  z.object({ decision: z.literal("uncertain") }),
 ]);
 
 const classifierInstructions = [
@@ -106,31 +115,93 @@ function referenceInAlert(reference: string, alert: Alert) {
 
 type Prediction = z.infer<typeof predictionSchema>;
 
-function parsePrediction(content: string): Prediction {
-  const cleaned = content
-    .replace(/<think>[\s\S]*?<\/think>/gi, "")
-    .trim()
-    .replace(/^```(?:json)?\s*|\s*```$/gi, "")
-    .trim();
-  let raw: unknown;
+function extractJsonObject(text: string): unknown {
+  let cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, "");
+  const strayThinkEnd = cleaned.toLowerCase().lastIndexOf("</think>");
+  if (strayThinkEnd >= 0) cleaned = cleaned.slice(strayThinkEnd + "</think>".length);
+  cleaned = cleaned.trim();
+
+  const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced) cleaned = fenced[1].trim();
+
   try {
-    raw = JSON.parse(cleaned);
+    return JSON.parse(cleaned);
   } catch {
-    const start = cleaned.indexOf("{");
-    const end = cleaned.lastIndexOf("}");
-    if (start < 0 || end <= start) throw new Error("Missing JSON object");
-    raw = JSON.parse(cleaned.slice(start, end + 1));
-  }
-  if (raw && typeof raw === "object" && "entry" in raw) {
-    const entry = (raw as { entry?: unknown }).entry;
-    if (entry && typeof entry === "object") {
-      const ref = (entry as { bankReference?: unknown }).bankReference;
-      if (ref === null || (typeof ref === "string" && !ref.trim())) {
-        delete (entry as { bankReference?: unknown }).bankReference;
+    // Scan for balanced JSON object candidates when prose surrounds the JSON.
+    const candidates: unknown[] = [];
+    let depth = 0;
+    let start = -1;
+    let inString = false;
+    let escaped = false;
+    for (let i = 0; i < cleaned.length; i += 1) {
+      const ch = cleaned[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+        continue;
+      }
+      if (ch === "{") {
+        if (depth === 0) start = i;
+        depth += 1;
+      } else if (ch === "}" && depth > 0) {
+        depth -= 1;
+        if (depth === 0 && start >= 0) {
+          try {
+            candidates.push(JSON.parse(cleaned.slice(start, i + 1)));
+          } catch {
+            // Keep scanning for a valid JSON object.
+          }
+          start = -1;
+        }
       }
     }
+    const withDecision = candidates.find((c) => c && typeof c === "object" && "decision" in c);
+    if (withDecision !== undefined) return withDecision;
+    if (candidates.length > 0) return candidates[candidates.length - 1];
+    throw new Error(cleaned.includes("{") ? "invalid JSON" : "missing JSON");
   }
-  return predictionSchema.parse(raw);
+}
+
+function normalizePredictionInput(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const obj = { ...(raw as Record<string, unknown>) };
+  if (typeof obj.decision === "string") obj.decision = obj.decision.trim().toLowerCase();
+  if (obj.decision === "ignore" || obj.decision === "uncertain") {
+    return { decision: obj.decision };
+  }
+  if (obj.entry && typeof obj.entry === "object" && !Array.isArray(obj.entry)) {
+    const entry = { ...(obj.entry as Record<string, unknown>) };
+    if (typeof entry.direction === "string") entry.direction = entry.direction.trim().toLowerCase();
+    if (typeof entry.amount === "string") {
+      const parsedAmount = Number(entry.amount.replace(/,/g, "").trim());
+      if (Number.isFinite(parsedAmount)) entry.amount = parsedAmount;
+    }
+    if (typeof entry.bankReference === "number" && Number.isFinite(entry.bankReference)) {
+      entry.bankReference = String(entry.bankReference);
+    } else if (
+      entry.bankReference === null ||
+      (typeof entry.bankReference === "string" && !entry.bankReference.trim())
+    ) {
+      delete entry.bankReference;
+    }
+    if (entry.narration === null || entry.narration === undefined) entry.narration = "";
+    obj.entry = entry;
+  }
+  return obj;
+}
+
+function parsePrediction(content: string): Prediction {
+  const raw = extractJsonObject(content);
+  const normalized = normalizePredictionInput(raw);
+  const parsed = predictionSchema.safeParse(normalized);
+  if (parsed.success) return parsed.data;
+  const fields = [...new Set(parsed.error.issues.map((issue) => issue.path.join(".") || "root"))].slice(0, 3);
+  throw new Error(fields.join(", "));
 }
 
 function decide(prediction: Prediction, alert: Alert, context: Awaited<ReturnType<typeof readComparison>>) {
@@ -227,8 +298,9 @@ export async function classifyRawEvent(
     let prediction: Prediction;
     try {
       prediction = parsePrediction(content);
-    } catch {
-      throw new ApiError(502, "The model did not return a valid classification.");
+    } catch (error) {
+      const reason = error instanceof Error && error.message ? ` (${error.message})` : "";
+      throw new ApiError(502, `The model did not return a valid classification${reason}.`);
     }
     const decision = decide(prediction, alert, { reviewed, accounts, inbox, ledger });
     if (decision.decision === "transaction") {
