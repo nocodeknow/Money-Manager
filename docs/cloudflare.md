@@ -70,9 +70,9 @@ Apply new forward migrations with `wrangler d1 migrations apply DB --remote` aga
 
 ## Imports and secrets
 
-Raw transaction alerts arrive via Gmail Pub/Sub (`/api/ingest/gmail-pubsub`) and the `SMS Companion/` Android app (`/api/ingest/sms`), authenticated with `INGEST_WEBHOOK_SECRET` and staged in `raw_ingest_events`. The Worker filters out obvious OTPs and promos before any AI calls. The `money-manager-classification` queue processes pending alerts with the provider configured in **Settings → Agent imports**. The scheduled MCP agent (`/api/agent/mcp`) sweeps remaining `pending` events at 22:00 IST. See the [classification queue rollout](adr-0002-live-inbox-classification.md#queue-rollout-and-limits) for the production binding.
+Raw transaction alerts arrive via Gmail Pub/Sub (`/api/ingest/gmail-pubsub`) and the `SMS Companion/` Android app (`/api/ingest/sms`), authenticated with `INGEST_WEBHOOK_SECRET` and staged in `raw_ingest_events`. The Worker filters out obvious OTPs and promos before any AI calls. The scheduled MCP agent (`/api/agent/mcp`) processes `pending` events.
 
-Agent delivery is the only import method. Manual JSON upload, Google Sheets sync, and the legacy `INBOX_SHEET_URL` secret have been removed. Encrypted live-classification API keys use `BETTER_AUTH_SECRET` via HKDF. Do not commit credentials or financial exports.
+Agent delivery is the only import method. Manual JSON upload, Google Sheets sync, and the legacy `INBOX_SHEET_URL` secret have been removed. Do not commit credentials or financial exports.
 
 ## Backups and operations
 

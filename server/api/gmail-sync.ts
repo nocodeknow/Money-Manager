@@ -201,7 +201,6 @@ export async function syncGmailHistory(
   env: GmailSyncEnv,
   incoming?: { emailAddress?: string; historyId?: string },
   fetchFn: typeof fetch = fetch,
-  onPending?: (id: string) => void,
 ): Promise<{ staged: number; skipped: number; historyId: string | null }> {
   const accessToken = await refreshGmailAccessToken(env, fetchFn);
   const state = await db.prepare("SELECT * FROM gmail_watch_state WHERE id = 1").first<GmailWatchStateRow>();
@@ -302,10 +301,8 @@ export async function syncGmailHistory(
         historyId: msg.historyId ?? null,
       },
     });
-    if (res.inserted) {
-      staged += 1;
-      if (res.status === "pending") onPending?.(res.id);
-    } else skipped += 1;
+    if (res.inserted) staged += 1;
+    else skipped += 1;
   }
 
   const now = new Date().toISOString();

@@ -1,5 +1,3 @@
-import { useAuth } from "../auth-context";
-import { ClassificationActivityDialog } from "../features/transactions/classification-activity";
 import { useIsCompactViewport } from "../hooks/use-media-query";
 import { useInbox } from "../inbox-context";
 import { createInboxMatchIndex } from "../../shared/inbox-matches";
@@ -26,8 +24,6 @@ import { useNotifications } from "../providers/notifications";
 import { useLedgerStore } from "../store";
 
 export default function InboxPage() {
-  const auth = useAuth();
-  const [showClassification, setShowClassification] = useState(false);
   const { state, discardInbox, clearInbox } = useLedgerStore();
   const { openReview } = useDialogs();
   const toast = useNotifications();
@@ -96,11 +92,6 @@ export default function InboxPage() {
         title="Review inbox"
         actions={
           <div className="flex flex-wrap gap-2">
-            {auth?.status.mode === "cloud" && auth.status.user?.role === "admin" && (
-              <Button variant="secondary" onClick={() => setShowClassification(true)}>
-                Classification activity
-              </Button>
-            )}
             <Button
               variant="secondary"
               loading={loading}
@@ -123,9 +114,6 @@ export default function InboxPage() {
           </div>
         }
       />
-      {showClassification && (
-        <ClassificationActivityDialog onClose={() => setShowClassification(false)} onClassified={refresh} />
-      )}
       <Card>
         <CardHeader
           title={

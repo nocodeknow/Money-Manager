@@ -1,13 +1,3 @@
-import { z } from "zod/v4";
-import {
-  classificationActivitySchema,
-  classificationProviderTimeoutMs,
-  classifierSettingsSchema,
-  type ClassifierSettingsWrite,
-  type ClassifierSettings,
-  type ClassificationActivity,
-} from "../../shared/live-classification";
-import type { RawEventStatus } from "../../shared/raw-ingest";
 import { measureStartupPhase } from "../lib/startup-performance";
 import {
   agentSettingsSchema,
@@ -84,19 +74,7 @@ export interface FrontendRepository {
   setLedgerArchived: (id: string, archived: boolean) => Promise<LedgerCatalog>;
 }
 
-interface ClassificationRepository {
-  classification: {
-    loadSettings: () => Promise<ClassifierSettings>;
-    saveSettings: (input: ClassifierSettingsWrite) => Promise<ClassifierSettings>;
-    testConnection: (input: ClassifierSettingsWrite) => Promise<{ ok: true }>;
-    loadActivity: (status: RawEventStatus, cursor?: string) => Promise<ClassificationActivity>;
-    run: (cursor?: string) => Promise<{ nextCursor: string | null }>;
-  };
-}
-
-export function createApiRepository(
-  fetcher: typeof fetch = (...args) => fetch(...args),
-): FrontendRepository & ClassificationRepository {
+export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(...args)): FrontendRepository {
   async function request<T>(
     path: string,
     method = "GET",
@@ -191,21 +169,6 @@ export function createApiRepository(
         if (!parsed.success) throw new Error("The ledger returned an invalid snapshot. Please retry.");
         return parsed.data;
       });
-    },
-    classification: {
-      loadSettings: async () => classifierSettingsSchema.parse(await request("/agent-import/classifier/settings")),
-      saveSettings: async (input: ClassifierSettingsWrite) =>
-        classifierSettingsSchema.parse(await request("/agent-import/classifier/settings", "PUT", input)),
-      testConnection: async (input: ClassifierSettingsWrite) =>
-        z.object({ ok: z.literal(true) }).parse(await request("/agent-import/classifier/test", "POST", input)),
-      loadActivity: async (status: RawEventStatus, cursor?: string) => {
-        const query = new URLSearchParams({ status, ...(cursor ? { cursor } : {}) });
-        return classificationActivitySchema.parse(await request(`/agent-import/classifier/activity?${query}`));
-      },
-      run: async (cursor?: string) =>
-        z.object({ nextCursor: z.string().nullable() }).parse(
-          await request("/agent-import/classifier/run", "POST", { cursor }, classificationProviderTimeoutMs + 15_000),
-        ),
     },
     loadAgentSettings: async () => agentSettingsSchema.parse(await request("/agent-import/settings")),
     setAgentEnabled: async (enabled) =>

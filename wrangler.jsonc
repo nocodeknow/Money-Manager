@@ -30,17 +30,6 @@
     "BETTER_AUTH_URL": "https://money-manager.meegonemad.qzz.io",
   },
   "triggers": { "crons": ["17 * * * *"] },
-  "queues": {
-    "producers": [{ "binding": "CLASSIFICATION_QUEUE", "queue": "money-manager-classification" }],
-    "consumers": [
-      {
-        "queue": "money-manager-classification",
-        "max_batch_size": 1,
-        "max_concurrency": 1,
-        "retry_delay": 120,
-      },
-    ],
-  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -63,17 +52,6 @@
       "workers_dev": false,
       "routes": [],
       "triggers": { "crons": [] },
-      "queues": {
-        "producers": [{ "binding": "CLASSIFICATION_QUEUE", "queue": "money-manager-classification-local" }],
-        "consumers": [
-          {
-            "queue": "money-manager-classification-local",
-            "max_batch_size": 1,
-            "max_concurrency": 1,
-            "retry_delay": 120,
-          },
-        ],
-      },
       "vars": {
         "BETTER_AUTH_URL": "http://127.0.0.1:46384",
       },

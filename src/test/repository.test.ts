@@ -23,15 +23,6 @@ it("loads snapshots and rejects malformed payloads", async () => {
   await expect(repo.loadSnapshot()).rejects.toThrow("invalid snapshot");
 });
 
-it("allows manual classification to outlast the provider's full timeout", async () => {
-  const timeout = vi.spyOn(AbortSignal, "timeout");
-  const fetcher = vi.fn().mockResolvedValue(Response.json({ nextCursor: null }));
-  const repo = createApiRepository(fetcher);
-
-  await expect(repo.classification.run()).resolves.toEqual({ nextCursor: null });
-  expect(timeout).toHaveBeenCalledWith(105_000);
-});
-
 it("dispatches auth-required on 401 and handles 204 and chunked clearInbox requests", async () => {
   const authListener = vi.fn();
   window.addEventListener(AUTH_REQUIRED_EVENT, authListener);

@@ -326,8 +326,6 @@ export const rawIngestEvents = sqliteTable(
       .default("pending"),
     processedAt: text("processed_at"),
     inboxIdsJson: text("inbox_ids_json"),
-    classifierAttemptedAt: text("classifier_attempted_at"),
-    classifierLease: text("classifier_lease"),
   },
   (t) => [
     uniqueIndex("raw_ingest_source_ext_idx").on(t.source, t.externalId),
@@ -349,25 +347,4 @@ export const gmailWatchState = sqliteTable(
     lastError: text("last_error"),
   },
   (t) => [check("gmail_watch_singleton", sql`${t.id} = 1`)],
-);
-
-export const liveClassificationSettings = sqliteTable(
-  "live_classification_settings",
-  {
-    id: integer("id").primaryKey(),
-    enabled: integer("enabled", { mode: "boolean" }).notNull().default(false),
-    baseUrl: text("base_url").notNull().default(""),
-    model: text("model").notNull().default(""),
-    encryptedKey: text("encrypted_key"),
-    keySuffix: text("key_suffix"),
-    version: integer("version").notNull().default(0),
-    lastStatus: text("last_status", { enum: ["processed", "ignored", "pending", "error"] }),
-    lastError: text("last_error"),
-    lastFinishedAt: text("last_finished_at"),
-  },
-  (t) => [
-    check("live_classification_singleton", sql`${t.id} = 1`),
-    check("live_classification_enabled", sql`${t.enabled} IN (0, 1)`),
-    check("live_classification_status", sql`${t.lastStatus} IN ('processed', 'ignored', 'pending', 'error')`),
-  ],
 );

@@ -42,19 +42,7 @@ import {
   verifySharedSecret,
 } from "./api/raw-ingest";
 import { ensureGmailWatch, GmailSyncError, syncGmailHistory } from "./api/gmail-sync";
-import {
-  classifyPendingPage,
-  classifyRawEvent,
-  listUnattemptedClassifications,
-  readClassificationActivity,
-} from "./api/live-classification";
-import {
-  publicClassifierSettings,
-  readClassifierConfig,
-  saveClassifierSettings,
-  testClassifierConnection,
-} from "./api/classifier-provider";
-import { genericWebhookPayloadSchema, rawEventStatusSchema } from "../shared/raw-ingest";
+import { genericWebhookPayloadSchema } from "../shared/raw-ingest";
 import { approvedIdentity, createMoneyManagerAuth, readAuthSettings, type AuthSettings } from "./auth/config";
 
 type Auth = ReturnType<typeof createMoneyManagerAuth>;
@@ -401,26 +389,13 @@ cloud.all("/api/agent/mcp", async (c) => {
   return handleAgentMcp(c.req.raw, db, credential.credentialId, credential.canReadTransactions);
 });
 
-async function enqueueLiveClassification(env: CloudflareBindings, ids: string[]) {
-  if (!ids.length) return;
-  try {
-    for (let offset = 0; offset < ids.length; offset += 100) {
-      await env.CLASSIFICATION_QUEUE.sendBatch(ids.slice(offset, offset + 100).map((body) => ({ body })));
-    }
-  } catch {
-    // The hourly job can enqueue these already-staged alerts again.
-    console.error(JSON.stringify({ event: "live_classification_enqueue_failed" }));
-  }
-}
-
-async function syncAndClassifyGmail(
+async function syncGmailWithStatus(
   c: Context<CloudEnvironment>,
   incoming?: { emailAddress?: string; historyId?: string },
 ) {
   const db = new D1LedgerDatabase(c.env.DB);
-  const pending: string[] = [];
   try {
-    return await syncGmailHistory(db, c.env, incoming, fetch, (id) => pending.push(id));
+    return await syncGmailHistory(db, c.env, incoming);
   } catch (error) {
     const message = error instanceof GmailSyncError ? error.message : "Gmail sync failed unexpectedly.";
     console.error(JSON.stringify({ event: "gmail_sync_failed", message }));
@@ -432,8 +407,6 @@ async function syncAndClassifyGmail(
       .bind(message)
       .run();
     throw error;
-  } finally {
-    await enqueueLiveClassification(c.env, pending);
   }
 }
 
@@ -451,7 +424,6 @@ cloud.post("/api/ingest/sms", async (c) => {
   }
   const body = await c.req.json();
   const result = await stageSmsPayload(new D1LedgerDatabase(c.env.DB), body);
-  if (result.inserted && result.status === "pending") await enqueueLiveClassification(c.env, [result.id]);
   return c.json({ ok: true, ...result }, result.inserted ? 201 : 200);
 });
 cloud.post("/api/ingest/webhook/:source", async (c) => {
@@ -474,7 +446,6 @@ cloud.post("/api/ingest/webhook/:source", async (c) => {
     bodyText: payload.text,
     metadata: payload.metadata ?? null,
   });
-  if (result.inserted && result.status === "pending") await enqueueLiveClassification(c.env, [result.id]);
   return c.json({ ok: true, ...result }, result.inserted ? 201 : 200);
 });
 cloud.post("/api/ingest/gmail-pubsub", async (c) => {
@@ -498,7 +469,7 @@ cloud.post("/api/ingest/gmail-pubsub", async (c) => {
   }
   const historyId =
     decoded.historyId !== undefined && decoded.historyId !== null ? String(decoded.historyId) : undefined;
-  const result = await syncAndClassifyGmail(c, {
+  const result = await syncGmailWithStatus(c, {
     emailAddress: typeof decoded.emailAddress === "string" ? decoded.emailAddress : undefined,
     historyId,
   });
@@ -510,7 +481,7 @@ cloud.post("/api/ingest/gmail-watch", async (c) => {
   const db = new D1LedgerDatabase(c.env.DB);
   const watch = await ensureGmailWatch(db, c.env, true);
   if (!watch.configured) return c.json({ error: "Gmail Pub/Sub env vars are not configured." }, 503);
-  const sync = await syncAndClassifyGmail(c);
+  const sync = await syncGmailWithStatus(c);
   return c.json({ ok: true, watch, sync });
 });
 
@@ -535,43 +506,6 @@ cloud.get("/api/agent-import/settings", async (c) =>
 cloud.put("/api/agent-import/settings", async (c) => {
   const { enabled } = agentSettingsWriteSchema.parse(await c.req.json());
   return c.json(await setAgentEnabled(new D1LedgerDatabase(c.env.DB), enabled));
-});
-cloud.get("/api/agent-import/classifier/settings", async (c) =>
-  c.json(publicClassifierSettings(await readClassifierConfig(new D1LedgerDatabase(c.env.DB)))),
-);
-cloud.put("/api/agent-import/classifier/settings", async (c) =>
-  c.json(
-    await saveClassifierSettings(
-      new D1LedgerDatabase(c.env.DB),
-      c.get("authSettings").secret,
-      await c.req.json(),
-    ),
-  ),
-);
-cloud.post("/api/agent-import/classifier/test", async (c) =>
-  c.json(
-    await testClassifierConnection(
-      new D1LedgerDatabase(c.env.DB),
-      c.get("authSettings").secret,
-      await c.req.json(),
-    ),
-  ),
-);
-const activityCursor = z.string().min(1).max(256).optional();
-cloud.get("/api/agent-import/classifier/activity", async (c) =>
-  c.json(
-    await readClassificationActivity(
-      new D1LedgerDatabase(c.env.DB),
-      rawEventStatusSchema.default("pending").parse(c.req.query("status")),
-      activityCursor.parse(c.req.query("cursor")),
-    ),
-  ),
-);
-cloud.post("/api/agent-import/classifier/run", async (c) => {
-  const { cursor } = z.strictObject({ cursor: activityCursor }).parse(await c.req.json());
-  return c.json(
-    await classifyPendingPage(new D1LedgerDatabase(c.env.DB), c.get("authSettings").secret, cursor),
-  );
 });
 cloud.post("/api/agent-import/credentials", async (c) =>
   c.json(
@@ -690,28 +624,8 @@ export const handleCloudRequest = (request: Request, env: CloudflareBindings, ct
   cloud.fetch(request, env, ctx);
 export default {
   fetch: handleCloudRequest,
-  async queue(batch, env) {
-    const settings = readAuthSettings(env);
-    if (!settings) throw new Error("Sign-in is not configured.");
-
-    const db = new D1LedgerDatabase(env.DB);
-    for (const message of batch.messages) {
-      const result = await classifyRawEvent(db, settings.secret, message.body);
-      if (result === "stale") message.retry({ delaySeconds: 1 });
-      else if (result === "busy") message.retry();
-      else message.ack();
-    }
-  },
   async scheduled(_event, env) {
     const db = new D1LedgerDatabase(env.DB);
-    try {
-      const config = await readClassifierConfig(db);
-      if (config.enabled && config.importsEnabled && config.encrypted_key) {
-        await enqueueLiveClassification(env, await listUnattemptedClassifications(db));
-      }
-    } catch {
-      console.error(JSON.stringify({ event: "live_classification_recovery_failed" }));
-    }
     try {
       await pruneTransactionHistory(db);
       await pruneRawEvents(db, new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString());
