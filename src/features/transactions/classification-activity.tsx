@@ -1,15 +1,20 @@
 import { useEffect, useState } from "react";
 import type { ClassificationActivity, ClassificationStatus } from "../../../shared/live-classification";
+import type { RawEventStatus } from "../../../shared/raw-ingest";
 import { Button, Modal, Tabs } from "../../components/ui";
 import { apiRepository } from "../../data/repository";
 
 const api = apiRepository.classification;
-type ActivityTab = "pending" | "processed";
 const statusLabels: Record<ClassificationStatus, string> = {
   processed: "Sent to Inbox",
   ignored: "Ignored",
   pending: "Kept pending",
   error: "Failed",
+};
+const emptyMessages: Record<RawEventStatus, string> = {
+  pending: "No pending alerts.",
+  processed: "No alerts sent to Inbox.",
+  ignored: "No ignored alerts.",
 };
 const dateTime = (value: string) =>
   new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -21,7 +26,7 @@ export function ClassificationActivityDialog({
   onClose: () => void;
   onClassified: () => void;
 }) {
-  const [tab, setTab] = useState<ActivityTab>("pending");
+  const [tab, setTab] = useState<RawEventStatus>("pending");
   const [data, setData] = useState<ClassificationActivity | null>(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -120,9 +125,10 @@ export function ClassificationActivityDialog({
         tabs={[
           { value: "pending", label: "Unclassified" },
           { value: "processed", label: "Classified" },
+          { value: "ignored", label: "Ignored" },
         ]}
         value={tab}
-        onChange={(next: ActivityTab) => {
+        onChange={(next: RawEventStatus) => {
           if (busy || next === tab) return;
           setError("");
           setData(null);
@@ -141,9 +147,7 @@ export function ClassificationActivityDialog({
           </p>
         )}
         {data && data.events.length === 0 && (
-          <p className="py-4 text-sm text-sand-11">
-            {tab === "pending" ? "No pending alerts." : "No alerts sent to Inbox."}
-          </p>
+          <p className="py-4 text-sm text-sand-11">{emptyMessages[tab]}</p>
         )}
         {data && (
           <ul className="divide-y divide-sand-5">

@@ -23,10 +23,10 @@
    - Requests explicitly set `stream: false` and `Accept: "application/json"`, with an SSE (`text/event-stream`) fallback parser for routers/proxies (such as 9Router) that stream `data:` chunks, sanitized provider error extraction, and prediction normalization (`<think>` tag stripping and empty/`null` `bankReference` removal).
 
 4. **Inbox Activity View & Manual Catch-Up:**
-   - **Inbox → Classification activity** (`/api/agent-import/classifier/activity` and `/api/agent-import/classifier/run`) surfaces `pending` and `processed` raw events, the latest classification status/error, and **Classify pending now** (2 pending events per request).
+   - **Inbox → Classification activity** (`/api/agent-import/classifier/activity` and `/api/agent-import/classifier/run`) shows pending, processed and ignored raw events, the latest classification result and **Classify pending now**. Manual catch-up handles one pending alert per request with the same 90-second provider timeout as the queue.
 
 ## Queue rollout and limits
 
 Provision `money-manager-classification` in the production Cloudflare account before deploying the Worker with its queue binding. Run `npx wrangler queues create money-manager-classification` with production account access. The local Wrangler environment uses a separate simulated queue.
 
-Queue retries are bounded. Jobs that exhaust their retries, provider failures and ambiguous alerts remain available in Classification activity or for the 22:00 IST backup sweep. The connection test and manual catch-up retain the 20-second timeout per provider call.
+Queue retries are bounded. Jobs that exhaust their retries, provider failures and ambiguous alerts remain available in Classification activity or for the 22:00 IST backup sweep. The connection test allows up to 20 seconds for the provider.

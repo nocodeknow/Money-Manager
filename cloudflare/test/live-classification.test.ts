@@ -156,9 +156,40 @@ it("queues new SMS alerts and reconciles duplicate references on redelivery", as
     expect(activity.events[0].inboxIds).toHaveLength(1);
     expect(activity.lastStatus).toBe("ignored");
     expect(activity.pendingCount).toBe(0);
+    const ignored = await request(`${path}/activity?status=ignored`, undefined, "GET", { Cookie: cookie });
+    expect(ignored.status).toBe(200);
+    expect(await ignored.json()).toMatchObject({
+      events: [{ externalId: "duplicate-sms", status: "ignored" }],
+    });
     const receipts = await bindings.DB.prepare("SELECT count(*) AS n FROM agent_inbox_receipts").first("n");
     expect(receipts).toBe(1);
   } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("gives manual classification 90 seconds per alert and continues with the next cursor", async () => {
+  for (const externalId of ["manual-first", "manual-second"]) {
+    await stageRawEvent(db, { source: "sms", externalId, bodyText: "HDFC debited INR 50 at Shop." });
+  }
+  const provider = vi.fn(async () => completion({ decision: "ignore" }));
+  const timeout = vi.spyOn(AbortSignal, "timeout");
+  vi.stubGlobal("fetch", provider);
+  try {
+    const run = (cursor?: string) => request(`${path}/run`, { cursor }, "POST", { Cookie: cookie });
+    const first = await run();
+    expect(first.status).toBe(200);
+    const { nextCursor } = await first.json<{ nextCursor: string }>();
+    expect(nextCursor).toBeTruthy();
+    expect(provider).toHaveBeenCalledTimes(1);
+
+    const second = await run(nextCursor);
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({ nextCursor: null });
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect(timeout.mock.calls.filter(([ms]) => ms === 90_000)).toHaveLength(2);
+  } finally {
+    timeout.mockRestore();
     vi.unstubAllGlobals();
   }
 });

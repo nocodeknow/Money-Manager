@@ -54,7 +54,7 @@ import {
   saveClassifierSettings,
   testClassifierConnection,
 } from "./api/classifier-provider";
-import { genericWebhookPayloadSchema } from "../shared/raw-ingest";
+import { genericWebhookPayloadSchema, rawEventStatusSchema } from "../shared/raw-ingest";
 import { approvedIdentity, createMoneyManagerAuth, readAuthSettings, type AuthSettings } from "./auth/config";
 
 type Auth = ReturnType<typeof createMoneyManagerAuth>;
@@ -562,7 +562,7 @@ cloud.get("/api/agent-import/classifier/activity", async (c) =>
   c.json(
     await readClassificationActivity(
       new D1LedgerDatabase(c.env.DB),
-      z.enum(["pending", "processed"]).default("pending").parse(c.req.query("status")),
+      rawEventStatusSchema.default("pending").parse(c.req.query("status")),
       activityCursor.parse(c.req.query("cursor")),
     ),
   ),
@@ -696,7 +696,7 @@ export default {
 
     const db = new D1LedgerDatabase(env.DB);
     for (const message of batch.messages) {
-      const result = await classifyRawEvent(db, settings.secret, message.body, fetch, 90_000);
+      const result = await classifyRawEvent(db, settings.secret, message.body);
       if (result === "stale") message.retry({ delaySeconds: 1 });
       else if (result === "busy") message.retry();
       else message.ack();

@@ -2,7 +2,12 @@ import { createHash } from "node:crypto";
 import { z } from "zod/v4";
 import { agentInboxPageSchema, agentTransactionSchema } from "../../shared/agent-review";
 import { inboxSubmissionSchema } from "../../shared/inbox";
-import type { ClassificationActivity, ClassificationStatus } from "../../shared/live-classification";
+import {
+  classificationProviderTimeoutMs,
+  type ClassificationActivity,
+  type ClassificationStatus,
+} from "../../shared/live-classification";
+import type { RawEventStatus } from "../../shared/raw-ingest";
 import type { LedgerDatabase } from "../db/sqlite";
 import {
   importAgentInbox,
@@ -168,7 +173,6 @@ export async function classifyRawEvent(
   secret: string,
   id: string,
   fetcher: typeof fetch = fetch,
-  timeoutMs?: number,
 ) {
   const config = await readClassifierConfig(db);
   if (!config.enabled || !config.importsEnabled || !config.encrypted_key) return;
@@ -218,7 +222,7 @@ export async function classifyRawEvent(
         },
       ],
       fetcher,
-      timeoutMs,
+      classificationProviderTimeoutMs,
     );
     let prediction: Prediction;
     try {
@@ -292,7 +296,7 @@ export async function classifyRawEvent(
 
 export async function readClassificationActivity(
   db: LedgerDatabase,
-  status: "pending" | "processed",
+  status: RawEventStatus,
   cursor?: string,
 ): Promise<ClassificationActivity> {
   const [page, state] = await Promise.all([
@@ -316,7 +320,8 @@ export async function classifyPendingPage(db: LedgerDatabase, secret: string, cu
   const config = await readClassifierConfig(db);
   if (!config.enabled || !config.importsEnabled || !config.encrypted_key)
     throw new ApiError(409, "Enable live classification and agent imports in Settings first.");
-  const { events, nextCursor } = await listRawEvents(db, { status: "pending", cursor, limit: 2 });
-  for (const event of events) await classifyRawEvent(db, secret, event.id);
+  const { events, nextCursor } = await listRawEvents(db, { status: "pending", cursor, limit: 1 });
+  const [event] = events;
+  if (event) await classifyRawEvent(db, secret, event.id);
   return { nextCursor };
 }

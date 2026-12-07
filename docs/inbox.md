@@ -22,4 +22,4 @@ Live classification queues alerts as they arrive and processes them one at a tim
 
 Unclear alerts, provider failures, exhausted retries and unmatched transactions dated on or before the checkpoint stay pending for manual catch-up or the 22:00 IST backup sweep. Pausing agent imports also pauses live classification. See [ADR-0002](adr-0002-live-inbox-classification.md).
 
-Open **Classification activity** from the Inbox header to see pending alerts, alerts sent to Inbox, and the latest classification result or error. **Classify pending now** processes pending alerts in batches of 2 using the current settings.
+Open **Classification activity** from the Inbox header to see unclassified alerts, alerts sent to Inbox, ignored alerts, and the latest classification result or error. **Classify pending now** processes pending alerts one at a time with up to 90 seconds per provider call.

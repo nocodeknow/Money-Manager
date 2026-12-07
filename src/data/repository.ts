@@ -1,11 +1,13 @@
 import { z } from "zod/v4";
 import {
   classificationActivitySchema,
+  classificationProviderTimeoutMs,
   classifierSettingsSchema,
   type ClassifierSettingsWrite,
   type ClassifierSettings,
   type ClassificationActivity,
 } from "../../shared/live-classification";
+import type { RawEventStatus } from "../../shared/raw-ingest";
 import { measureStartupPhase } from "../lib/startup-performance";
 import {
   agentSettingsSchema,
@@ -87,7 +89,7 @@ interface ClassificationRepository {
     loadSettings: () => Promise<ClassifierSettings>;
     saveSettings: (input: ClassifierSettingsWrite) => Promise<ClassifierSettings>;
     testConnection: (input: ClassifierSettingsWrite) => Promise<{ ok: true }>;
-    loadActivity: (status: "pending" | "processed", cursor?: string) => Promise<ClassificationActivity>;
+    loadActivity: (status: RawEventStatus, cursor?: string) => Promise<ClassificationActivity>;
     run: (cursor?: string) => Promise<{ nextCursor: string | null }>;
   };
 }
@@ -196,13 +198,13 @@ export function createApiRepository(
         classifierSettingsSchema.parse(await request("/agent-import/classifier/settings", "PUT", input)),
       testConnection: async (input: ClassifierSettingsWrite) =>
         z.object({ ok: z.literal(true) }).parse(await request("/agent-import/classifier/test", "POST", input)),
-      loadActivity: async (status: "pending" | "processed", cursor?: string) => {
+      loadActivity: async (status: RawEventStatus, cursor?: string) => {
         const query = new URLSearchParams({ status, ...(cursor ? { cursor } : {}) });
         return classificationActivitySchema.parse(await request(`/agent-import/classifier/activity?${query}`));
       },
       run: async (cursor?: string) =>
         z.object({ nextCursor: z.string().nullable() }).parse(
-          await request("/agent-import/classifier/run", "POST", { cursor }, 35_000),
+          await request("/agent-import/classifier/run", "POST", { cursor }, classificationProviderTimeoutMs + 15_000),
         ),
     },
     loadAgentSettings: async () => agentSettingsSchema.parse(await request("/agent-import/settings")),

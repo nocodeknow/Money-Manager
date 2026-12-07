@@ -1,6 +1,8 @@
 import { z } from "zod/v4";
 import { rawIngestListPageSchema } from "./raw-ingest";
 
+export const classificationProviderTimeoutMs = 90_000;
+
 export const classifierSettingsWriteSchema = z.strictObject({
   enabled: z.boolean(),
   baseUrl: z.string().trim().max(512),

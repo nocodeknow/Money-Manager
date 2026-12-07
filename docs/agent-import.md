@@ -18,7 +18,7 @@ Management routes:
 - `DELETE /api/agent-import/credentials/:id`: revoke, including if the remote runner is unavailable.
 - `GET /api/agent-import/classifier/settings` and `PUT /api/agent-import/classifier/settings`: read or save live-classification provider settings (returns only a masked key suffix, never the stored key).
 - `POST /api/agent-import/classifier/test`: test the draft or saved provider endpoint, model and key.
-- `GET /api/agent-import/classifier/activity` and `POST /api/agent-import/classifier/run`: list `pending`/`processed` raw ingest events with the latest live-classifier status, or manually classify up to 2 pending events per call.
+- `GET /api/agent-import/classifier/activity` lists `pending`, `processed`, or `ignored` raw events with the latest classifier status. `POST /api/agent-import/classifier/run` manually classifies one pending alert per request with up to 90 seconds for the provider.
 
 ## Live classification
 
