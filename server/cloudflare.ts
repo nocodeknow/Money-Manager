@@ -42,6 +42,7 @@ import {
   verifySharedSecret,
 } from "./api/raw-ingest";
 import { ensureGmailWatch, GmailSyncError, syncGmailHistory } from "./api/gmail-sync";
+import { notifyHermesPending, scheduleHermesNotify } from "./api/hermes-webhook";
 import { genericWebhookPayloadSchema } from "../shared/raw-ingest";
 import { approvedIdentity, createMoneyManagerAuth, readAuthSettings, type AuthSettings } from "./auth/config";
 
@@ -389,13 +390,31 @@ cloud.all("/api/agent/mcp", async (c) => {
   return handleAgentMcp(c.req.raw, db, credential.credentialId, credential.canReadTransactions);
 });
 
+function maybeGetExecutionCtx(
+  c: Context<CloudEnvironment>,
+): { waitUntil(promise: Promise<unknown>): void } | undefined {
+  try {
+    return c.executionCtx;
+  } catch {
+    return undefined;
+  }
+}
+
 async function syncGmailWithStatus(
   c: Context<CloudEnvironment>,
   incoming?: { emailAddress?: string; historyId?: string },
 ) {
   const db = new D1LedgerDatabase(c.env.DB);
   try {
-    return await syncGmailHistory(db, c.env, incoming);
+    const result = await syncGmailHistory(db, c.env, incoming);
+    if (result.pendingIds.length > 0) {
+      scheduleHermesNotify(maybeGetExecutionCtx(c), c.env, {
+        source: "gmail",
+        eventId: result.pendingIds[result.pendingIds.length - 1],
+        pendingCount: result.pendingIds.length,
+      });
+    }
+    return result;
   } catch (error) {
     const message = error instanceof GmailSyncError ? error.message : "Gmail sync failed unexpectedly.";
     console.error(JSON.stringify({ event: "gmail_sync_failed", message }));
@@ -424,6 +443,9 @@ cloud.post("/api/ingest/sms", async (c) => {
   }
   const body = await c.req.json();
   const result = await stageSmsPayload(new D1LedgerDatabase(c.env.DB), body);
+  if (result.inserted && result.status === "pending") {
+    scheduleHermesNotify(maybeGetExecutionCtx(c), c.env, { source: "sms", eventId: result.id });
+  }
   return c.json({ ok: true, ...result }, result.inserted ? 201 : 200);
 });
 cloud.post("/api/ingest/webhook/:source", async (c) => {
@@ -446,6 +468,12 @@ cloud.post("/api/ingest/webhook/:source", async (c) => {
     bodyText: payload.text,
     metadata: payload.metadata ?? null,
   });
+  if (result.inserted && result.status === "pending") {
+    scheduleHermesNotify(maybeGetExecutionCtx(c), c.env, {
+      source: `webhook:${rawSource}`,
+      eventId: result.id,
+    });
+  }
   return c.json({ ok: true, ...result }, result.inserted ? 201 : 200);
 });
 cloud.post("/api/ingest/gmail-pubsub", async (c) => {
@@ -624,7 +652,7 @@ export const handleCloudRequest = (request: Request, env: CloudflareBindings, ct
   cloud.fetch(request, env, ctx);
 export default {
   fetch: handleCloudRequest,
-  async scheduled(_event, env) {
+  async scheduled(event, env) {
     const db = new D1LedgerDatabase(env.DB);
     try {
       await pruneTransactionHistory(db);
@@ -638,6 +666,23 @@ export default {
             message: watchError instanceof Error ? watchError.message : "Unknown",
           }),
         );
+      }
+      if (new Date(event.scheduledTime).getUTCHours() === 16) {
+        try {
+          const pending = await db
+            .prepare("SELECT COUNT(*) AS n FROM raw_ingest_events WHERE status = 'pending'")
+            .first<{ n: number }>();
+          if ((pending?.n ?? 0) > 0) {
+            await notifyHermesPending(env, { source: "daily_recovery", pendingCount: pending?.n ?? 0 });
+          }
+        } catch (hermesError) {
+          console.error(
+            JSON.stringify({
+              event: "hermes_daily_recovery_failed",
+              message: hermesError instanceof Error ? hermesError.message : "Unknown",
+            }),
+          );
+        }
       }
       const now = new Date().toISOString();
       await env.DB.batch([

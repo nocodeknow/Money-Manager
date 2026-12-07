@@ -138,7 +138,12 @@ it("renews Gmail watch and syncs new messages from history.list into raw_ingest_
     { emailAddress: "user@gmail.com", historyId: "1005" },
     fetchMock,
   );
-  expect(synced).toEqual({ staged: 1, skipped: 0, historyId: "1005" });
+  expect(synced).toEqual({
+    staged: 1,
+    skipped: 0,
+    pendingIds: [expect.any(String)],
+    historyId: "1005",
+  });
 
   const pending = await listRawEvents(env.DB, { source: "gmail" });
   expect(pending.events).toHaveLength(1);

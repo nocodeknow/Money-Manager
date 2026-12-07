@@ -193,9 +193,9 @@ it("exposes only the latest valid reconciliation date and refreshes the strict c
     expect(current.checkpointDate).toBe("2026-10-31");
     expect(current.instructions).toContain("strictly after 2026-10-31");
     expect(current.instructions).toContain("Late alerts on that date or earlier require comparison");
-    expect(current.instructions).toContain("Filter by transaction date, not email arrival date");
-    expect(current.instructions).toContain("separate mailbox cursor");
-    expect(current.instructions).toContain("Recheck get_checkpoint before submitting");
+    expect(current.instructions).toContain("list_raw_events");
+    expect(current.instructions).toContain("list_transactions and list_inbox");
+    expect(current.instructions).toContain("ack_raw_events");
     expect(current.revision).not.toBe(empty.revision);
     expect(
       (await db.prepare("SELECT * FROM reconciliation_checkpoints ORDER BY date").all()).results,
