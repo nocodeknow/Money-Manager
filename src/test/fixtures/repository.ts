@@ -73,6 +73,7 @@ export function memoryRepository(pending: InboxItem[] = []): FrontendRepository 
       agentSettings.credentials = agentSettings.credentials.filter((credential) => credential.id !== id);
     },
     loadInbox: async () => structuredClone(inbox),
+    loadPendingRawEvents: async () => ({ events: [], nextCursor: null }),
     approveInbox: async (id, tx) => {
       if (!inbox.some((item) => item.id === id)) throw new Error("Inbox item no longer exists.");
       inbox = inbox.filter((item) => item.id !== id);

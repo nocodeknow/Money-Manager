@@ -42,7 +42,10 @@ import {
   verifySharedSecret,
 } from "./api/raw-ingest";
 import { ensureGmailWatch, GmailSyncError, syncGmailHistory } from "./api/gmail-sync";
-import { notifyHermesPending, scheduleHermesNotify } from "./api/hermes-webhook";
+import { HermesDebouncer } from "./api/hermes-debouncer";
+import { notifyHermesPending, scheduleHermesNotify, type HermesPendingPayload } from "./api/hermes-webhook";
+
+export { HermesDebouncer };
 import { genericWebhookPayloadSchema } from "../shared/raw-ingest";
 import { approvedIdentity, createMoneyManagerAuth, readAuthSettings, type AuthSettings } from "./auth/config";
 
@@ -400,6 +403,35 @@ function maybeGetExecutionCtx(
   }
 }
 
+function scheduleDebouncedHermes(c: Context<CloudEnvironment>, payload: HermesPendingPayload): void {
+  if (!c.env.HERMES_WEBHOOK_URL?.trim() || !c.env.HERMES_WEBHOOK_SECRET?.trim()) return;
+  const ctx = maybeGetExecutionCtx(c);
+  const debouncer = c.env.HERMES_DEBOUNCER as DurableObjectNamespace<HermesDebouncer> | undefined;
+  if (!debouncer) {
+    scheduleHermesNotify(ctx, c.env, payload);
+    return;
+  }
+  const task = (async () => {
+    try {
+      const stub = debouncer.get(debouncer.idFromName("global"));
+      await stub.schedule(payload);
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          event: "hermes_debouncer_failed",
+          message: error instanceof Error ? error.message : "Unknown",
+        }),
+      );
+      await notifyHermesPending(c.env, payload);
+    }
+  })();
+  if (ctx) {
+    ctx.waitUntil(task);
+    return;
+  }
+  void task;
+}
+
 async function syncGmailWithStatus(
   c: Context<CloudEnvironment>,
   incoming?: { emailAddress?: string; historyId?: string },
@@ -408,7 +440,7 @@ async function syncGmailWithStatus(
   try {
     const result = await syncGmailHistory(db, c.env, incoming);
     if (result.pendingIds.length > 0) {
-      scheduleHermesNotify(maybeGetExecutionCtx(c), c.env, {
+      scheduleDebouncedHermes(c, {
         source: "gmail",
         eventId: result.pendingIds[result.pendingIds.length - 1],
         pendingCount: result.pendingIds.length,
@@ -444,7 +476,7 @@ cloud.post("/api/ingest/sms", async (c) => {
   const body = await c.req.json();
   const result = await stageSmsPayload(new D1LedgerDatabase(c.env.DB), body);
   if (result.inserted && result.status === "pending") {
-    scheduleHermesNotify(maybeGetExecutionCtx(c), c.env, { source: "sms", eventId: result.id });
+    scheduleDebouncedHermes(c, { source: "sms", eventId: result.id });
   }
   return c.json({ ok: true, ...result }, result.inserted ? 201 : 200);
 });
@@ -469,7 +501,7 @@ cloud.post("/api/ingest/webhook/:source", async (c) => {
     metadata: payload.metadata ?? null,
   });
   if (result.inserted && result.status === "pending") {
-    scheduleHermesNotify(maybeGetExecutionCtx(c), c.env, {
+    scheduleDebouncedHermes(c, {
       source: `webhook:${rawSource}`,
       eventId: result.id,
     });

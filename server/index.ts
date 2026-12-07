@@ -28,6 +28,7 @@ import { ApiError } from "./api/errors";
 import { deleteLedger, saveCategory, setLedgerArchived, updateBalanceLedger } from "./api/settings";
 import { addLedger, saveTransaction, deleteTransaction } from "./api/ledger";
 import { clearInbox, listInbox } from "./api/inbox";
+import { listRawEvents } from "./api/raw-ingest";
 
 import { listTransactionHistory, undoTransactionHistory } from "./api/history";
 
@@ -90,6 +91,9 @@ async function jsonBody(c: {
 }
 app.get("/api/snapshot", async (c) => c.json(await loadSnapshot(c.env.DB)));
 app.get("/api/inbox", async (c) => c.json(await listInbox(c.env.DB)));
+app.get("/api/inbox/pending-raw", async (c) =>
+  c.json(await listRawEvents(c.env.DB, { status: "pending", limit: 100 })),
+);
 app.delete("/api/inbox", async (c) => {
   await clearInbox(c.env.DB, await jsonBody(c));
   return c.body(null, 204);

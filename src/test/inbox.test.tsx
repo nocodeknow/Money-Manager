@@ -300,3 +300,32 @@ it("shows possible matches without hiding a legitimate same-amount Inbox entry",
   expect(await screen.findByText("Check possible duplicates before approving")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Approve transaction" })).toBeEnabled();
 });
+
+it("shows pending raw alerts in a minimal modal near Refresh", async () => {
+  const { repository, user } = renderInbox();
+  vi.spyOn(repository, "loadPendingRawEvents").mockResolvedValue({
+    events: [
+      {
+        id: "raw-1",
+        source: "sms",
+        externalId: "ext-1",
+        receivedAt: "2026-12-07T12:00:00.000Z",
+        occurredAt: "2026-12-07T11:59:00.000Z",
+        sender: "HDFCBK",
+        subject: null,
+        bodyText: "Rs.250 spent on HDFC Card at Tea Shop",
+        metadata: null,
+        status: "pending",
+        processedAt: null,
+        inboxIds: null,
+      },
+    ],
+    nextCursor: null,
+  });
+  await screen.findByRole("table");
+  await user.click(screen.getByRole("button", { name: "Pending classification" }));
+  const dialog = await screen.findByRole("dialog", { name: "Pending classification" });
+  expect(dialog).toHaveTextContent("sms");
+  expect(dialog).toHaveTextContent("HDFCBK");
+  expect(dialog).toHaveTextContent("Rs.250 spent on HDFC Card at Tea Shop");
+});

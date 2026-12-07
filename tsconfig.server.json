@@ -6,5 +6,10 @@
     "types": ["node"]
   },
   "include": ["server", "scripts", "drizzle.config.ts", "vitest.server.config.ts"],
-  "exclude": ["server/cloudflare.ts", "server/db/d1.ts", "server/api/client-portal.ts"]
+  "exclude": [
+    "server/cloudflare.ts",
+    "server/db/d1.ts",
+    "server/api/client-portal.ts",
+    "server/api/hermes-debouncer.ts"
+  ]
 }

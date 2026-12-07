@@ -18,6 +18,7 @@ import {
   inboxResponseSchema,
   type InboxItem,
 } from "../../shared/inbox";
+import { rawIngestListPageSchema, type RawIngestListPage } from "../../shared/raw-ingest";
 import {
   parseBackup,
   backupSnapshotSchema,
@@ -52,6 +53,7 @@ export interface FrontendRepository {
   loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
   undoTransactionChange: (id: number) => Promise<AppState>;
   loadInbox: () => Promise<InboxItem[]>;
+  loadPendingRawEvents: () => Promise<RawIngestListPage>;
   loadAgentSettings: () => Promise<AgentSettings>;
   setAgentEnabled: (enabled: boolean) => Promise<AgentSettings>;
   createAgentCredential: (name: string) => Promise<AgentCredentialCreated>;
@@ -178,6 +180,8 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
     revokeAgentCredential: async (id) =>
       request<void>(`/agent-import/credentials/${encodeURIComponent(id)}`, "DELETE"),
     loadInbox: async () => inboxResponseSchema.parse(await request("/inbox")),
+    loadPendingRawEvents: async () =>
+      rawIngestListPageSchema.parse(await request("/inbox/pending-raw")),
     approveInbox: async (id, tx) =>
       transactionResponseSchema.parse(
         await request(`/inbox/${encodeURIComponent(id)}/approve`, "POST", draft(tx)),

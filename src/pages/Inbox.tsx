@@ -2,9 +2,10 @@ import { useIsCompactViewport } from "../hooks/use-media-query";
 import { useInbox } from "../inbox-context";
 import { createInboxMatchIndex } from "../../shared/inbox-matches";
 import { Combobox } from "../components/ui/combobox";
-import { Inbox, Search, Trash2 } from "lucide-react";
+import { Clock, Inbox, Search, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import type { InboxItem } from "../../shared/inbox";
+import type { RawIngestEventItem } from "../../shared/raw-ingest";
 import type { TxType } from "../types";
 import {
   AccountChip,
@@ -24,7 +25,7 @@ import { useNotifications } from "../providers/notifications";
 import { useLedgerStore } from "../store";
 
 export default function InboxPage() {
-  const { state, discardInbox, clearInbox } = useLedgerStore();
+  const { state, discardInbox, clearInbox, loadPendingRawEvents } = useLedgerStore();
   const { openReview } = useDialogs();
   const toast = useNotifications();
   const { items, loading, error, refresh: refreshInbox } = useInbox();
@@ -35,9 +36,26 @@ export default function InboxPage() {
   const [clearingAll, setClearingAll] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [discardError, setDiscardError] = useState("");
+  const [pendingRawOpen, setPendingRawOpen] = useState(false);
+  const [pendingRawLoading, setPendingRawLoading] = useState(false);
+  const [pendingRawError, setPendingRawError] = useState("");
+  const [pendingRawEvents, setPendingRawEvents] = useState<RawIngestEventItem[]>([]);
   const submitting = useRef(false);
   const refresh = () => {
     void refreshInbox().catch(() => {});
+  };
+  const openPendingRaw = async () => {
+    setPendingRawOpen(true);
+    setPendingRawLoading(true);
+    setPendingRawError("");
+    try {
+      const page = await loadPendingRawEvents();
+      setPendingRawEvents(page.events);
+    } catch (failure) {
+      setPendingRawError(failure instanceof Error ? failure.message : "Could not load pending alerts.");
+    } finally {
+      setPendingRawLoading(false);
+    }
   };
   const remove = async () => {
     if (!discarding || submitting.current) return;
@@ -99,6 +117,9 @@ export default function InboxPage() {
               onClick={refresh}
             >
               Refresh
+            </Button>
+            <Button variant="secondary" icon={Clock} disabled={busy} onClick={() => void openPendingRaw()}>
+              Pending classification
             </Button>
             <Button
               variant="danger"
@@ -391,6 +412,48 @@ export default function InboxPage() {
             <p role="alert" className="mt-3 text-sm text-red-11">
               {discardError}
             </p>
+          )}
+        </Modal>
+      )}
+      {pendingRawOpen && (
+        <Modal
+          title="Pending classification"
+          onClose={() => setPendingRawOpen(false)}
+          footer={
+            <Button variant="ghost" onClick={() => setPendingRawOpen(false)}>
+              Close
+            </Button>
+          }
+        >
+          <p className="text-sm text-sand-11">Alerts waiting for Hermes or the daily recovery check.</p>
+          {pendingRawLoading ? (
+            <p className="mt-4 text-sm text-sand-11">Loading pending alerts…</p>
+          ) : pendingRawError ? (
+            <p role="alert" className="mt-4 text-sm text-red-11">
+              {pendingRawError}
+            </p>
+          ) : pendingRawEvents.length === 0 ? (
+            <p className="mt-4 text-sm text-sand-11">No alerts waiting for classification.</p>
+          ) : (
+            <ul className="mt-3 max-h-80 divide-y divide-sand-5 overflow-y-auto">
+              {pendingRawEvents.map((event) => (
+                <li key={event.id} className="py-2.5 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge tone="sand">{event.source}</Badge>
+                    <span className="text-xs text-sand-11">
+                      {new Date(event.occurredAt ?? event.receivedAt).toLocaleString("en-IN", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </span>
+                  </div>
+                  {(event.subject || event.sender) && (
+                    <p className="mt-1 truncate font-medium text-sand-12">{event.subject ?? event.sender}</p>
+                  )}
+                  <p className="mt-0.5 line-clamp-2 text-xs text-sand-11">{event.bodyText}</p>
+                </li>
+              ))}
+            </ul>
           )}
         </Modal>
       )}

@@ -18,9 +18,10 @@ What is missing is **near-instantaneous live classification**: waking up an agen
 
 Use **Money Manager (Cloudflare Worker) → Hermes Agent Webhook Gateway → Money Manager MCP**:
 
-1. **Worker Stages First, Then Sends a Signed Wake-Up Ping**
+1. **Worker Stages First, Then Sends a 60s-Debounced Signed Wake-Up Ping**
    - Ingest endpoints (`/api/ingest/sms`, `/api/ingest/webhook/:source`, and `gmail-pubsub` sync) continue staging into `raw_ingest_events` first.
-   - Whenever one or more new `status = 'pending'` rows are inserted, the Worker fires a non-blocking `ctx.waitUntil(...)` HTTP `POST` to `HERMES_WEBHOOK_URL` (for example `https://<hermes-gateway>/webhooks/money-manager`).
+   - Whenever one or more new `status = 'pending'` rows are inserted, the Worker schedules the `HermesDebouncer` Durable Object (`HERMES_DEBOUNCER`) via `ctx.waitUntil(...)`.
+   - **Burst coalescing (60s):** The first alert sets a 60-second alarm (`HERMES_DEBOUNCE_SECONDS`, default `60`). Additional alerts arriving within that window (such as 2 SMSes + 1 email from a single self-transfer) accumulate into `pendingCount` without scheduling extra webhooks. When the alarm fires, **one** signed `POST` goes to `HERMES_WEBHOOK_URL` (`https://<hermes-gateway>/webhooks/money-manager`).
    - **Zero payload leakage:** The webhook body contains only a lightweight signal (`{ event: "raw_ingest.pending", source, eventId, triggeredAt }`), never SMS/email text.
    - **Authentication:** Signed with `HERMES_WEBHOOK_SECRET` using Hermes's Generic V2 HMAC scheme (`X-Webhook-Timestamp` + `X-Webhook-Signature-V2` over `<timestamp>.<body>`) so Hermes rejects spoofed or replayed (>300s) requests.
    - **Fail-safe ingest:** If `HERMES_WEBHOOK_URL` / `HERMES_WEBHOOK_SECRET` are unset or Hermes is unreachable, the ingest endpoint still returns `201`/`200` and logs a sanitized error—alerts are never dropped.
