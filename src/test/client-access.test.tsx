@@ -156,19 +156,18 @@ it("protects unsaved edits during route navigation and proceeds only after disca
       createRoute({ getParentRoute: () => root, path: "/", component: () => <p>Destination</p> }),
     ]),
   });
-  await router.load();
   render(<RouterProvider router={router} />);
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Add client" }));
   await user.type(screen.getByRole("textbox", { name: "Client name" }), "Unsaved");
-  await act(async () => {
+  act(() => {
     void router.navigate({ to: "/" });
   });
   const confirmation = await screen.findByRole("dialog", { name: "Discard unsaved changes?" });
   await user.click(within(confirmation).getByRole("button", { name: "Keep editing" }));
   expect(router.state.location.pathname).toBe("/settings");
   expect(screen.getByRole("textbox", { name: "Client name" })).toHaveValue("Unsaved");
-  await act(async () => {
+  act(() => {
     void router.navigate({ to: "/" });
   });
   await user.click(

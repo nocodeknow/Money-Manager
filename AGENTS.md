@@ -12,9 +12,9 @@
 - **Node version**: Always use the version pinned in `.nvmrc` (`nvm use` → Node `22.23.3`, or Node `24+`). Unsupported Node versions (like `23.x`) break `node:sqlite` tests.
 - **Before finishing any change**, run the full verification gate and leave it 100% green:
   ```bash
-  npm run check
+  npm run cloud:build
   ```
-  This runs `typecheck` (frontend, server, cloud), `lint` (`--max-warnings 0`), `format:check`, `test:frontend`, `test:db`, `test:cloud`, and `build:assets`.
+  This runs `npm run check` (`typecheck` for frontend/server/cloud, `lint --max-warnings 0`, `format:check`, `test:frontend`, `test:db`, `test:cloud`, `build:assets`) plus the Cloudflare Worker dry-run bundle check. Production deploys run via Cloudflare Workers Builds on `main` (GitHub Actions and preview builds are disabled; see [`docs/github.md`](docs/github.md)).
 - **Fast targeted loops while iterating**:
   - Frontend tests: `npx vitest run src/test/<file>.test.tsx`
   - Server/DB tests: `npx vitest run --config vitest.server.config.ts server/test/<file>.test.ts`
