@@ -53,8 +53,8 @@ Open **http://127.0.0.1:46382**. Run `npm run check` before pushing changes.
 - `shared/` holds contracts and logic used by the frontend and server.
 - `scripts/` contains local database, backup, benchmark and release utilities.
 - `SMS Companion/` is the Android SMS forwarder. See [AGENTS.md](AGENTS.md) for its build instructions.
-- `public/` holds static app assets; `SVG/` contains icons imported by the frontend.
-- `docs/` contains architecture decisions, deployment and operations guides, and performance evidence. Start with [backend architecture](docs/backend.md), [local deployment](docs/deployment.md), or [Cloudflare hosting](docs/cloudflare.md).
+- `public/` holds static app assets; `src/assets/` contains images and `src/assets/icons/` contains SVG icons imported by the frontend.
+- `docs/` contains architecture decisions (`docs/adr/`), deployment and operations guides, and performance evidence. Start with [the docs index](docs/README.md), [backend architecture](docs/backend.md), [local deployment](docs/deployment.md), or [Cloudflare hosting](docs/cloudflare.md).
 
 Local databases, credentials, exports and backups live in ignored `data/` and `private/` directories. They can contain irreplaceable financial data; follow [operations](docs/operations.md) before cleaning them. `node_modules/`, `dist/`, `.wrangler/` and `cloudflare-bindings.d.ts` are generated locally. Use the Node version in `.nvmrc`, then `npm ci` to restore dependencies and generate Cloudflare bindings.
 

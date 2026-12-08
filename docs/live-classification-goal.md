@@ -6,4 +6,4 @@ Achieve a **reliable, near-instantaneous live classification workflow** where in
 
 We will design and build this step by step, starting from a clean slate on top of the existing ingestion staging and Inbox review pipeline.
 
-- **Active Design:** [ADR-0002: Hermes Live Classification Workflow](adr-0002-hermes-live-classification.md)
+- **Active Design:** [ADR-0002: Hermes Live Classification Workflow](adr/adr-0002-hermes-live-classification.md)

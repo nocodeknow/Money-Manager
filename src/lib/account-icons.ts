@@ -1,16 +1,16 @@
-import kotakDark from "../../SVG/kotak_811_icon_dark.svg?url";
-import amazonDark from "../../SVG/amazon_icon_dark.svg?url";
-import amazon from "../../SVG/amazon_icon.svg?url";
-import cash from "../../SVG/cash_icon.svg?url";
-import clearanceReserve from "../../SVG/clearance_reserve_icon.svg?url";
-import flipkart from "../../SVG/flipkart_icon.svg?url";
-import hdfc from "../../SVG/hdfc_icon.svg?url";
+import kotakDark from "../assets/icons/kotak_811_icon_dark.svg?url";
+import amazonDark from "../assets/icons/amazon_icon_dark.svg?url";
+import amazon from "../assets/icons/amazon_icon.svg?url";
+import cash from "../assets/icons/cash_icon.svg?url";
+import clearanceReserve from "../assets/icons/clearance_reserve_icon.svg?url";
+import flipkart from "../assets/icons/flipkart_icon.svg?url";
+import hdfc from "../assets/icons/hdfc_icon.svg?url";
 import idfc from "../assets/idfc-icon.ico?url";
-import kotak from "../../SVG/kotak_811_icon.svg?url";
-import myntra from "../../SVG/myntra_icon.svg?url";
-import payzapp from "../../SVG/payzapp_icon.svg?url";
-import sbi from "../../SVG/sbi_icon.svg?url";
-import stock from "../../SVG/stock_icon.svg?url";
+import kotak from "../assets/icons/kotak_811_icon.svg?url";
+import myntra from "../assets/icons/myntra_icon.svg?url";
+import payzapp from "../assets/icons/payzapp_icon.svg?url";
+import sbi from "../assets/icons/sbi_icon.svg?url";
+import stock from "../assets/icons/stock_icon.svg?url";
 import type { Account } from "../types";
 
 /** Keep artwork references in one place; stable IDs preserve icons when accounts are renamed. */

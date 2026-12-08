@@ -1,14 +1,14 @@
-import capitalGood from "../../SVG/capital_good_icon.svg?url";
-import cashback from "../../SVG/cashback_icon.svg?url";
-import diet from "../../SVG/diet_icon.svg?url";
-import earnings from "../../SVG/earnings_icon.svg?url";
-import expenseAgainstIncome from "../../SVG/expense_against_income_icon.svg?url";
-import fuel from "../../SVG/fuel_icon.svg?url";
-import giftCard from "../../SVG/gift_card_icon.svg?url";
-import junkFood from "../../SVG/junk_food_icon.svg?url";
-import others from "../../SVG/others_icon.svg?url";
-import recurringExpense from "../../SVG/recurring_expense_icon.svg?url";
-import sbInterest from "../../SVG/sb_interest_icon.svg?url";
+import capitalGood from "../assets/icons/capital_good_icon.svg?url";
+import cashback from "../assets/icons/cashback_icon.svg?url";
+import diet from "../assets/icons/diet_icon.svg?url";
+import earnings from "../assets/icons/earnings_icon.svg?url";
+import expenseAgainstIncome from "../assets/icons/expense_against_income_icon.svg?url";
+import fuel from "../assets/icons/fuel_icon.svg?url";
+import giftCard from "../assets/icons/gift_card_icon.svg?url";
+import junkFood from "../assets/icons/junk_food_icon.svg?url";
+import others from "../assets/icons/others_icon.svg?url";
+import recurringExpense from "../assets/icons/recurring_expense_icon.svg?url";
+import sbInterest from "../assets/icons/sb_interest_icon.svg?url";
 import type { Category } from "../types";
 
 const categoryArtwork: Record<string, string> = {
