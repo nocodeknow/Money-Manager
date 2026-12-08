@@ -241,24 +241,36 @@ cloud.get("/api/session", async (c) => {
       : null,
   });
 });
+async function checkIpRateLimit(
+  db: D1Database,
+  prefix: string,
+  request: Request,
+  maxRequests: number,
+  windowMs = 60_000,
+): Promise<boolean> {
+  // Cloudflare Workers always populates cf-connecting-ip at the edge; fallback covers local tests/non-edge dev.
+  const ip = request.headers.get("cf-connecting-ip")?.trim() || "unknown";
+  const key = `${prefix}:${ip}`;
+  const now = Date.now();
+  const rate = await db
+    .prepare(
+      `INSERT INTO auth_rate_limit(id,key,count,lastRequest) VALUES(?,?,1,?)
+      ON CONFLICT(key) DO UPDATE SET count=CASE WHEN lastRequest < ? THEN 1 ELSE count+1 END,
+      lastRequest=CASE WHEN lastRequest < ? THEN excluded.lastRequest ELSE lastRequest END RETURNING count`,
+    )
+    .bind(crypto.randomUUID(), key, now, now - windowMs, now - windowMs)
+    .first<{ count: number }>();
+  return Boolean(rate && rate.count <= maxRequests);
+}
+
 // Invitation secrets travel in the URL fragment and POST body, never in query strings.
 cloud.use("/api/portal/*", bodyLimit({ maxSize: 4096 }));
 cloud.post("/api/portal/register", async (c) => {
   if (c.req.header("Content-Type")?.split(";")[0].trim() !== "application/json")
     return c.json({ error: "Send an application/json request." }, 415);
   // Persistent IP rate limiting precedes the expensive password hash.
-  // Cloudflare Workers always populates cf-connecting-ip at the edge; fallback covers local tests/non-edge dev.
-  const ip = c.req.header("cf-connecting-ip")?.trim() || "unknown";
-  const key = `portal:${ip}`;
-  const now = Date.now();
-  const rate = await c.env.DB.prepare(
-    `INSERT INTO auth_rate_limit(id,key,count,lastRequest) VALUES(?,?,1,?)
-    ON CONFLICT(key) DO UPDATE SET count=CASE WHEN lastRequest < ? THEN 1 ELSE count+1 END,
-    lastRequest=CASE WHEN lastRequest < ? THEN excluded.lastRequest ELSE lastRequest END RETURNING count`,
-  )
-    .bind(crypto.randomUUID(), key, now, now - 60000, now - 60000)
-    .first<{ count: number }>();
-  if (!rate || rate.count > 5) return c.json({ error: "Too many attempts. Try again in a minute." }, 429);
+  if (!(await checkIpRateLimit(c.env.DB, "portal", c.req.raw, 5)))
+    return c.json({ error: "Too many attempts. Try again in a minute." }, 429);
   const input = z
     .strictObject({ token: z.string().regex(/^[a-f0-9]{64}$/), password: z.string().min(12).max(128) })
     .parse(await c.req.json());
@@ -468,6 +480,15 @@ cloud.use(
     onError: (c) => c.json({ error: "Ingest payload is too large." }, 413),
   }),
 );
+cloud.use("/api/ingest/*", async (c, next) => {
+  if (c.req.path !== "/api/ingest/gmail-watch") {
+    if (!(await checkIpRateLimit(c.env.DB, "ingest", c.req.raw, 60))) {
+      c.header("Retry-After", "60");
+      return c.json({ error: "Too many ingest requests. Try again in a minute." }, 429);
+    }
+  }
+  await next();
+});
 cloud.post("/api/ingest/sms", async (c) => {
   if (!c.env.INGEST_WEBHOOK_SECRET) return c.json({ error: "Ingest webhook is not configured." }, 503);
   if (!(await verifySharedSecret(extractSecretFromRequest(c.req.raw), c.env.INGEST_WEBHOOK_SECRET))) {
@@ -510,7 +531,12 @@ cloud.post("/api/ingest/webhook/:source", async (c) => {
 });
 cloud.post("/api/ingest/gmail-pubsub", async (c) => {
   if (!c.env.INGEST_WEBHOOK_SECRET) return c.json({ error: "Ingest webhook is not configured." }, 503);
-  if (!(await verifySharedSecret(extractSecretFromRequest(c.req.raw), c.env.INGEST_WEBHOOK_SECRET))) {
+  if (
+    !(await verifySharedSecret(
+      extractSecretFromRequest(c.req.raw, { allowQueryToken: true }),
+      c.env.INGEST_WEBHOOK_SECRET,
+    ))
+  ) {
     return c.json({ error: "Unauthorized" }, 401);
   }
   const envelope = z

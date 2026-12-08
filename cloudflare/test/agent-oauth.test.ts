@@ -215,9 +215,12 @@ it.each([false, true])(
       },
     );
     expect(backup.status).toBe(200);
-    expect(await backup.json()).toMatchObject({
-      result: { content: [{ type: "resource", resource: { mimeType: "application/json" } }] },
-    });
+    const backupResult = (await backup.json()) as { result: { isError?: boolean; content?: unknown[] } };
+    if (allowRead)
+      expect(backupResult).toMatchObject({
+        result: { content: [{ type: "resource", resource: { mimeType: "application/json" } }] },
+      });
+    else expect(backupResult.result.isError).toBe(true);
     expect(
       (await request("/api/snapshot", "GET", undefined, { Authorization: `Bearer ${next.access_token}` }))
         .status,

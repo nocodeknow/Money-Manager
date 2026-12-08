@@ -5,7 +5,7 @@ import cash from "../assets/icons/cash_icon.svg?url";
 import clearanceReserve from "../assets/icons/clearance_reserve_icon.svg?url";
 import flipkart from "../assets/icons/flipkart_icon.svg?url";
 import hdfc from "../assets/icons/hdfc_icon.svg?url";
-import idfc from "../assets/idfc-icon.ico?url";
+import idfc from "../assets/idfc-icon.webp?url";
 import kotak from "../assets/icons/kotak_811_icon.svg?url";
 import myntra from "../assets/icons/myntra_icon.svg?url";
 import payzapp from "../assets/icons/payzapp_icon.svg?url";

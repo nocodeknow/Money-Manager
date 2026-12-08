@@ -69,6 +69,14 @@
       "vars": {
         "BETTER_AUTH_URL": "http://127.0.0.1:46384",
       },
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "HERMES_DEBOUNCER",
+            "class_name": "HermesDebouncer",
+          },
+        ],
+      },
       "d1_databases": [
         {
           "binding": "DB",

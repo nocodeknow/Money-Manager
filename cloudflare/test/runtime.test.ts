@@ -239,3 +239,44 @@ it("keeps checkpoint invalidation and the final restore receipt atomic on D1", a
   const finalPage = checkpointPageSchema.parse(await (await request("/api/checkpoints")).json());
   expect(finalPage.checkpoints.every((checkpoint) => checkpoint.invalidatedAt !== null)).toBe(true);
 });
+
+it("enforces header-only secrets and IP rate limits on /api/ingest/sms", async () => {
+  const secret = "test-ingest-secret-value";
+  const envWithIngest = { ...bindings, INGEST_WEBHOOK_SECRET: secret };
+  const payload = {
+    sender: "AD-HDFCBK",
+    body: "Rs 250.00 debited from A/C **1234 via UPI",
+    externalId: "sms-rate-test-1",
+  };
+  const send = (path: string, headers: Record<string, string>) =>
+    handleCloudRequest(
+      new Request(`https://money.test${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify(payload),
+      }),
+      envWithIngest,
+    );
+
+  // Query-string tokens are rejected on /api/ingest/sms (header-only).
+  const queryAttempt = await send(`/api/ingest/sms?token=${secret}`, { "cf-connecting-ip": "203.0.113.10" });
+  expect(queryAttempt.status).toBe(401);
+
+  // Valid header succeeds.
+  const valid = await send("/api/ingest/sms", {
+    "X-Forwarder-Key": secret,
+    "cf-connecting-ip": "203.0.113.10",
+  });
+  expect(valid.status).toBe(201);
+
+  // Exceeding 60 requests/minute from the same IP returns 429 with Retry-After.
+  await bindings.DB.prepare("INSERT INTO auth_rate_limit(id, key, count, lastRequest) VALUES (?, ?, ?, ?)")
+    .bind(crypto.randomUUID(), "ingest:203.0.113.99", 60, Date.now())
+    .run();
+  const limited = await send("/api/ingest/sms", {
+    "X-Forwarder-Key": secret,
+    "cf-connecting-ip": "203.0.113.99",
+  });
+  expect(limited.status).toBe(429);
+  expect(limited.headers.get("Retry-After")).toBe("60");
+});

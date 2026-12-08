@@ -7,7 +7,7 @@ export function historyRetentionStatements(binding: LedgerDatabase) {
     binding.prepare(`DELETE FROM transaction_history
       WHERE occurred_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-${HISTORY_RETENTION_DAYS} days')`),
     binding.prepare(`DELETE FROM transaction_history
-      WHERE id NOT IN (SELECT id FROM transaction_history ORDER BY id DESC LIMIT ${HISTORY_MAX_ENTRIES})`),
+      WHERE id < COALESCE((SELECT id FROM transaction_history ORDER BY id DESC LIMIT 1 OFFSET ${HISTORY_MAX_ENTRIES - 1}), 0)`),
   ];
 }
 

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Load nvm if available so .nvmrc is respected automatically.
+if [ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]; then
+  unset npm_config_prefix
+  # shellcheck source=/dev/null
+  . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" >/dev/null 2>&1 || true
+  nvm use --silent >/dev/null 2>&1 || true
+fi
+
+branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
+if [ "$branch" = "main" ]; then
+  echo "[pre-push] Pushing to main — running full npm run check..."
+  npm run check
+else
+  echo "[pre-push] Running fast checks (typecheck, lint, format:check)..."
+  npm run typecheck && npm run lint && npm run format:check
+fi
