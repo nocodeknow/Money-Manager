@@ -70,7 +70,7 @@ Apply new forward migrations with `wrangler d1 migrations apply DB --remote` aga
 
 ## Imports and secrets
 
-Raw transaction alerts arrive via Gmail Pub/Sub (`/api/ingest/gmail-pubsub`) and the `SMS Companion/` Android app (`/api/ingest/sms`), authenticated with `INGEST_WEBHOOK_SECRET` and staged in `raw_ingest_events`. The Worker filters out obvious OTPs and promos before any AI calls. The scheduled MCP agent (`/api/agent/mcp`) processes `pending` events.
+Raw transaction alerts arrive via Gmail Pub/Sub (`/api/ingest/gmail-pubsub`) and the `SMS Companion/` Android app (`/api/ingest/sms`), authenticated with `INGEST_WEBHOOK_SECRET` and staged in `raw_ingest_events`. The Worker filters out obvious OTPs and promos before any AI calls. New `pending` alerts are coalesced for 60 seconds by the `HermesDebouncer` Durable Object (`HERMES_DEBOUNCER`) before sending a Generic V2 HMAC-signed wake-up `POST` (`HERMES_WEBHOOK_URL`, `HERMES_WEBHOOK_SECRET`) to Hermes, which drains `pending` events over `/api/agent/mcp`. A once-a-day check in the Worker's cron (`16:17 UTC`) re-pings Hermes only if any `pending` events remain. See [ADR-0002](adr-0002-hermes-live-classification.md).
 
 Agent delivery is the only import method. Manual JSON upload, Google Sheets sync, and the legacy `INBOX_SHEET_URL` secret have been removed. Do not commit credentials or financial exports.
 

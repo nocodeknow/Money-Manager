@@ -1,6 +1,6 @@
 # ADR-0002: Hermes Live Classification Workflow
 
-**Status:** Proposed (Ready for Step 1 Implementation)  
+**Status:** Accepted (Live in Production)  
 **Goal:** [Live Classification Goal](live-classification-goal.md)
 
 ## Context
@@ -48,8 +48,9 @@ Use **Money Manager (Cloudflare Worker) → Hermes Agent Webhook Gateway → Mon
      4. **If `409 ReviewStateConflict`:** Do **not** re-run extraction. Re-read `list_transactions` + `list_inbox`, re-apply dedup against the refreshed state, and retry `submit_inbox_entries` with the exact same `id`s and payloads.
      5. Only after `submit_inbox_entries` returns `accepted` or `already_received` receipts, call `ack_raw_events` (`processed` with `inboxIds`, or `ignored` for non-transactions). Leave unresolved/failed events `pending`.
 
-5. **Step 1 UI Scope**
-   - Keep the Money Manager UI unchanged for Step 1; existing **Settings → Agent imports** timestamps (`lastCheckedAt`, `lastImportAt`, `lastError`) provide initial visibility.
+5. **Inbox Visibility**
+   - **Pending classification** (next to **Refresh** in Inbox) opens a minimal modal backed by `GET /api/inbox/pending-raw` listing raw alerts currently in `status = 'pending'` waiting for Hermes or the daily recovery check.
+   - **Settings → Agent imports** continues to surface `lastCheckedAt`, `lastImportAt`, and `lastError`.
 
 ---
 

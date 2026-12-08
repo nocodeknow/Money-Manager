@@ -46,4 +46,16 @@ Open **http://127.0.0.1:46382**. Run `npm run check` before pushing changes.
 
 [Sign-in](docs/auth.md) · [Inbox](docs/inbox.md) · [Agent imports](docs/agent-import.md) · [Backups & operations](docs/operations.md) · [Deployment](docs/github.md) · [Live classification goal](docs/live-classification-goal.md)
 
+## Repository guide
+
+- `src/` contains the React application, feature components, shared UI and frontend tests.
+- `server/` contains the API, authentication, database schema and migrations, and server tests. `cloudflare/test/` covers the Worker runtime.
+- `shared/` holds contracts and logic used by the frontend and server.
+- `scripts/` contains local database, backup, benchmark and release utilities.
+- `SMS Companion/` is the Android SMS forwarder. See [AGENTS.md](AGENTS.md) for its build instructions.
+- `public/` holds static app assets; `SVG/` contains icons imported by the frontend.
+- `docs/` contains architecture decisions, deployment and operations guides, and performance evidence. Start with [backend architecture](docs/backend.md), [local deployment](docs/deployment.md), or [Cloudflare hosting](docs/cloudflare.md).
+
+Local databases, credentials, exports and backups live in ignored `data/` and `private/` directories. They can contain irreplaceable financial data; follow [operations](docs/operations.md) before cleaning them. `node_modules/`, `dist/`, `.wrangler/` and `cloudflare-bindings.d.ts` are generated locally. Use the Node version in `.nvmrc`, then `npm ci` to restore dependencies and generate Cloudflare bindings.
+
 Built with React, TypeScript, Tailwind CSS and Hono. The live app runs on Cloudflare Workers + D1 (with Gmail Pub/Sub + `SMS Companion/` Android SMS ingestion); local development uses Node.js + SQLite.

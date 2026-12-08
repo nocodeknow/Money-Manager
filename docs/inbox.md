@@ -2,7 +2,7 @@
 
 In **Settings → Agent imports**, connect an agent through the MCP server URL or create an optional token credential. See [agent setup and delivery](agent-import.md).
 
-Agent delivery creates pending Inbox entries without changing balances. Review each entry using the transaction form, then approve it as an expense, income, transfer or split, or discard it. Refresh Inbox to load recent deliveries. Search and account filters apply to the pending list.
+Agent delivery creates pending Inbox entries without changing balances. Review each entry using the transaction form, then approve it as an expense, income, transfer or split, or discard it. Refresh Inbox to load recent deliveries, or open **Pending classification** near **Refresh** (`GET /api/inbox/pending-raw`) to inspect raw alerts waiting for Hermes or the daily recovery check. Search and account filters apply to the pending list.
 
 **Clear all** confirms a count and removes only the pending entries loaded in the list, including filtered entries. Later arrivals stay in Inbox; refresh loads them after clearing. Approved transactions and durable agent delivery receipts remain intact. An identical agent retry cannot recreate cleared entries.
 

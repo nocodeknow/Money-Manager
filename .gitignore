@@ -10,9 +10,9 @@ coverage/
 !.dev.vars.example
 
 # Personal migration input; never bundle or commit it.
-private/
+/private/
 
-data/
+/data/
 
 # Generated from Wrangler configuration after npm ci/install.
 cloudflare-bindings.d.ts
