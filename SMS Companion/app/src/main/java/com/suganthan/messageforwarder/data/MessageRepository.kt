@@ -369,11 +369,11 @@ class MessageRepository internal constructor(
     }
 
     fun getForwardingApiKey(): String {
-        return prefs.getString("forwarding_api_key", DEFAULT_API_KEY) ?: DEFAULT_API_KEY
+        return SecretStore.getApiKey(prefs)
     }
 
     fun setForwardingApiKey(key: String) {
-        prefs.edit().putString("forwarding_api_key", key.trim()).apply()
+        SecretStore.setApiKey(prefs, key)
     }
 
     fun getTargetEmail(): String {
@@ -504,7 +504,6 @@ class MessageRepository internal constructor(
         const val SEVEN_DAYS_MS = 7L * 24L * 60L * 60L * 1000L
         private const val LEGACY_ENDPOINT = "https://cloud-mail-personal.sugusuganthan0000.workers.dev/forward"
         const val DEFAULT_ENDPOINT = "https://money-manager.meegonemad.qzz.io/api/ingest/sms"
-        private const val DEFAULT_API_KEY = "sms_forwarder_sec_89df2a317bc"
 
         @Volatile
         private var instance: MessageRepository? = null

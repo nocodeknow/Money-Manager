@@ -260,6 +260,8 @@ export async function handleAgentMcp(
     },
     async () => {
       try {
+        if (!canReadTransactions)
+          throw new ApiError(403, "Reconnect and approve transactions:read to download the ledger backup.");
         const backup = await exportBackup(db);
         return {
           content: [

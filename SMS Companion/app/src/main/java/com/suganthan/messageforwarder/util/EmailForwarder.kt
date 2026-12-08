@@ -25,7 +25,20 @@ object EmailForwarder {
     ): ForwardResult = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         try {
-            val url = URL(endpointUrl)
+            val trimmedKey = apiKey.trim()
+            if (trimmedKey.isEmpty()) {
+                return@withContext ForwardResult(
+                    success = false,
+                    errorMessage = "Forwarding API key is not configured."
+                )
+            }
+            val url = URL(endpointUrl.trim())
+            if (!url.protocol.equals("https", ignoreCase = true)) {
+                return@withContext ForwardResult(
+                    success = false,
+                    errorMessage = "Forwarding endpoint must use HTTPS."
+                )
+            }
             connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 8000
@@ -34,7 +47,7 @@ object EmailForwarder {
                 doInput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("X-Forwarder-Key", apiKey)
+                setRequestProperty("X-Forwarder-Key", trimmedKey)
             }
 
             val jsonPayload = JSONObject().apply {

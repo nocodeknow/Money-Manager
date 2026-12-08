@@ -1,5 +1,10 @@
 # Documentation Index
 
+## Agent & Maintainer Guides
+
+- [Agent Instructions](../AGENTS.md) — Core rules, non-negotiable invariants, repo map, and verification gates
+- [Agent Maintenance Recipes](AGENT-MAINTENANCE.md) — Safe step-by-step checklists for API, DB, MCP, UI, and Android changes
+
 ## Architecture & Core Flows
 
 - [Backend Architecture](backend.md) — API routes, database schema, migrations, and local vs Cloudflare runtimes

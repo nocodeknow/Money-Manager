@@ -98,15 +98,17 @@ export async function verifySharedSecret(
   return timingSafeEqual(a, b);
 }
 
-export function extractSecretFromRequest(request: Request): string | null {
-  const url = new URL(request.url);
+export function extractSecretFromRequest(
+  request: Request,
+  options?: { allowQueryToken?: boolean },
+): string | null {
   const auth = request.headers.get("Authorization");
   const bearer = auth?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
   return (
     request.headers.get("X-Forwarder-Key")?.trim() ||
     request.headers.get("X-Ingest-Secret")?.trim() ||
     bearer ||
-    url.searchParams.get("token")?.trim() ||
+    (options?.allowQueryToken ? new URL(request.url).searchParams.get("token")?.trim() : null) ||
     null
   );
 }

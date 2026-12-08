@@ -103,7 +103,7 @@ export class SqliteDatabase implements LedgerDatabase {
       return result;
     } catch (error) {
       try {
-        if (this.connection.isTransaction) this.connection.exec("ROLLBACK");
+        if (this.connection.isTransaction !== false) this.connection.exec("ROLLBACK");
       } catch {
         // Preserve the original root-cause error if SQLite already rolled back.
       }
