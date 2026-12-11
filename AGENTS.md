@@ -26,7 +26,7 @@
 2. **Immutable migrations**: Never edit previously applied SQL files in `server/db/migrations/` or `server/auth/migrations/`. Always add a new numbered migration and keep ledger (`DB`) and auth (`AUTH_DB`) migrations cleanly separated.
 3. **Fail-closed auth & strict boundaries**:
    - Production APIs must fail closed when auth env vars are missing (`server/auth/config.ts`).
-   - Mutations and sensitive reads (`/api/backup`, `/api/snapshot`, `/api/transaction-history`) require fresh, uncached sessions (`server/auth/access.ts`).
+   - Mutations and sensitive reads (`/api/backup`, `/api/snapshot`, `/api/transaction-history`, `/api/checkpoints`, `/api/inbox`, `/api/inbox/pending-raw`) require fresh, uncached sessions (`server/auth/access.ts`).
    - Client Portal queries (`server/api/client-portal.ts`) must **only** project assigned `person` ledger lines — never notes, counterparties, or other split parties.
    - MCP tools (`server/agent-mcp.ts`) that read ledger, inbox, raw events, or backups **must** check `canReadTransactions` (`transactions:read` scope).
 4. **No offline financial caching or secret leaks**:

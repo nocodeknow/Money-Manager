@@ -132,6 +132,8 @@ it("uses one joined session lookup, caches reads without Google calls, and reche
   expect((await request("/api/transaction-history", cached, "GET", undefined, environment)).status).toBe(401);
   expect((await request("/api/transactions", cached, "POST", {}, environment)).status).toBe(401);
   expect((await request("/api/backup", cached, "GET", undefined, environment)).status).toBe(401);
+  for (const path of ["/api/inbox", "/api/inbox/pending-raw", "/api/checkpoints"])
+    expect((await request(path, cached, "GET", undefined, environment)).status, path).toBe(401);
   expect(
     (
       await request("/api/snapshot", cached, "GET", undefined, {
