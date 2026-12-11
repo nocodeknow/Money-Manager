@@ -5,7 +5,13 @@ import { monthEnd, monthLabel, monthLabelYear, todayIST } from "../../lib/format
 import { netWorthSeries } from "../../lib/ledger";
 import { useLedgerStore } from "../../store";
 
-export function AccountsTab({ months }: { months: string[] }) {
+export function AccountsTab({
+  months,
+  periodLabel = "All time",
+}: {
+  months: string[];
+  periodLabel?: string;
+}) {
   const { state } = useLedgerStore();
   const { accounts, people, transactions } = state;
 
@@ -19,7 +25,12 @@ export function AccountsTab({ months }: { months: string[] }) {
   return (
     <div className="space-y-5">
       <Card>
-        <CardHeader title="Net worth at month-end" subtitle="All time · Current month through today" />
+        <CardHeader
+          title="Net worth at month-end"
+          subtitle={
+            months.includes(today.slice(0, 7)) ? `${periodLabel} · Current month through today` : periodLabel
+          }
+        />
         <div className="px-5 pb-5">
           <LineChart
             label="Net worth at the end of each month"
