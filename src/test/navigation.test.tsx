@@ -70,9 +70,12 @@ describe("routing", () => {
       history.back();
     });
     expect(await screen.findByRole("searchbox", { name: "Search transactions" })).toHaveValue("Earnings");
-    expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument();
     await user.clear(screen.getByRole("searchbox", { name: "Search transactions" }));
     await user.click(screen.getByRole("radio", { name: /^All$/ }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument(),
+    );
     await waitFor(() => expect(router.state.location.search.q).toBe(""));
     expect(screen.getByRole("searchbox", { name: "Search transactions" })).toHaveValue("");
     await user.click(screen.getByRole("link", { name: "Reports" }));

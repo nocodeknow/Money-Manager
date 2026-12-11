@@ -16,7 +16,7 @@ export const createTransactionSchema = () =>
       category: z.string(),
       account: z.string(),
       to: z.string(),
-      note: z.string(),
+      note: z.string().max(4000, "Keep notes under 4,000 characters."),
     })
     .superRefine((v, ctx) => {
       const error = (field: string, message: string) =>
@@ -72,7 +72,7 @@ export const reviewSchema = (accountId: string, isOut: boolean) =>
       description: z.string().max(500),
       category: z.string(),
       counter: z.string(),
-      note: z.string(),
+      note: z.string().max(4000, "Keep notes under 4,000 characters."),
     })
     .superRefine((v, ctx) => {
       const error = (field: string, message: string) =>

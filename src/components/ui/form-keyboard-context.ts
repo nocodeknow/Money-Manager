@@ -5,6 +5,8 @@ function blankFields(scope: HTMLElement) {
     (element) =>
       !element.matches(":disabled,[readonly]") &&
       !element.closest("[hidden],[inert]") &&
+      // Optional long-form fields (notes) never steal initial focus or Enter-to-advance.
+      !element.hasAttribute("data-keyboard-skip") &&
       (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement
         ? !["radio", "checkbox", "hidden"].includes(element.type) && !element.value.trim()
         : !element.dataset.fieldValue),

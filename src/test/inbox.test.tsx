@@ -38,14 +38,14 @@ function setup(direction: InboxItem["direction"] = "debit") {
   return { repository, approve, close, onApproved, user: userEvent.setup() };
 }
 it.each(["debit", "credit"] as const)(
-  "reviews %s with editable prefills, optional narration and only the relevant types",
+  "reviews %s with editable prefills, narration as the description and only the relevant types",
   async (direction) => {
     const { approve, close, user } = setup(direction);
     expect(screen.queryByRole("radio", { name: direction === "debit" ? "Income" : "Expense" })).toBeNull();
     const description = screen.getByRole("textbox", {
       name: /Merchant \/ description|Received from \/ description/,
     });
-    expect(description).toHaveValue("");
+    expect(description).toHaveValue("Imported reference");
     const amount = screen.getByRole("textbox", { name: "Amount (INR)" });
     expect(amount).toHaveValue("1250.5");
     expect(amount).not.toBeDisabled();
@@ -63,11 +63,11 @@ it.each(["debit", "credit"] as const)(
     await waitFor(() => expect(close).toHaveBeenCalledOnce());
     expect(approve).toHaveBeenCalledWith(
       item.id,
-      expect.objectContaining({ description: "", amount: 400, source: "import" }),
+      expect.objectContaining({ description: "Imported reference", amount: 400, source: "import" }),
     );
   },
 );
-it("an incoming transfer prefills destination and allows no description", async () => {
+it("an incoming transfer prefills destination and the narration description", async () => {
   const { approve, user } = setup("credit");
   await user.click(screen.getByRole("radio", { name: "Transfer" }));
   expect(screen.getByRole("button", { name: "To" })).toHaveTextContent("HDFC");
@@ -84,7 +84,7 @@ it("an incoming transfer prefills destination and allows no description", async 
         type: "transfer",
         accountId: "acc_kotak",
         toAccountId: "acc_hdfc",
-        description: "",
+        description: "Imported reference",
       }),
     ),
   );
@@ -105,6 +105,9 @@ it.each(["debit", "credit"] as const)(
 it("failed approval keeps the review open and retains the typed narration", async () => {
   const { repository, user, close } = setup();
   vi.spyOn(repository, "approveInbox").mockRejectedValue(new Error("Could not save approval"));
+  await user.clear(
+    screen.getByRole("textbox", { name: /Merchant \/ description|Received from \/ description/ }),
+  );
   await user.type(
     screen.getByRole("textbox", { name: /Merchant \/ description|Received from \/ description/ }),
     "My narration",
@@ -237,7 +240,8 @@ it("focuses the first blank review field, advances after Enter, and approves wit
   const { user, approve, close } = setup();
   await waitFor(() => expect(screen.getByRole("button", { name: "Category" })).toHaveFocus());
   await user.keyboard("Others{Enter}");
-  await waitFor(() => expect(screen.getByRole("textbox", { name: "Merchant / description" })).toHaveFocus());
+  // The narration prefill means no blank field remains; notes are optional and never auto-focused.
+  expect(screen.getByRole("textbox", { name: "Merchant / description" })).toHaveValue("Imported reference");
   await user.keyboard("{Control>}{Enter}{/Control}");
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(approve).toHaveBeenCalledOnce();
@@ -248,7 +252,7 @@ it("focuses the blank source for incoming transfers and the first blank split al
   await user.click(screen.getByRole("radio", { name: "Transfer" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "From" })).toHaveFocus());
   await user.keyboard("Kotak{Enter}");
-  await waitFor(() => expect(screen.getByRole("textbox", { name: "Description (optional)" })).toHaveFocus());
+  expect(screen.getByRole("textbox", { name: "Description (optional)" })).toHaveValue("Imported reference");
   await user.click(screen.getByRole("radio", { name: "Split" }));
   expect(screen.getByRole("button", { name: "From 1" })).toHaveTextContent("Kotak");
   await waitFor(() => expect(screen.getByRole("textbox", { name: "From 1 amount (INR)" })).toHaveFocus());

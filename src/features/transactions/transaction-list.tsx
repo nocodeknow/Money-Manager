@@ -8,6 +8,7 @@ import {
   SearchX,
   History,
   ClipboardCopy,
+  Download,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useIsCompactViewport } from "../../hooks/use-media-query";
@@ -26,12 +27,16 @@ import {
   Segmented,
   Th,
   TypeBadge,
+  typeMeta,
 } from "../../components/ui";
+import { Combobox } from "../../components/ui/combobox";
 import { DateRangePicker } from "../../components/ui/date-range-picker";
 import { addDays, fmtDate, inr, todayIST } from "../../lib/format";
 import { accountLedger, counterLedgerLabel, personPortalStatement } from "../../lib/account-ledger";
 import { categoryPath, effectOn, touches } from "../../lib/ledger";
 import { copyLedgerImage } from "../../lib/ledger-image";
+import { downloadCsv, transactionsCsv } from "../../lib/csv";
+import { amountMatchesQuery, categoryScope, transactionInScope } from "../../lib/transaction-search";
 import { ledgerDatePresets, ledgerDateRange } from "../../lib/ledger-date-range";
 import { usePageSearch } from "../../navigation";
 import { useLedgerStore } from "../../store";
@@ -91,8 +96,30 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
         ? "15"
         : "all";
   const [from, to] = useMemo(
-    () => ledgerDateRange(period, params.from ?? "", params.to ?? "", today),
-    [period, params.from, params.to, today],
+    () =>
+      ledger
+        ? ledgerDateRange(period, params.from ?? "", params.to ?? "", today)
+        : [params.from ?? "", params.to ?? ""],
+    [ledger, period, params.from, params.to, today],
+  );
+  const categoryFilter = ledger ? "" : (params.category ?? "");
+  const accountFilter = ledger ? "" : (params.accountId ?? "");
+  const categoryFilterScope = useMemo(
+    () => (categoryFilter ? categoryScope(categoryFilter, categories) : undefined),
+    [categoryFilter, categories],
+  );
+  const categoryOptions = useMemo(
+    () =>
+      categories
+        .filter((category) => !category.archived || category.id === categoryFilter)
+        .map((category) => ({
+          value: category.id,
+          label: categoryPath(category.id, categories),
+          group: category.kind === "expense" ? "Expense categories" : "Income categories",
+          leading: <CategoryChip category={category} className="size-5 rounded" />,
+        }))
+        .sort((a, b) => a.group.localeCompare(b.group) || a.label.localeCompare(b.label)),
+    [categories, categoryFilter],
   );
   const sort = useMemo<{ key: SortKey; dir: "asc" | "desc" }>(
     () => ({
@@ -118,15 +145,18 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
     const term = q.trim().toLowerCase();
     const list = transactions.filter((t) => {
       if (ledger && (!selectedId || !touches(t, selectedId))) return false;
-      if (ledger && ((from && t.date < from) || (to && t.date > to))) return false;
+      if ((from && t.date < from) || (to && t.date > to)) return false;
       if (type !== "all" && t.type !== type) return false;
+      if (accountFilter && !touches(t, accountFilter)) return false;
+      if (categoryFilterScope && !transactionInScope(t, categoryFilterScope)) return false;
       if (term) {
         const categoryNames = (t.categoryIds ?? (t.categoryId ? [t.categoryId] : []))
           .map((id) => categoryPath(id, categories))
           .join(" ");
         const hay =
           `${t.description} ${categoryNames} ${label(t)} ${t.note ?? ""} ${ledger ? Math.abs(ledgerAmounts.get(t.id) ?? 0) : t.amount}`.toLowerCase();
-        if (!hay.includes(term)) return false;
+        const amount = ledger ? (ledgerAmounts.get(t.id) ?? 0) : t.amount;
+        if (!hay.includes(term) && !amountMatchesQuery(amount, term)) return false;
       }
       return true;
     });
@@ -142,16 +172,62 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
             : 0
           : (a.date < b.date ? -1 : 1) * mul,
     );
-  }, [transactions, type, q, sort, categories, label, ledger, selectedId, ledgerAmounts, from, to]);
+  }, [
+    transactions,
+    type,
+    q,
+    sort,
+    categories,
+    label,
+    ledger,
+    selectedId,
+    ledgerAmounts,
+    from,
+    to,
+    accountFilter,
+    categoryFilterScope,
+  ]);
 
-  const active = q || type !== "all" || (ledger && period !== "all");
+  const active = Boolean(
+    q || type !== "all" || (ledger ? period !== "all" : categoryFilter || accountFilter || from || to),
+  );
   const reset = () => {
     patch({
       q: undefined,
       type: undefined,
-      ...(ledger ? { period: "all", from: undefined, to: undefined } : {}),
+      from: undefined,
+      to: undefined,
+      ...(ledger ? { period: "all" } : { category: undefined, accountId: undefined }),
     });
     setLimit(PAGE);
+  };
+  const categoryNames = (t: (typeof rows)[number]) =>
+    (t.type === "expense" || t.type === "income"
+      ? (t.categoryIds ?? (t.categoryId ? [t.categoryId] : []))
+      : t.lines.map((line) => line.ledgerId).filter((id) => categories.some((c) => c.id === id))
+    )
+      .map((id) => categoryPath(id, categories))
+      .join(" · ");
+  const exportCsv = () => {
+    const csv = transactionsCsv(
+      rows.map((t) => ({
+        date: t.date,
+        type: typeMeta[t.type].label,
+        description: t.description,
+        category: categoryNames(t),
+        account:
+          ledger && selectedId ? counterLedgerLabel(t, selectedId, accounts, people, categories) : label(t),
+        amount: ledger ? (ledgerAmounts.get(t.id) ?? 0) : t.amount,
+        note: t.note,
+        balance: ledger ? runningBalances.get(t.id) : undefined,
+      })),
+      { runningBalance: ledger },
+    );
+    const slug = (ledger ? `ledger-${selected?.name ?? ""}` : "transactions")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    downloadCsv(`${slug || "ledger"}-${today}.csv`, csv);
   };
   const toggleSort = (key: SortKey) =>
     patch({ sort: key, order: sort.key === key && sort.dir === "desc" ? "asc" : "desc" });
@@ -200,6 +276,9 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                 {exporting ? "Copying…" : "Copy image"}
               </Button>
             )}
+            <Button icon={Download} disabled={rows.length === 0} onClick={exportCsv}>
+              Download CSV
+            </Button>
             {!ledger && (
               <Button icon={History} onClick={() => setShowHistory(true)}>
                 Edit log
@@ -288,12 +367,54 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
                 Person’s view
               </Button>
             )}
-            {ledger && active && (
+            {active && (
               <Button variant="ghost" size="sm" onClick={reset}>
                 Clear filters
               </Button>
             )}
           </div>
+          {!ledger && (
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="w-72">
+                <Combobox
+                  id="transactions-category-filter"
+                  label="Filter by category"
+                  placeholder="All categories"
+                  options={categoryOptions}
+                  value={categoryFilter}
+                  onChange={(category) => {
+                    patch({ category: category || undefined });
+                    setLimit(PAGE);
+                  }}
+                />
+              </div>
+              <div className="w-72">
+                <AccountSelect
+                  id="transactions-account-filter"
+                  label="Filter by account or person"
+                  placeholder="All accounts and people"
+                  accounts={accounts}
+                  people={people}
+                  includePeople
+                  preservedIds={accountFilter ? new Set([accountFilter]) : undefined}
+                  value={accountFilter}
+                  onChange={(accountId) => {
+                    patch({ accountId: accountId || undefined });
+                    setLimit(PAGE);
+                  }}
+                />
+              </div>
+              <DateRangePicker
+                from={from}
+                to={to}
+                max={today}
+                onChange={(range) => {
+                  patch({ from: range.from || undefined, to: range.to || undefined });
+                  setLimit(PAGE);
+                }}
+              />
+            </div>
+          )}
           {ledger && (
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               {ledgerDatePresets.map((preset) => (
@@ -354,7 +475,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
             icon={SearchX}
             title="No transactions match these filters"
             action={
-              ledger ? (
+              active ? (
                 <Button size="sm" onClick={reset}>
                   Clear filters
                 </Button>
