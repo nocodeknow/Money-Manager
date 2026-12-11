@@ -203,6 +203,38 @@ export function monthlyFlows(txs: Transaction[], months: string[]): MonthFlow[] 
   });
 }
 
+/** Income and expense over an inclusive date range, using the same rules as `monthlyFlows`. */
+export function flowsBetween(
+  txs: Transaction[],
+  from: string,
+  to: string,
+): { income: number; expense: number; net: number } {
+  let income = 0;
+  let expense = 0;
+  for (const t of txs) {
+    if (t.date < from || t.date > to) continue;
+    for (const l of t.lines) {
+      const k = ledgerKind(l.ledgerId);
+      if (k === "income") income += paise(l.credit) - paise(l.debit);
+      else if (k === "expense") expense += paise(l.debit) - paise(l.credit);
+    }
+  }
+  return { income: income / 100, expense: expense / 100, net: (income - expense) / 100 };
+}
+
+/**
+ * The previous month's matching day range for a month-to-date comparison: day 1 through the same
+ * day-of-month, clamped to the previous month's length (e.g. 31 March compares with 1–28/29 Feb).
+ */
+export function previousMonthToDate(today: string): { from: string; to: string } {
+  const [y, m, d] = today.split("-").map(Number);
+  const prevYear = m === 1 ? y - 1 : y;
+  const prevMonth = m === 1 ? 12 : m - 1;
+  const daysInPrev = new Date(Date.UTC(prevYear, prevMonth, 0)).getUTCDate();
+  const key = `${String(prevYear).padStart(4, "0")}-${String(prevMonth).padStart(2, "0")}`;
+  return { from: `${key}-01`, to: `${key}-${String(Math.min(d, daysInPrev)).padStart(2, "0")}` };
+}
+
 /** Totals per leaf category over a set of months. */
 export function categoryTotals(
   txs: Transaction[],
