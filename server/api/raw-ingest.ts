@@ -241,6 +241,12 @@ export async function stageRawEvent(db: LedgerDatabase, input: StageRawEventInpu
   return { id: existing?.id ?? id, inserted: false };
 }
 
+/** Epoch seconds or milliseconds → ISO; out-of-range values keep the SMS with no timestamp instead of a 5xx retry loop. */
+function epochToIso(value: number): string | null {
+  const date = new Date(Math.abs(value) > 1e12 ? value : value * 1000);
+  return Number.isFinite(date.valueOf()) ? date.toISOString() : null;
+}
+
 export async function stageSmsPayload(db: LedgerDatabase, rawPayload: unknown): Promise<StagedRawEvent> {
   if (!rawPayload || typeof rawPayload !== "object" || Array.isArray(rawPayload)) {
     throw new ApiError(400, "SMS payload must be a JSON object.");
@@ -264,7 +270,7 @@ export async function stageSmsPayload(db: LedgerDatabase, rawPayload: unknown): 
   );
   const occurredAt =
     typeof rawTimestamp === "number"
-      ? new Date(rawTimestamp > 1e12 ? rawTimestamp : rawTimestamp * 1000).toISOString()
+      ? epochToIso(rawTimestamp)
       : typeof rawTimestamp === "string"
         ? rawTimestamp.trim()
         : null;

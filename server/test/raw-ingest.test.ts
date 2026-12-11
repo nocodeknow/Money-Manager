@@ -70,6 +70,18 @@ it("stages SMS payloads idempotently, paginates pending events, acks them, and p
   expect((await listRawEvents(env.DB, { status: "pending" })).events).toHaveLength(1);
 });
 
+it("normalises SMS epoch timestamps and keeps messages whose timestamp is out of range", async () => {
+  await stageSmsPayload(env.DB, { from: "A", message: "Rs. 1 debited", timestamp: 1796270000 });
+  await stageSmsPayload(env.DB, { from: "B", message: "Rs. 2 debited", timestamp: 1796270000123 });
+  const outOfRange = await stageSmsPayload(env.DB, { from: "C", message: "Rs. 3 debited", timestamp: 1e20 });
+  expect(outOfRange.inserted).toBe(true);
+  const events = (await listRawEvents(env.DB, { source: "sms" })).events;
+  const bySender = Object.fromEntries(events.map((event) => [event.sender, event.occurredAt]));
+  expect(bySender.A).toBe(new Date(1796270000 * 1000).toISOString());
+  expect(bySender.B).toBe(new Date(1796270000123).toISOString());
+  expect(bySender.C).toBeNull();
+});
+
 it("renews Gmail watch and syncs new messages from history.list into raw_ingest_events", async () => {
   const gmailEnv = {
     GOOGLE_CLIENT_ID: "cid",
