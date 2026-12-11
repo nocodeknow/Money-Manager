@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { fmtDate } from "../lib/format";
+import { addDays, fmtDate } from "../lib/format";
 import type { InboxItem } from "../../shared/inbox";
 import { StoreProvider } from "../store";
 import { DialogProvider } from "../providers/dialogs";
@@ -294,11 +294,38 @@ it("shows possible matches without hiding a legitimate same-amount Inbox entry",
     bankReference: "BANK-REVIEW",
   };
   const { user } = renderInbox(memoryRepository([pending]));
-  expect(await screen.findByText(/Possible duplicate/)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/Exact match · 1 ledger entry with the same date, account and amount/),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Possible duplicate/)).not.toBeInTheDocument();
   expect(screen.queryByText("Bank reference: BANK-REVIEW")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Expense Imported reference" }));
   expect(await screen.findByText("Check possible duplicates before approving")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Approve transaction" })).toBeEnabled();
+});
+
+it("words same-amount movements a day or two apart as possible duplicates, not exact matches", async () => {
+  const transaction = (await memoryRepository().loadSnapshot()).transactions.find(
+    (tx) => tx.type === "expense",
+  )!;
+  const pending = {
+    ...item,
+    date: addDays(transaction.date, 2),
+    amount: transaction.amount,
+    accountId: transaction.accountId,
+  };
+  const later = {
+    ...pending,
+    id: "10000000-0000-4000-8000-000000000003",
+    date: addDays(transaction.date, 5),
+  };
+  renderInbox(memoryRepository([pending, later]));
+  expect(
+    await screen.findByText(
+      /Possible duplicate · 1 ledger entry with the same account and amount within 2 days/,
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Exact match/)).not.toBeInTheDocument();
 });
 
 it("shows pending raw alerts in a minimal modal near Refresh", async () => {
