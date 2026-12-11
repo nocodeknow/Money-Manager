@@ -44,6 +44,7 @@ export default function InboxPage() {
   const [pendingRawLoading, setPendingRawLoading] = useState(false);
   const [pendingRawError, setPendingRawError] = useState("");
   const [pendingRawEvents, setPendingRawEvents] = useState<RawIngestEventItem[]>([]);
+  const [pendingRawCursor, setPendingRawCursor] = useState<string | null>(null);
   const submitting = useRef(false);
   const refresh = () => {
     void refreshInbox().catch(() => {});
@@ -55,8 +56,23 @@ export default function InboxPage() {
     try {
       const page = await loadPendingRawEvents();
       setPendingRawEvents(page.events);
+      setPendingRawCursor(page.nextCursor);
     } catch (failure) {
       setPendingRawError(failure instanceof Error ? failure.message : "Could not load pending alerts.");
+    } finally {
+      setPendingRawLoading(false);
+    }
+  };
+  const loadMorePendingRaw = async () => {
+    if (!pendingRawCursor) return;
+    setPendingRawLoading(true);
+    setPendingRawError("");
+    try {
+      const page = await loadPendingRawEvents(pendingRawCursor);
+      setPendingRawEvents((current) => [...current, ...page.events]);
+      setPendingRawCursor(page.nextCursor);
+    } catch (failure) {
+      setPendingRawError(failure instanceof Error ? failure.message : "Could not load more pending alerts.");
     } finally {
       setPendingRawLoading(false);
     }
@@ -420,9 +436,9 @@ export default function InboxPage() {
           }
         >
           <p className="text-sm text-sand-11">Alerts waiting for Hermes or the daily recovery check.</p>
-          {pendingRawLoading ? (
+          {pendingRawLoading && pendingRawEvents.length === 0 ? (
             <p className="mt-4 text-sm text-sand-11">Loading pending alerts…</p>
-          ) : pendingRawError ? (
+          ) : pendingRawError && pendingRawEvents.length === 0 ? (
             <p role="alert" className="mt-4 text-sm text-red-11">
               {pendingRawError}
             </p>
@@ -448,6 +464,24 @@ export default function InboxPage() {
                 </li>
               ))}
             </ul>
+          )}
+          {pendingRawEvents.length > 0 && pendingRawError && (
+            <p role="alert" className="mt-3 text-sm text-red-11">
+              {pendingRawError}
+            </p>
+          )}
+          {pendingRawEvents.length > 0 && pendingRawCursor && (
+            <div className="mt-3 flex items-center justify-between gap-3 text-xs text-sand-11">
+              <span>Showing the oldest {pendingRawEvents.length} alerts.</span>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={pendingRawLoading}
+                onClick={() => void loadMorePendingRaw()}
+              >
+                {pendingRawLoading ? "Loading…" : "Load more"}
+              </Button>
+            </div>
           )}
         </Modal>
       )}

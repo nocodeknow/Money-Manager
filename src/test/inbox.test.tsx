@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { addDays, fmtDate } from "../lib/format";
@@ -359,4 +359,35 @@ it("shows pending raw alerts in a minimal modal near Refresh", async () => {
   expect(dialog).toHaveTextContent("sms");
   expect(dialog).toHaveTextContent("HDFCBK");
   expect(dialog).toHaveTextContent("Rs.250 spent on HDFC Card at Tea Shop");
+});
+
+it("pages through more than one page of pending raw alerts", async () => {
+  const { repository, user } = renderInbox();
+  const event = (id: string, bodyText: string) => ({
+    id,
+    source: "sms",
+    externalId: `ext-${id}`,
+    receivedAt: "2026-12-07T12:00:00.000Z",
+    occurredAt: null,
+    sender: "HDFCBK",
+    subject: null,
+    bodyText,
+    metadata: null,
+    status: "pending" as const,
+    processedAt: null,
+    inboxIds: null,
+  });
+  const load = vi
+    .spyOn(repository, "loadPendingRawEvents")
+    .mockResolvedValueOnce({ events: [event("raw-1", "First page alert")], nextCursor: "cursor-1" })
+    .mockResolvedValueOnce({ events: [event("raw-2", "Second page alert")], nextCursor: null });
+  await screen.findByRole("table");
+  await user.click(screen.getByRole("button", { name: "Pending classification" }));
+  const dialog = await screen.findByRole("dialog", { name: "Pending classification" });
+  expect(await within(dialog).findByText("First page alert")).toBeInTheDocument();
+  await user.click(within(dialog).getByRole("button", { name: "Load more" }));
+  expect(await within(dialog).findByText("Second page alert")).toBeInTheDocument();
+  expect(within(dialog).getByText("First page alert")).toBeInTheDocument();
+  expect(load).toHaveBeenLastCalledWith("cursor-1");
+  expect(within(dialog).queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
 });

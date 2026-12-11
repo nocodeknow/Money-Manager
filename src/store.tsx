@@ -38,7 +38,7 @@ interface StoreApi {
   loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
   undoTransactionChange: (id: number) => Promise<void>;
   loadInbox: () => Promise<InboxItem[]>;
-  loadPendingRawEvents: () => Promise<RawIngestListPage>;
+  loadPendingRawEvents: (cursor?: string) => Promise<RawIngestListPage>;
   loadAgentSettings: () => Promise<AgentSettings>;
   setAgentEnabled: (enabled: boolean) => Promise<AgentSettings>;
   createAgentCredential: (name: string) => Promise<AgentCredentialCreated>;
@@ -137,7 +137,10 @@ export function StoreProvider({
   // Keep both the result and in-flight request for this app session, including StrictMode effects.
   const inboxRequest = useRef<Promise<InboxItem[]> | null>(null);
   const inboxPending = useRef(false);
-  const loadPendingRawEvents = useCallback(() => repository.loadPendingRawEvents(), [repository]);
+  const loadPendingRawEvents = useCallback(
+    (cursor?: string) => repository.loadPendingRawEvents(cursor),
+    [repository],
+  );
   const loadInbox = useCallback(() => {
     if (!inboxRequest.current) {
       inboxPending.current = true;

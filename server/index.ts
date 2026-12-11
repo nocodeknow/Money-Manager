@@ -93,7 +93,13 @@ async function jsonBody(c: {
 app.get("/api/snapshot", async (c) => c.json(await loadSnapshot(c.env.DB)));
 app.get("/api/inbox", async (c) => c.json(await listInbox(c.env.DB)));
 app.get("/api/inbox/pending-raw", async (c) =>
-  c.json(await listRawEvents(c.env.DB, { status: "pending", limit: 100 })),
+  c.json(
+    await listRawEvents(c.env.DB, {
+      status: "pending",
+      limit: 100,
+      cursor: c.req.query("cursor") || undefined,
+    }),
+  ),
 );
 app.delete("/api/inbox", async (c) => {
   await clearInbox(c.env.DB, await jsonBody(c));
