@@ -6,6 +6,7 @@ import { bootstrapLocalDatabase } from "../db/bootstrap";
 import { loadSnapshot } from "../db/repository";
 import { fixture } from "../../src/test/fixtures/ledger";
 import type { Transaction } from "../../src/types";
+import { BASE_VERSION_HEADER, transactionVersionTag } from "../../shared/history";
 
 const draft = (tx: Transaction) => ({
   id: tx.id,
@@ -53,6 +54,29 @@ it.each(fixture.transactions)(
     expect((await loadSnapshot(env.DB)).transactions).toHaveLength(5);
   },
 );
+it("rejects an edit that started from a stale copy instead of overwriting the newer change", async () => {
+  const current = (await loadSnapshot(env.DB)).transactions.find((tx) => tx.type === "expense")!;
+  const baseVersion = transactionVersionTag(current);
+  const fromTab = (description: string, version: string) =>
+    request(
+      `/transactions/${current.id}`,
+      "PUT",
+      { ...draft(current), description },
+      {
+        [BASE_VERSION_HEADER]: version,
+      },
+    );
+  const first = await fromTab("Edited in tab A", baseVersion);
+  expect(first.status).toBe(200);
+  const stale = await fromTab("Edited in tab B", baseVersion);
+  expect(stale.status).toBe(409);
+  expect((await stale.json()).error).toMatch(/changed elsewhere/);
+  const saved = (await loadSnapshot(env.DB)).transactions.find((tx) => tx.id === current.id)!;
+  expect(saved.description).toBe("Edited in tab A");
+  // Re-sending the already-saved values is an idempotent retry, not a conflict.
+  expect((await fromTab("Edited in tab A", baseVersion)).status).toBe(200);
+  expect((await fromTab("Edited again", transactionVersionTag(saved))).status).toBe(200);
+});
 it("edits a split atomically, preserves its imported source, and deletes its lines", async () => {
   const original = fixture.transactions.find((tx) => tx.type === "split")!;
   const body = {

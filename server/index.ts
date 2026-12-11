@@ -31,6 +31,7 @@ import { clearInbox, listInbox } from "./api/inbox";
 import { listRawEvents } from "./api/raw-ingest";
 
 import { listTransactionHistory, undoTransactionHistory } from "./api/history";
+import { BASE_VERSION_HEADER } from "../shared/history";
 
 const app = new Hono<{ Bindings: AppBindings; Variables: { rawBody?: string } }>();
 app.use("/api/*", async (c, next) => {
@@ -127,7 +128,10 @@ app.post("/api/transactions", async (c) => {
 app.put("/api/transactions/:id", async (c) => {
   const input = transactionWriteSchema.parse(await jsonBody(c));
   if (input.id !== c.req.param("id")) throw new ApiError(400, "Transaction ID does not match the URL.");
-  return c.json((await saveTransaction(c.env.DB, input, "update")).transaction);
+  const baseVersion = c.req.header(BASE_VERSION_HEADER)?.trim() || undefined;
+  return c.json(
+    (await saveTransaction(c.env.DB, input, "update", undefined, undefined, baseVersion)).transaction,
+  );
 });
 app.delete("/api/transactions/:id", async (c) => {
   const id = z.string().min(1).max(120).parse(c.req.param("id"));

@@ -2,7 +2,7 @@ import { InboxContext, type InboxState } from "./inbox-context";
 import { LoadingState } from "./components/ui/loading-state";
 import type { AgentSettings, AgentCredentialCreated } from "../shared/agent-import";
 import type { CheckpointPage, CheckpointWrite } from "../shared/checkpoints";
-import type { HistoryPage } from "../shared/history";
+import { transactionVersionTag, type HistoryPage } from "../shared/history";
 import type { InboxItem } from "../shared/inbox";
 import type { RawIngestListPage } from "../shared/raw-ingest";
 import type { LedgerBackup, RestorePreview, RestoreRequest } from "../shared/backup";
@@ -218,7 +218,10 @@ export function StoreProvider({
     async (id: string, input: NewTransactionInput) => {
       const original = transactionsRef.current.find((tx) => tx.id === id);
       if (!original) throw new Error("Transaction no longer exists.");
-      const tx = await repository.updateTransaction(makeTx({ ...input, source: original.source }, id));
+      const tx = await repository.updateTransaction(
+        makeTx({ ...input, source: original.source }, id),
+        transactionVersionTag(original),
+      );
       dispatch({ type: "update_tx", tx });
       return tx;
     },

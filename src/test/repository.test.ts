@@ -3,6 +3,7 @@ import { createApiRepository } from "../data/repository";
 import { AUTH_REQUIRED_EVENT } from "../lib/auth-client";
 import { CHECKPOINT_CONFIRM_EVENT } from "../lib/checkpoint-confirmation";
 import { fixture } from "./fixtures/ledger";
+import { BASE_VERSION_HEADER, transactionVersionTag } from "../../shared/history";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -89,4 +90,25 @@ it("retries once with checkpoint confirmation header when the user confirms a 40
   } finally {
     window.removeEventListener(CHECKPOINT_CONFIRM_EVENT, onConfirm);
   }
+});
+
+it("sends the base version tag with transaction edits and surfaces stale-edit conflicts", async () => {
+  const tx = fixture.transactions[0];
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(tx))
+    .mockResolvedValueOnce(
+      Response.json({ error: "This transaction was changed elsewhere." }, { status: 409 }),
+    );
+  const repo = createApiRepository(fetcher);
+  const tag = transactionVersionTag(tx);
+  expect(await repo.updateTransaction(tx, tag)).toEqual(tx);
+  expect(fetcher).toHaveBeenCalledWith(
+    `/api/transactions/${tx.id}`,
+    expect.objectContaining({
+      method: "PUT",
+      headers: expect.objectContaining({ [BASE_VERSION_HEADER]: tag }),
+    }),
+  );
+  await expect(repo.updateTransaction(tx, tag)).rejects.toThrow("changed elsewhere");
 });
