@@ -7,6 +7,9 @@ import { bootstrapLocalDatabase } from "../../server/db/bootstrap";
 import { fixture } from "../../src/test/fixtures/ledger";
 import { seedSession, responseCookies } from "./auth-fixture";
 import { clientIdentity, clientStatements } from "../../server/api/client-portal";
+import { snapshotResponseSchema } from "../../shared/contracts";
+import { personPortalStatement } from "../../src/lib/account-ledger";
+import { makeTx } from "../../src/state/store-model";
 const bindings = env as CloudflareBindings & {
   TEST_MIGRATIONS: D1Migration[];
   TEST_AUTH_MIGRATIONS: D1Migration[];
@@ -371,4 +374,47 @@ it("preserves pending invites across name updates and revokes them when disabled
       )
     ).status,
   ).toBe(200);
+});
+
+it("orders same-day portal entries identically in the browser and the D1 server statement", async () => {
+  // Binary (SQLite) order: tx_B < tx__x < tx_a; localeCompare order: tx__x < tx_a < tx_B.
+  const ids = ["tx_a", "tx__x", "tx_B"];
+  expect([...ids].sort((a, b) => a.localeCompare(b))).not.toEqual(["tx_B", "tx__x", "tx_a"]);
+  for (const [index, id] of ids.entries()) {
+    const tx = makeTx(
+      {
+        type: "transfer",
+        date: "2026-10-15",
+        description: `Parity ${id}`,
+        amount: 10 * (index + 1),
+        accountId: index % 2 ? "per_friends" : "acc_hdfc",
+        toAccountId: index % 2 ? "acc_hdfc" : "per_friends",
+      },
+      id,
+    );
+    const { date, type, accountId, toAccountId, lines, description } = tx;
+    const response = await req("/api/transactions", owner, "POST", {
+      id,
+      date,
+      type,
+      accountId,
+      toAccountId,
+      lines,
+      description,
+    });
+    expect(response.status).toBe(201);
+  }
+  const email = "parity@example.test";
+  await create(email);
+  const [server] = await clientStatements(bindings.DB, email);
+  const snapshot = snapshotResponseSchema.parse(await (await req("/api/snapshot", owner)).json());
+  const person = snapshot.people.find((p) => p.id === "per_friends")!;
+  const local = personPortalStatement(person, snapshot.transactions);
+  expect(server.entries.filter((e) => e.date === "2026-10-15").map((e) => e.id)).toEqual([
+    "tx_B",
+    "tx__x",
+    "tx_a",
+  ]);
+  expect(local.entries).toEqual(server.entries);
+  expect(local.closingBalance).toBe(server.closingBalance);
 });

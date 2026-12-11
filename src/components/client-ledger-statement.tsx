@@ -1,6 +1,7 @@
 import { Search, SearchX } from "lucide-react";
 import { Fragment, useState } from "react";
 import type { PortalStatement } from "../../shared/portal";
+import { compareIds } from "../../shared/snapshot";
 import { fmtDate, inr, statementDate, todayIST } from "../lib/format";
 import { ledgerDatePresets, ledgerDateRange } from "../lib/ledger-date-range";
 import { cn } from "../utils/cn";
@@ -26,7 +27,7 @@ export function ClientLedgerStatement({ statement }: { statement: PortalStatemen
         (!to || e.date <= to) &&
         (!term || `${e.description} ${Math.abs(e.credit - e.debit)}`.toLowerCase().includes(term)),
     )
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    .sort((a, b) => a.date.localeCompare(b.date) || compareIds(a.id, b.id));
   const active = !!q || period !== "all";
   return (
     <Card className="client-ledger">

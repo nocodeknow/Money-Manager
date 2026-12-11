@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { accountLedger, accountLedgerPreview } from "../lib/account-ledger";
+import { accountLedger, accountLedgerPreview, personPortalStatement } from "../lib/account-ledger";
+import { makeTx } from "../state/store-model";
 import { balancesAsOf, netWorthAsOf, netWorthSeries } from "../lib/ledger";
 import { fixture } from "./fixtures/ledger";
 
@@ -91,4 +92,24 @@ it("matches netWorthAsOf across chronological dates in a single pass", () => {
   expect(series).toEqual(
     dates.map((date) => netWorthAsOf(fixture.accounts, fixture.people, fixture.transactions, date)),
   );
+});
+
+it("breaks same-day ties in SQLite BINARY id order, like the server portal statement", () => {
+  const person = fixture.people.find((p) => p.id === "per_friends")!;
+  const txs = ["tx_a", "tx__x", "tx_B"].map((id, index) =>
+    makeTx(
+      {
+        type: "transfer",
+        date: "2026-10-15",
+        description: id,
+        amount: 10 * (index + 1),
+        accountId: "acc_hdfc",
+        toAccountId: person.id,
+      },
+      id,
+    ),
+  );
+  const binary = ["tx_B", "tx__x", "tx_a"];
+  expect(personPortalStatement(person, txs).entries.map((e) => e.id)).toEqual(binary);
+  expect(accountLedger(person, txs, "2026-10-15").entries.map((e) => e.transaction.id)).toEqual(binary);
 });
