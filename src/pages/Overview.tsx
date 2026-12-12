@@ -27,9 +27,11 @@ import { addDays, fmtDate, inr, monthLabel, monthRange, pct, todayIST } from "..
 import {
   balancesAsOf,
   defaultActivityMonth,
+  flowsBetween,
   ledgerStartDate,
   monthlyFlows,
   netWorthAsOf,
+  previousMonthToDate,
 } from "../lib/ledger";
 import { usePageSearch } from "../navigation";
 import { useStore } from "../store";
@@ -66,7 +68,16 @@ export default function Overview() {
   const flows = useMemo(() => monthlyFlows(transactions, months), [transactions, months]);
   const idx = months.indexOf(month);
   const cur = flows[idx] ?? { month, income: 0, expense: 0, net: 0 };
-  const prev = idx > 0 ? flows[idx - 1] : null;
+  const isCurrent = month === asOf.slice(0, 7);
+  // Month to date is compared with the same day range of the previous month, not its full total.
+  const { from: prevFrom, to: prevTo } = previousMonthToDate(asOf);
+  const prev = useMemo(() => {
+    if (idx <= 0) return null;
+    return isCurrent ? flowsBetween(transactions, prevFrom, prevTo) : flows[idx - 1];
+  }, [idx, isCurrent, flows, transactions, prevFrom, prevTo]);
+  const against = isCurrent
+    ? `${Number(prevFrom.slice(8))}–${Number(prevTo.slice(8))} ${monthLabel(prevFrom.slice(0, 7), true)}`
+    : "last month";
   const chartData = flows.slice(Math.max(0, idx - 5), idx + 1);
   const rate = cur.income > 0 ? cur.net / cur.income : NaN;
 
@@ -84,9 +95,9 @@ export default function Overview() {
     .filter((x) => x.bal < -0.005)
     .sort((a, b) => a.bal - b.bal);
 
-  const rankedAccounts = [...accounts].sort(
-    (a, b) => Math.abs(balances.get(b.id) ?? 0) - Math.abs(balances.get(a.id) ?? 0),
-  );
+  const rankedAccounts = accounts
+    .filter((account) => !account.archived)
+    .sort((a, b) => Math.abs(balances.get(b.id) ?? 0) - Math.abs(balances.get(a.id) ?? 0));
   const topAccounts = rankedAccounts.filter((account, index) => index < 5 || account.kind === "cash");
 
   const peopleContentRef = useRef<HTMLDivElement>(null);
@@ -113,8 +124,6 @@ export default function Overview() {
     update();
     return () => observer.disconnect();
   }, []);
-
-  const isCurrent = month === asOf.slice(0, 7);
 
   return (
     <>
@@ -190,14 +199,14 @@ export default function Overview() {
             value={inr(cur.income)}
             icon={ArrowDownLeft}
             tone="jade"
-            hint={compare(cur.income, prev?.income, "income")}
+            hint={compare(cur.income, prev?.income, "income", against)}
           />
           <Stat
             label={isCurrent ? "Expenses · month to date" : "Expenses"}
             value={inr(cur.expense)}
             icon={ArrowUpRight}
             tone="violet"
-            hint={compare(cur.expense, prev?.expense, "expenses")}
+            hint={compare(cur.expense, prev?.expense, "expenses", against)}
           />
           <Stat
             label="Net savings"
@@ -302,11 +311,11 @@ export default function Overview() {
   );
 }
 
-function compare(cur: number, prev: number | undefined, noun: string) {
+function compare(cur: number, prev: number | undefined, noun: string, against: string) {
   if (prev === undefined) return "First tracked month";
-  if (prev === 0) return `No ${noun} last month`;
+  if (prev === 0) return `No ${noun} ${against === "last month" ? against : `in ${against}`}`;
   const d = (cur - prev) / prev;
-  return `${d >= 0 ? "▲" : "▼"} ${pct(Math.abs(d))} vs last month`;
+  return `${d >= 0 ? "▲" : "▼"} ${pct(Math.abs(d))} vs ${against}`;
 }
 
 function Stat({

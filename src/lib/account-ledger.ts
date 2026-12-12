@@ -1,4 +1,5 @@
 import type { PortalStatement } from "../../shared/portal";
+import { compareIds } from "../../shared/snapshot";
 import type { Account, Category, Person, Transaction } from "../types";
 import { ledgerName } from "./ledger";
 import { addDays } from "./format";
@@ -24,7 +25,10 @@ export interface AccountLedgerEntry {
   balance: number;
 }
 
-/** Each row contains only the selected ledger's allocations, including split entries. */
+/**
+ * Each row contains only the selected ledger's allocations, including split entries.
+ * Same-day ties use SQLite BINARY id order (`compareIds`) so running balances match the server.
+ */
 export function accountLedger(ledger: Account | Person, transactions: Transaction[], asOf: string) {
   let balance = ledger.openedOn <= asOf ? Math.round(ledger.openingBalance * 100) : 0;
   const openingBalance = balance / 100;
@@ -32,7 +36,7 @@ export function accountLedger(ledger: Account | Person, transactions: Transactio
   const ordered = transactions
     .filter((transaction) => transaction.date <= asOf)
     .slice()
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    .sort((a, b) => a.date.localeCompare(b.date) || compareIds(a.id, b.id));
   let totalDebit = 0;
   let totalCredit = 0;
   for (const transaction of ordered) {
@@ -76,12 +80,13 @@ export function accountLedgerPreview(
   return { ...statement, entries, openingDate, openingBalance, totalEntries: statement.entries.length };
 }
 
-/** Build a client portal statement for any person directly from ledger transactions, one row per journal line. */
+/**
+ * Build a client portal statement for any person directly from ledger transactions, one row per journal line.
+ * Ordering mirrors the server's `ORDER BY t.date,t.id,j.position` (SQLite BINARY collation).
+ */
 export function personPortalStatement(person: Person, transactions: Transaction[]): PortalStatement {
   let balance = Math.round(person.openingBalance * 100);
-  const ordered = transactions
-    .slice()
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const ordered = transactions.slice().sort((a, b) => a.date.localeCompare(b.date) || compareIds(a.id, b.id));
   const entries: PortalStatement["entries"] = [];
   for (const transaction of ordered) {
     for (const line of transaction.lines) {

@@ -4,9 +4,9 @@ import { useId, useRef, useState, useEffect, useImperativeHandle, type Ref, type
 import { ArrowLeftRight } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { AccountSelect, CategorySelect } from "../../components/shared";
-import { AmountInput, Button, Field, Input, typeMeta } from "../../components/ui";
+import { AmountInput, Button, Field, Input, Textarea, typeMeta } from "../../components/ui";
 import { DatePicker } from "../../components/ui/date-picker";
-import { inr, todayIST } from "../../lib/format";
+import { fmtDate, inr, todayIST } from "../../lib/format";
 import { nextId } from "../../state/store-model";
 import { useLedgerStore } from "../../store";
 import type { Transaction, TxType, SimpleTxType } from "../../types";
@@ -59,7 +59,8 @@ export function AddTransactionDialog({
   const rememberedTransfer = useRef<TransactionAccountDraft>({ from: "", to: "" });
   const [deleteError, setDeleteError] = useState("");
   const deleting = useRef(false);
-  const { state, deleteTransaction, restoreTransaction } = useLedgerStore();
+  const { state, deleteTransaction, restoreTransaction, loadTransactionHistory, undoTransactionChange } =
+    useLedgerStore();
   const busy = saving || isDeleting;
   const matchingTransactions = review
     ? findInboxMatches(review.item, state.transactions, []).transactions
@@ -77,7 +78,13 @@ export function AddTransactionDialog({
           label: "Undo",
           onClick: async () => {
             try {
-              await restoreTransaction(deleted);
+              // Undo the logged delete so the original source and history stay intact; fall back to
+              // re-creating it only when the edit log has no undoable entry for this delete.
+              const history = await loadTransactionHistory().catch(() => null);
+              const latest = history?.entries.find((entry) => entry.transactionId === deleted.id);
+              if (latest?.action === "delete" && latest.canUndo && !latest.after)
+                await undoTransactionChange(latest.id);
+              else await restoreTransaction(deleted);
               toast("Transaction restored", "success");
             } catch (error) {
               toast(error instanceof Error ? error.message : "Could not restore the transaction.", "error");
@@ -162,8 +169,8 @@ export function AddTransactionDialog({
     >
       {review?.item.reconciledThrough && (
         <p role="note" className="mb-4 rounded-lg border border-amber-6 bg-amber-2 p-3 text-sm text-sand-12">
-          This alert falls within reconciled books through {review.item.reconciledThrough}. Check earlier
-          transactions before approving; changes may require checkpoint rollback.
+          This alert falls within reconciled books through {fmtDate(review.item.reconciledThrough)}. Check
+          earlier transactions before approving; changes may require checkpoint rollback.
         </p>
       )}
       {review && matchingTransactions.length > 0 && (
@@ -179,7 +186,7 @@ export function AddTransactionDialog({
           <ul className="mt-2 list-inside list-disc">
             {matchingTransactions.slice(0, 5).map((tx) => (
               <li key={tx.id}>
-                {tx.description || "No description"} · {tx.date} · {inr(review.item.amount)}
+                {tx.description || "No description"} · {fmtDate(tx.date)} · {inr(review.item.amount)}
               </li>
             ))}
           </ul>
@@ -265,7 +272,8 @@ function SimpleTransactionForm({
             : review
               ? String(review.item.amount)
               : "",
-        description: transaction?.description ?? "",
+        // Inbox approvals start from the bank narration so approving without typing keeps context.
+        description: transaction?.description ?? review?.item.narrationHint.trim() ?? "",
         category: transaction?.type !== "split" ? (transaction?.categoryId ?? "") : "",
         account:
           transaction && transaction.type !== "split"
@@ -287,6 +295,7 @@ function SimpleTransactionForm({
     category: categoryId,
     account: accountId,
     to: toAccountId,
+    note,
   } = useWatch({ control }) as TransactionFormValues;
   const setDate = (value: string) => setValue("date", value, { shouldValidate: formState.isSubmitted });
   const setAmount = (value: string) => setValue("amount", value, { shouldValidate: formState.isSubmitted });
@@ -297,6 +306,7 @@ function SimpleTransactionForm({
   const setAccountId = (value: string) =>
     setValue("account", value, { shouldValidate: formState.isSubmitted });
   const setToAccountId = (value: string) => setValue("to", value, { shouldValidate: formState.isSubmitted });
+  const setNote = (value: string) => setValue("note", value, { shouldValidate: formState.isSubmitted });
   useImperativeHandle(draftRef, () => ({
     read: () => {
       const draft = getValues();
@@ -353,7 +363,13 @@ function SimpleTransactionForm({
             ? approveInbox(review.item.id, input)
             : addTransaction(input, newId));
         toast(
-          `${typeMeta[values.type].label} ${review ? "approved" : transaction ? "updated" : "added"} · ${tx.description} · ${inr(tx.amount)}`,
+          [
+            `${typeMeta[values.type].label} ${review ? "approved" : transaction ? "updated" : "added"}`,
+            tx.description.trim(),
+            inr(tx.amount),
+          ]
+            .filter(Boolean)
+            .join(" · "),
           "success",
         );
         review?.onApproved();
@@ -403,6 +419,21 @@ function SimpleTransactionForm({
           aria-describedby={dby("amount")}
         />
       </div>
+    </Field>
+  );
+
+  const noteField = (
+    <Field label="Notes (optional)" htmlFor={f("note")} error={err("note")}>
+      <Textarea
+        id={f("note")}
+        data-keyboard-skip
+        rows={2}
+        maxLength={4000}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        aria-invalid={!!err("note") || undefined}
+        aria-describedby={dby("note")}
+      />
     </Field>
   );
 
@@ -498,6 +529,7 @@ function SimpleTransactionForm({
                 aria-describedby={dby("description")}
               />
             </Field>
+            {noteField}
           </>
         ) : (
           <>
@@ -542,6 +574,7 @@ function SimpleTransactionForm({
                 onChange={(e) => setDescription(e.target.value)}
               />
             </Field>
+            {noteField}
           </>
         )}
       </fieldset>

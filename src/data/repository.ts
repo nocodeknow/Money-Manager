@@ -13,7 +13,7 @@ import {
   type CheckpointWrite,
 } from "../../shared/checkpoints";
 import { confirmCheckpoint, CHECKPOINT_CHANGED_EVENT } from "../lib/checkpoint-confirmation";
-import { historyPageSchema, type HistoryPage } from "../../shared/history";
+import { BASE_VERSION_HEADER, historyPageSchema, type HistoryPage } from "../../shared/history";
 import {
   inboxResponseSchema,
   type InboxItem,
@@ -53,7 +53,7 @@ export interface FrontendRepository {
   loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
   undoTransactionChange: (id: number) => Promise<AppState>;
   loadInbox: () => Promise<InboxItem[]>;
-  loadPendingRawEvents: () => Promise<RawIngestListPage>;
+  loadPendingRawEvents: (cursor?: string) => Promise<RawIngestListPage>;
   loadAgentSettings: () => Promise<AgentSettings>;
   setAgentEnabled: (enabled: boolean) => Promise<AgentSettings>;
   createAgentCredential: (name: string) => Promise<AgentCredentialCreated>;
@@ -65,7 +65,8 @@ export interface FrontendRepository {
   previewRestore: (backup: LedgerBackup) => Promise<RestorePreview>;
   restoreBackup: (request: RestoreRequest) => Promise<AppState>;
   createTransaction: (transaction: Transaction) => Promise<Transaction>;
-  updateTransaction: (transaction: Transaction) => Promise<Transaction>;
+  /** `baseVersion` is `transactionVersionTag` of the copy the edit started from; stale edits fail with 409. */
+  updateTransaction: (transaction: Transaction, baseVersion?: string) => Promise<Transaction>;
   deleteTransaction: (id: string) => Promise<void>;
   createAccount: (account: Account) => Promise<Account>;
   createPerson: (person: Person) => Promise<Person>;
@@ -83,6 +84,7 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
     body?: unknown,
     timeout = 15_000,
     checkpointToken?: string,
+    extraHeaders: Record<string, string> = {},
   ): Promise<T> {
     let response: Response;
     try {
@@ -94,6 +96,7 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
         headers: {
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
           ...(checkpointToken ? { "X-Checkpoint-Confirmation": checkpointToken } : {}),
+          ...extraHeaders,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
@@ -125,7 +128,7 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
             );
           if (!(await confirmCheckpoint(warning.data)))
             throw new Error("Change cancelled. Your checkpoint and books are unchanged.");
-          return request<T>(path, method, body, timeout, warning.data.token);
+          return request<T>(path, method, body, timeout, warning.data.token, extraHeaders);
         }
       }
       throw new Error(message);
@@ -180,8 +183,10 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
     revokeAgentCredential: async (id) =>
       request<void>(`/agent-import/credentials/${encodeURIComponent(id)}`, "DELETE"),
     loadInbox: async () => inboxResponseSchema.parse(await request("/inbox")),
-    loadPendingRawEvents: async () =>
-      rawIngestListPageSchema.parse(await request("/inbox/pending-raw")),
+    loadPendingRawEvents: async (cursor) =>
+      rawIngestListPageSchema.parse(
+        await request(`/inbox/pending-raw${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
+      ),
     approveInbox: async (id, tx) =>
       transactionResponseSchema.parse(
         await request(`/inbox/${encodeURIComponent(id)}/approve`, "POST", draft(tx)),
@@ -194,9 +199,16 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
     discardInbox: (id) => request<void>(`/inbox/${encodeURIComponent(id)}`, "DELETE"),
     createTransaction: async (tx) =>
       transactionResponseSchema.parse(await request("/transactions", "POST", draft(tx))),
-    updateTransaction: async (tx) =>
+    updateTransaction: async (tx, baseVersion) =>
       transactionResponseSchema.parse(
-        await request(`/transactions/${encodeURIComponent(tx.id)}`, "PUT", draft(tx)),
+        await request(
+          `/transactions/${encodeURIComponent(tx.id)}`,
+          "PUT",
+          draft(tx),
+          undefined,
+          undefined,
+          baseVersion ? { [BASE_VERSION_HEADER]: baseVersion } : {},
+        ),
       ),
     deleteTransaction: (id) => request<void>(`/transactions/${encodeURIComponent(id)}`, "DELETE"),
     createAccount: async (account) =>

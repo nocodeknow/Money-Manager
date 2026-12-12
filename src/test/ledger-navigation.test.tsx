@@ -89,16 +89,30 @@ it("wires Accounts & people to Ledger and keeps Transactions as a separate daybo
   expect(await screen.findByRole("table", { name: "Transactions" })).toBeInTheDocument();
 });
 
-it("does not apply old account/category/date links to the daybook", async () => {
-  mount("/transactions?accountId=acc_hdfc&category=inc_earnings&period=custom&from=2026-09-25&to=2026-09-25");
+it("applies account, category and date links to the daybook and clears them together", async () => {
+  const user = userEvent.setup();
+  const { router } = mount(
+    "/transactions?accountId=acc_hdfc&category=inc_earnings&period=custom&from=2026-09-25&to=2026-09-25",
+  );
   const table = await screen.findByRole("table", { name: "Transactions" });
-  expect(within(table).getAllByRole("row")).toHaveLength(5);
+  expect(within(table).getAllByRole("row")).toHaveLength(2);
   expect(screen.getByRole("radio", { name: "Expense" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Choose date range" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Choose date range" })).toHaveTextContent(
+    `${fmtDate("2026-09-25")} – ${fmtDate("2026-09-25")}`,
+  );
+  expect(screen.getByRole("button", { name: "Filter by category" })).toHaveTextContent("Earnings");
+  expect(screen.getByRole("button", { name: "Filter by account or person" })).toHaveTextContent("HDFC");
   const earnings = within(table).getAllByRole("button", { name: "Earnings" })[0].closest("tr")!;
   expect(within(earnings).getAllByRole("cell")[1]).toHaveTextContent("HDFC");
-  expect(within(table).getByText("Shared settlement")).toBeInTheDocument();
-  expect(within(table).getAllByRole("columnheader")[0]).toHaveAttribute("aria-sort", "descending");
+  expect(within(table).queryByText("Shared settlement")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+  const cleared = await screen.findByRole("table", { name: "Transactions" });
+  expect(within(cleared).getAllByRole("row")).toHaveLength(5);
+  expect(within(cleared).getByText("Shared settlement")).toBeInTheDocument();
+  expect(within(cleared).getAllByRole("columnheader")[0]).toHaveAttribute("aria-sort", "descending");
+  expect(router.state.location.search).not.toHaveProperty("category");
+  expect(router.state.location.search.accountId).toBeUndefined();
+  expect(router.state.location.search.from).toBeUndefined();
 });
 
 it("keeps archived ledger history accessible through a saved link", async () => {

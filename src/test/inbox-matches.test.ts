@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { addDays } from "../lib/format";
 import { findInboxMatches } from "../../shared/inbox-matches";
 import { fixture } from "./fixtures/ledger";
 import type { InboxItem } from "../../shared/inbox";
@@ -30,4 +31,51 @@ it("keeps distinct same-amount alerts visible as candidates instead of suppressi
   const other = { ...item, id: crypto.randomUUID() };
   expect(findInboxMatches(item, [], [item, other]).inbox).toEqual([other]);
   expect(findInboxMatches(item, [], [{ ...other, date: "2026-09-29" }]).inbox).toHaveLength(0);
+});
+
+describe("possible duplicates within ±2 days", () => {
+  const expense = fixture.transactions.find((tx) => tx.type === "expense")!;
+  const from = expense.lines.find((line) => line.credit > 0)!;
+  const alert = { ...item, date: expense.date, accountId: from.ledgerId, amount: from.credit };
+
+  it("keeps exact-date matches separate from nearby-date candidates", () => {
+    const exact = findInboxMatches(alert, [expense], []);
+    expect(exact.transactions).toEqual([expense]);
+    expect(exact.nearTransactions).toEqual([]);
+    for (const offset of [-2, -1, 1, 2]) {
+      const nearby = findInboxMatches({ ...alert, date: addDays(expense.date, offset) }, [expense], []);
+      expect(nearby.transactions).toEqual([]);
+      expect(nearby.nearTransactions).toEqual([expense]);
+    }
+  });
+
+  it("ignores candidates further than the window, or with a different amount, account or direction", () => {
+    for (const offset of [-3, 3, 30]) {
+      const far = findInboxMatches({ ...alert, date: addDays(expense.date, offset) }, [expense], []);
+      expect(far.nearTransactions).toEqual([]);
+    }
+    const tomorrow = { ...alert, date: addDays(expense.date, 1) };
+    expect(
+      findInboxMatches({ ...tomorrow, amount: alert.amount + 0.01 }, [expense], []).nearTransactions,
+    ).toEqual([]);
+    expect(findInboxMatches({ ...tomorrow, direction: "credit" }, [expense], []).nearTransactions).toEqual(
+      [],
+    );
+    expect(findInboxMatches({ ...tomorrow, accountId: "acc_other" }, [expense], []).nearTransactions).toEqual(
+      [],
+    );
+  });
+
+  it("handles month and year boundaries and the window parameter", () => {
+    const tx = { ...expense, date: "2026-12-31" };
+    expect(findInboxMatches({ ...alert, date: "2027-01-02" }, [tx], []).nearTransactions).toEqual([tx]);
+    expect(findInboxMatches({ ...alert, date: "2027-01-02" }, [tx], [], 1).nearTransactions).toEqual([]);
+  });
+
+  it("flags nearby Inbox entries but never the item itself", () => {
+    const other = { ...item, id: crypto.randomUUID(), date: "2026-09-30" };
+    const result = findInboxMatches(item, [], [item, other]);
+    expect(result.inbox).toEqual([]);
+    expect(result.nearInbox).toEqual([other]);
+  });
 });

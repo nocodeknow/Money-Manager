@@ -47,6 +47,12 @@ export const searchSchema = z.object({
     .refine((v) => v >= "0001-01" && v <= todayIST().slice(0, 7))
     .optional()
     .catch(undefined),
+  /** Indian financial year (`2025-26`) or one of its quarters (`2025-26-Q1`) for Reports. */
+  fy: z
+    .string()
+    .regex(/^\d{4}-\d{2}(-Q[1-4])?$/)
+    .optional()
+    .catch(undefined),
   asOf: date,
 });
 export type RouteParams = z.infer<typeof searchSchema>;

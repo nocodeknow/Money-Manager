@@ -90,3 +90,32 @@ it("keeps trend charts and the monthly table all time while totals and breakdown
   await user.click(screen.getByRole("option", { name: monthLabel("2026-04") }));
   expect(screen.getByText("No expenses in this period.")).toBeInTheDocument();
 });
+
+it("offers Indian financial years and quarters, persisting them in the URL", async () => {
+  const user = userEvent.setup();
+  const router = createAppRouter(createMemoryHistory({ initialEntries: ["/reports?month=2026-04"] }));
+  render(<RouterProvider router={router} />);
+  await user.click(await screen.findByRole("button", { name: "Report period" }));
+  expect(screen.getByRole("option", { name: "Q2 FY 2026-27 (Jul–Sep 2026)" })).toBeInTheDocument();
+  await user.click(screen.getByRole("option", { name: "FY 2026-27" }));
+  expect(router.state.location.search.fy).toBe("2026-27");
+  expect(router.state.location.search.month).toBeUndefined();
+  expect(screen.getByText("Total income").closest("section")!).toHaveTextContent("₹10,000");
+  expect(screen.getByText("Month by month").closest("section")!).toHaveTextContent("FY 2026-27");
+
+  await user.click(screen.getByRole("button", { name: "Report period" }));
+  await user.click(screen.getByRole("option", { name: "Q1 FY 2026-27 (Apr–Jun 2026)" }));
+  expect(router.state.location.search.fy).toBe("2026-27-Q1");
+  expect(screen.getByText("Total income").closest("section")!).toHaveTextContent("₹0.00");
+  const table = within(screen.getByText("Month by month").closest("section")!).getByRole("table");
+  expect(within(table).getAllByRole("row")).toHaveLength(5); // header + Apr, May, Jun + total
+});
+
+it("falls back to All time for a financial year outside the tracked range", async () => {
+  render(
+    <RouterProvider
+      router={createAppRouter(createMemoryHistory({ initialEntries: ["/reports?fy=2001-02"] }))}
+    />,
+  );
+  expect(await screen.findByRole("button", { name: "Report period" })).toHaveTextContent("All time");
+});

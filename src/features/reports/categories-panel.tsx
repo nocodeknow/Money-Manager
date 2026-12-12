@@ -1,7 +1,9 @@
+import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Button, Card, CardHeader, CategoryChip, EmptyState } from "../../components/ui";
-import { inr, pct } from "../../lib/format";
+import { inr, monthEnd, monthStart, pct, todayIST } from "../../lib/format";
+import { pagePaths } from "../../navigation";
 import { categoryTotals, categoryReport, categoryPath } from "../../lib/ledger";
 import { useLedgerStore } from "../../store";
 
@@ -20,6 +22,22 @@ export function CategoriesTab({ months }: { months: string[] }) {
   const defaultOpenId = expandable[0]?.p.id;
   const isParentOpen = (id: string) => (id in open ? open[id] : id === defaultOpenId);
   const allOpen = expandable.every((x) => isParentOpen(x.p.id));
+  // A single selected month narrows the linked Transactions list to that month.
+  const month = months.length === 1 ? months[0] : undefined;
+  const today = todayIST();
+  const transactionsLink = (categoryId: string, children: ReactNode, className?: string) => (
+    <Link
+      to={pagePaths.transactions}
+      search={{
+        category: categoryId,
+        ...(month ? { from: monthStart(month), to: monthEnd(month) > today ? today : monthEnd(month) } : {}),
+      }}
+      aria-label={`View ${categoryPath(categoryId, categories)} transactions`}
+      className={className ?? "truncate hover:underline"}
+    >
+      {children}
+    </Link>
+  );
 
   return (
     <div className="grid items-start gap-5 xl:grid-cols-12">
@@ -60,7 +78,11 @@ export function CategoriesTab({ months }: { months: string[] }) {
                 >
                   <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-sand-12">
                     <CategoryChip category={p} className="size-6" />
-                    <span className="truncate">{p.name}</span>
+                    {hasChildren ? (
+                      <span className="truncate">{p.name}</span>
+                    ) : (
+                      transactionsLink(p.id, p.name)
+                    )}
                     {hasChildren ? (
                       isOpen ? (
                         <ChevronDown className="size-4 shrink-0 text-sand-10" aria-hidden />
@@ -89,8 +111,9 @@ export function CategoriesTab({ months }: { months: string[] }) {
                         <div className="flex items-baseline justify-between gap-3 text-[13px]">
                           <span className="inline-flex min-w-0 items-center gap-2 truncate text-sand-12">
                             <CategoryChip category={c} className="size-5" />
-                            {categoryPath(c.id, categories)}
-                            {c.id === p.id ? " (direct entries)" : ""}
+                            {c.id === p.id
+                              ? `${categoryPath(c.id, categories)} (direct entries)`
+                              : transactionsLink(c.id, categoryPath(c.id, categories))}
                           </span>
                           <span className="tabular-nums text-sand-12">
                             {inr(kv)}{" "}
@@ -107,6 +130,13 @@ export function CategoriesTab({ months }: { months: string[] }) {
                         </div>
                       </li>
                     ))}
+                    <li>
+                      {transactionsLink(
+                        p.id,
+                        `View all ${p.name} transactions`,
+                        "text-xs font-medium text-sand-11 hover:text-sand-12 hover:underline",
+                      )}
+                    </li>
                   </ul>
                 )}
               </li>
@@ -128,7 +158,7 @@ export function CategoriesTab({ months }: { months: string[] }) {
               <div className="flex items-baseline justify-between text-sm">
                 <span className="inline-flex items-center gap-2 font-medium text-sand-12">
                   <CategoryChip category={p} className="size-6" />
-                  {p.name}
+                  {transactionsLink(p.id, p.name)}
                 </span>
                 <span className="font-semibold text-sand-12 tabular-nums">
                   {inr(v)}{" "}

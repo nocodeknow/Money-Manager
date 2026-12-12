@@ -6,6 +6,18 @@ import { CashflowTab } from "../features/reports/cashflow-panel";
 import { CategoriesTab } from "../features/reports/categories-panel";
 import { monthLabel, monthRange, todayIST } from "../lib/format";
 import { ledgerStartDate, monthlyFlows } from "../lib/ledger";
+import {
+  availablePeriods,
+  parsePeriodValue,
+  periodFromSearch,
+  periodIsAvailable,
+  periodLabel,
+  periodMonthsWithin,
+  periodSearch,
+  periodStart,
+  periodValue,
+  type ReportPeriod,
+} from "../lib/report-period";
 import { usePageSearch } from "../navigation";
 import { useLedgerStore } from "../store";
 
@@ -16,8 +28,10 @@ export default function Reports() {
   const { params, patch } = usePageSearch();
   const tab = params.tab ?? "cashflow";
   const setTab = (tab: Tab) => patch({ tab });
-  const setPeriod = (period: string) => patch({ month: period === "all" ? undefined : period, range: "all" });
+  const setPeriod = (value: string) =>
+    patch({ ...periodSearch(parsePeriodValue(value) ?? { kind: "all" }), range: "all" });
   const today = todayIST();
+  const currentMonth = today.slice(0, 7);
   const allMonths = useMemo(() => {
     const dataStart = ledgerStartDate(state, today);
     const through = state.transactions.reduce(
@@ -26,33 +40,63 @@ export default function Reports() {
     );
     return monthRange(dataStart.slice(0, 7), through.slice(0, 7));
   }, [state, today]);
-  const period = params.month && allMonths.includes(params.month) ? params.month : "all";
-  useMonthShortcuts(
-    allMonths.filter((month) => month <= today.slice(0, 7)),
-    period,
-    setPeriod,
-  );
-  const months = useMemo(() => (period === "all" ? allMonths : [period]), [period, allMonths]);
+  const { years, quarters } = useMemo(() => availablePeriods(allMonths), [allMonths]);
+  const selected = useMemo<ReportPeriod>(() => {
+    const requested = periodFromSearch({ month: params.month, fy: params.fy });
+    return periodIsAvailable(requested, allMonths) ? requested : { kind: "all" };
+  }, [params.month, params.fy, allMonths]);
+  const period = periodValue(selected);
+  const multiMonth = selected.kind === "fy" || selected.kind === "quarter";
+
+  // ← / → step through periods of the same kind (months, financial years or quarters).
+  const shortcutValues = useMemo(() => {
+    const started = (p: ReportPeriod) => (periodStart(p) ?? "") <= currentMonth;
+    if (selected.kind === "fy") return [...years].reverse().filter(started).map(periodValue);
+    if (selected.kind === "quarter") return [...quarters].reverse().filter(started).map(periodValue);
+    return allMonths.filter((month) => month <= currentMonth);
+  }, [selected.kind, years, quarters, allMonths, currentMonth]);
+  useMonthShortcuts(shortcutValues, period, setPeriod);
+
+  const months = useMemo(() => periodMonthsWithin(selected, allMonths), [selected, allMonths]);
   const flows = useMemo(() => monthlyFlows(state.transactions, months), [state.transactions, months]);
 
+  // A single month keeps all-time trends for context; a financial year or quarter narrows them.
+  const trendMonths = multiMonth ? months : allMonths;
   const trendFlows = useMemo(
-    () => monthlyFlows(state.transactions, allMonths),
-    [state.transactions, allMonths],
+    () => monthlyFlows(state.transactions, trendMonths),
+    [state.transactions, trendMonths],
   );
+  const trendLabel = multiMonth ? periodLabel(selected) : "All time";
 
   return (
     <>
       <PageHeader
         title="Reports"
         actions={
-          <div className="w-44" title="Change month with ← / → when the menu is closed">
+          <div className="w-60" title="Change period with ← / → when the menu is closed">
             <Select aria-label="Report period" value={period} onValueChange={setPeriod}>
               <option value="all">All time</option>
-              {[...allMonths].reverse().map((month) => (
-                <option key={month} value={month}>
-                  {monthLabel(month)}
-                </option>
-              ))}
+              <optgroup label="Financial years">
+                {years.map((p) => (
+                  <option key={periodValue(p)} value={periodValue(p)}>
+                    {periodLabel(p)}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Quarters">
+                {quarters.map((p) => (
+                  <option key={periodValue(p)} value={periodValue(p)}>
+                    {periodLabel(p)}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Months">
+                {[...allMonths].reverse().map((month) => (
+                  <option key={month} value={month}>
+                    {monthLabel(month)}
+                  </option>
+                ))}
+              </optgroup>
             </Select>
           </div>
         }
@@ -70,9 +114,9 @@ export default function Reports() {
         ]}
       />
       <div id="reports-panel" role="tabpanel" aria-labelledby={`reports-tab-${tab}`} className="pt-6">
-        {tab === "cashflow" && <CashflowTab flows={flows} trendFlows={trendFlows} />}
+        {tab === "cashflow" && <CashflowTab flows={flows} trendFlows={trendFlows} trendLabel={trendLabel} />}
         {tab === "categories" && <CategoriesTab months={months} />}
-        {tab === "accounts" && <AccountsTab months={allMonths} />}
+        {tab === "accounts" && <AccountsTab months={trendMonths} periodLabel={trendLabel} />}
       </div>
     </>
   );

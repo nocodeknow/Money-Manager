@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { once } from "node:events";
-import { createHost } from "../host";
+import { createHost, isAllowedHostHeader } from "../host";
 import { env } from "./runtime";
 import { SqliteDatabase } from "../db/sqlite";
 import { migrateDatabase } from "../db/migrate";
@@ -116,4 +116,32 @@ it("transfers a full native database and refuses to overwrite an existing destin
     original.close();
   }
   expect(() => execFileSync(process.execPath, args, options)).toThrow();
+});
+
+it("rejects DNS-rebinding Host headers but accepts loopback, IP literals and configured names", async () => {
+  for (const host of [
+    "127.0.0.1:46381",
+    "localhost:46382",
+    "LOCALHOST",
+    "[::1]:46381",
+    "192.168.1.20:46381",
+    "app.localhost",
+  ])
+    expect(isAllowedHostHeader(host), host).toBe(true);
+  for (const host of [
+    undefined,
+    "",
+    "evil.example",
+    "evil.example:46381",
+    "127.0.0.1.nip.io",
+    "127.0.0.1@evil.example",
+  ])
+    expect(isAllowedHostHeader(host), String(host)).toBe(false);
+  expect(isAllowedHostHeader("laptop.lan:46381", ["laptop.lan"])).toBe(true);
+
+  const app = createHost(env, temporary(), { allowedHosts: ["laptop.lan"] });
+  const request = (host: string) => app.request("http://127.0.0.1/api/snapshot", { headers: { Host: host } });
+  expect((await request("evil.example")).status).toBe(421);
+  expect((await request("127.0.0.1:46381")).status).toBe(200);
+  expect((await request("laptop.lan:46381")).status).toBe(200);
 });

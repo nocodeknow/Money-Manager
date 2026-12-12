@@ -8,9 +8,12 @@ import { monthlyFlows } from "../../lib/ledger";
 export function CashflowTab({
   flows,
   trendFlows,
+  trendLabel = "All time",
 }: {
   flows: ReturnType<typeof monthlyFlows>;
   trendFlows: ReturnType<typeof monthlyFlows>;
+  /** Span covered by the chart and month-by-month table. */
+  trendLabel?: string;
 }) {
   const income = r2(flows.reduce((s, f) => s + f.income, 0));
   const expense = r2(flows.reduce((s, f) => s + f.expense, 0));
@@ -55,14 +58,14 @@ export function CashflowTab({
       </MetricGrid>
 
       <Card>
-        <CardHeader title="Monthly income, expenses & net savings" subtitle="All time" />
+        <CardHeader title="Monthly income, expenses & net savings" subtitle={trendLabel} />
         <div className="px-5 pb-5">
           <CashflowChart data={trendFlows} height={320} />
         </div>
       </Card>
 
       <Card>
-        <CardHeader title="Month by month" subtitle="All time" />
+        <CardHeader title="Month by month" subtitle={trendLabel} />
         <div className="relative max-w-full overflow-x-auto scroll-thin">
           <table className="w-full min-w-[640px] text-sm">
             <thead>

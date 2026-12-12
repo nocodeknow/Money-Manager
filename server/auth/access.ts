@@ -29,7 +29,16 @@ export function createSessionAccess(
   request: Request,
   appendCookie: (cookie: string) => void,
 ) {
-  const sensitiveLedgerReads = new Set(["/api/backup", "/api/snapshot", "/api/transaction-history"]);
+  // Every ledger GET returns financial data (raw bank SMS/email bodies included), so none may be
+  // served from the 60-second cookie cache after a session is revoked.
+  const sensitiveLedgerReads = new Set([
+    "/api/backup",
+    "/api/snapshot",
+    "/api/transaction-history",
+    "/api/checkpoints",
+    "/api/inbox",
+    "/api/inbox/pending-raw",
+  ]);
   return async (requirement: SessionRequirement) => {
     const fresh =
       requirement !== "status" &&

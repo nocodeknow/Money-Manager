@@ -4,7 +4,7 @@ import { categoryPath } from "../../lib/ledger";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useId, useMemo, useRef, useState, useImperativeHandle, type Ref, type FormEvent } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
-import { Field, Input } from "../../components/ui";
+import { Field, Input, Textarea } from "../../components/ui";
 import { DatePicker } from "../../components/ui/date-picker";
 import { inr, todayIST } from "../../lib/format";
 import { nextId } from "../../state/store-model";
@@ -93,7 +93,7 @@ export function SplitTransactionForm({
       resolver: zodResolver(schema),
       defaultValues: {
         date: transaction?.date ?? review?.item.date ?? todayIST(),
-        description: transaction?.description ?? "",
+        description: transaction?.description ?? review?.item.narrationHint.trim() ?? "",
         note: transaction?.note ?? "",
         from: transaction
           ? transaction.lines
@@ -260,7 +260,13 @@ export function SplitTransactionForm({
         else if (review) await approveInbox(review.item.id, input);
         else await addTransaction(input, newId);
         toast(
-          `${giftWithoutDiscount ? "Transfer" : "Split"} ${review ? "approved" : transaction ? "updated" : "added"} · ${data.description} · ${inr(totals.from / 100)}`,
+          [
+            `${giftWithoutDiscount ? "Transfer" : "Split"} ${review ? "approved" : transaction ? "updated" : "added"}`,
+            data.description.trim(),
+            inr(totals.from / 100),
+          ]
+            .filter(Boolean)
+            .join(" · "),
           "success",
         );
         review?.onApproved();
@@ -268,6 +274,7 @@ export function SplitTransactionForm({
       },
       (errors) => {
         if (errors.description) setFocus("description");
+        else if (errors.note) setFocus("note");
         else document.getElementById(formId)?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       },
     )(event)
@@ -431,6 +438,15 @@ export function SplitTransactionForm({
             data-autofocus
             placeholder={review?.item.narrationHint}
             {...control.register("description")}
+          />
+        </Field>
+        <Field label="Notes (optional)" htmlFor={`${uid}-note`} error={formState.errors.note?.message}>
+          <Textarea
+            id={`${uid}-note`}
+            data-keyboard-skip
+            rows={2}
+            maxLength={4000}
+            {...control.register("note")}
           />
         </Field>
       </fieldset>

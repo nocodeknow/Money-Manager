@@ -2,7 +2,7 @@ import { InboxContext, type InboxState } from "./inbox-context";
 import { LoadingState } from "./components/ui/loading-state";
 import type { AgentSettings, AgentCredentialCreated } from "../shared/agent-import";
 import type { CheckpointPage, CheckpointWrite } from "../shared/checkpoints";
-import type { HistoryPage } from "../shared/history";
+import { transactionVersionTag, type HistoryPage } from "../shared/history";
 import type { InboxItem } from "../shared/inbox";
 import type { RawIngestListPage } from "../shared/raw-ingest";
 import type { LedgerBackup, RestorePreview, RestoreRequest } from "../shared/backup";
@@ -38,7 +38,7 @@ interface StoreApi {
   loadTransactionHistory: (cursor?: number) => Promise<HistoryPage>;
   undoTransactionChange: (id: number) => Promise<void>;
   loadInbox: () => Promise<InboxItem[]>;
-  loadPendingRawEvents: () => Promise<RawIngestListPage>;
+  loadPendingRawEvents: (cursor?: string) => Promise<RawIngestListPage>;
   loadAgentSettings: () => Promise<AgentSettings>;
   setAgentEnabled: (enabled: boolean) => Promise<AgentSettings>;
   createAgentCredential: (name: string) => Promise<AgentCredentialCreated>;
@@ -137,7 +137,10 @@ export function StoreProvider({
   // Keep both the result and in-flight request for this app session, including StrictMode effects.
   const inboxRequest = useRef<Promise<InboxItem[]> | null>(null);
   const inboxPending = useRef(false);
-  const loadPendingRawEvents = useCallback(() => repository.loadPendingRawEvents(), [repository]);
+  const loadPendingRawEvents = useCallback(
+    (cursor?: string) => repository.loadPendingRawEvents(cursor),
+    [repository],
+  );
   const loadInbox = useCallback(() => {
     if (!inboxRequest.current) {
       inboxPending.current = true;
@@ -218,7 +221,10 @@ export function StoreProvider({
     async (id: string, input: NewTransactionInput) => {
       const original = transactionsRef.current.find((tx) => tx.id === id);
       if (!original) throw new Error("Transaction no longer exists.");
-      const tx = await repository.updateTransaction(makeTx({ ...input, source: original.source }, id));
+      const tx = await repository.updateTransaction(
+        makeTx({ ...input, source: original.source }, id),
+        transactionVersionTag(original),
+      );
       dispatch({ type: "update_tx", tx });
       return tx;
     },

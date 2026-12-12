@@ -13,7 +13,7 @@ import {
   runGuardedBatch,
   type UndoContext,
 } from "./history-storage";
-import { transactionVersion } from "../../shared/history";
+import { transactionVersion, transactionVersionTag } from "../../shared/history";
 import { inboxEntries, journalLines, ledgers, transactions } from "../db/schema";
 import { normalizeSnapshot } from "../db/snapshot";
 import { ApiError } from "./errors";
@@ -24,6 +24,7 @@ export async function saveTransaction(
   mode: "create" | "update",
   inboxId?: string,
   undo?: UndoContext,
+  baseVersion?: string,
 ) {
   if (
     inboxId &&
@@ -76,6 +77,12 @@ export async function saveTransaction(
   }
   if (mode === "update" && !undo && transactionVersion(tx) === transactionVersion(original))
     return { transaction: original!, created: false };
+  // The editor started from an older copy: someone else changed it since. Never overwrite silently.
+  if (mode === "update" && !undo && baseVersion && baseVersion !== transactionVersionTag(original))
+    throw new ApiError(
+      409,
+      "This transaction was changed elsewhere after you opened it. Reload to see the latest version, then edit again.",
+    );
   const db = createDatabase(binding);
   if (
     inboxId &&

@@ -1,6 +1,10 @@
 import { useIsCompactViewport } from "../hooks/use-media-query";
 import { useInbox } from "../inbox-context";
-import { createInboxMatchIndex } from "../../shared/inbox-matches";
+import {
+  createInboxMatchIndex,
+  POSSIBLE_DUPLICATE_WINDOW_DAYS,
+  type InboxMatches,
+} from "../../shared/inbox-matches";
 import { Combobox } from "../components/ui/combobox";
 import { Clock, Inbox, Search, Trash2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -40,6 +44,7 @@ export default function InboxPage() {
   const [pendingRawLoading, setPendingRawLoading] = useState(false);
   const [pendingRawError, setPendingRawError] = useState("");
   const [pendingRawEvents, setPendingRawEvents] = useState<RawIngestEventItem[]>([]);
+  const [pendingRawCursor, setPendingRawCursor] = useState<string | null>(null);
   const submitting = useRef(false);
   const refresh = () => {
     void refreshInbox().catch(() => {});
@@ -51,8 +56,23 @@ export default function InboxPage() {
     try {
       const page = await loadPendingRawEvents();
       setPendingRawEvents(page.events);
+      setPendingRawCursor(page.nextCursor);
     } catch (failure) {
       setPendingRawError(failure instanceof Error ? failure.message : "Could not load pending alerts.");
+    } finally {
+      setPendingRawLoading(false);
+    }
+  };
+  const loadMorePendingRaw = async () => {
+    if (!pendingRawCursor) return;
+    setPendingRawLoading(true);
+    setPendingRawError("");
+    try {
+      const page = await loadPendingRawEvents(pendingRawCursor);
+      setPendingRawEvents((current) => [...current, ...page.events]);
+      setPendingRawCursor(page.nextCursor);
+    } catch (failure) {
+      setPendingRawError(failure instanceof Error ? failure.message : "Could not load more pending alerts.");
     } finally {
       setPendingRawLoading(false);
     }
@@ -227,12 +247,7 @@ export default function InboxPage() {
                         history.
                       </p>
                     )}
-                    {(matches.transactions.length > 0 || matches.inbox.length > 0) && (
-                      <p className="text-xs text-amber-11" role="note">
-                        Possible duplicate · {matches.transactions.length} ledger, {matches.inbox.length}{" "}
-                        Inbox matches.
-                      </p>
-                    )}
+                    <MatchNotes matches={matches} />
                     <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 pt-0.5">
                       {([primaryType, "transfer", "split"] as TxType[]).map((type) => (
                         <Button
@@ -304,12 +319,7 @@ export default function InboxPage() {
                             history.
                           </p>
                         )}
-                        {(matches.transactions.length > 0 || matches.inbox.length > 0) && (
-                          <p className="mt-1 text-xs text-amber-11" role="note">
-                            Possible duplicate · {matches.transactions.length} ledger, {matches.inbox.length}{" "}
-                            Inbox matches. Review before approving.
-                          </p>
-                        )}
+                        <MatchNotes matches={matches} className="mt-1" />
                       </td>
                       <td
                         className={`px-4 py-3 text-right font-medium whitespace-nowrap tabular-nums ${item.direction === "credit" ? "text-jade-11" : "text-violet-11"}`}
@@ -426,9 +436,9 @@ export default function InboxPage() {
           }
         >
           <p className="text-sm text-sand-11">Alerts waiting for Hermes or the daily recovery check.</p>
-          {pendingRawLoading ? (
+          {pendingRawLoading && pendingRawEvents.length === 0 ? (
             <p className="mt-4 text-sm text-sand-11">Loading pending alerts…</p>
-          ) : pendingRawError ? (
+          ) : pendingRawError && pendingRawEvents.length === 0 ? (
             <p role="alert" className="mt-4 text-sm text-red-11">
               {pendingRawError}
             </p>
@@ -455,8 +465,53 @@ export default function InboxPage() {
               ))}
             </ul>
           )}
+          {pendingRawEvents.length > 0 && pendingRawError && (
+            <p role="alert" className="mt-3 text-sm text-red-11">
+              {pendingRawError}
+            </p>
+          )}
+          {pendingRawEvents.length > 0 && pendingRawCursor && (
+            <div className="mt-3 flex items-center justify-between gap-3 text-xs text-sand-11">
+              <span>Showing the oldest {pendingRawEvents.length} alerts.</span>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={pendingRawLoading}
+                onClick={() => void loadMorePendingRaw()}
+              >
+                {pendingRawLoading ? "Loading…" : "Load more"}
+              </Button>
+            </div>
+          )}
         </Modal>
       )}
     </>
+  );
+}
+
+function matchCounts(ledger: number, inbox: number) {
+  const count = (n: number, noun: string) => (n ? `${n} ${noun} ${n === 1 ? "entry" : "entries"}` : "");
+  return [count(ledger, "ledger"), count(inbox, "Inbox")].filter(Boolean).join(" and ");
+}
+
+/** Exact matches (same date) and nearby same-amount movements are worded differently; neither is proof. */
+function MatchNotes({ matches, className }: { matches: InboxMatches; className?: string }) {
+  const exact = matchCounts(matches.transactions.length, matches.inbox.length);
+  const near = matchCounts(matches.nearTransactions.length, matches.nearInbox.length);
+  if (!exact && !near) return null;
+  return (
+    <div className={className}>
+      {exact && (
+        <p className="text-xs text-amber-11" role="note">
+          Exact match · {exact} with the same date, account and amount. Review before approving.
+        </p>
+      )}
+      {near && (
+        <p className="text-xs text-amber-11" role="note">
+          Possible duplicate · {near} with the same account and amount within {POSSIBLE_DUPLICATE_WINDOW_DAYS}{" "}
+          days.
+        </p>
+      )}
+    </div>
   );
 }

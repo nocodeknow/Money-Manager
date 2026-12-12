@@ -23,7 +23,7 @@ export const splitSchema = (fromIds: Set<string>, toIds: Set<string>, allowTrans
     .object({
       date: z.string(),
       description: z.string().trim().max(500),
-      note: z.string(),
+      note: z.string().max(4000, "Keep notes under 4,000 characters."),
       from: z.array(row).min(1),
       to: z.array(row).min(1),
     })
