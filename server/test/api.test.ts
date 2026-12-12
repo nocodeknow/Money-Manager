@@ -3,7 +3,7 @@ import { SELF } from "./runtime";
 import { beforeEach, expect, it } from "vitest";
 import app from "../index";
 import { bootstrapLocalDatabase } from "../db/bootstrap";
-import { loadSnapshot } from "../db/repository";
+import { loadSnapshot, loadTransactionContext } from "../db/repository";
 import { fixture } from "../../src/test/fixtures/ledger";
 import type { Transaction } from "../../src/types";
 import { BASE_VERSION_HEADER, transactionVersionTag } from "../../shared/history";
@@ -54,6 +54,19 @@ it.each(fixture.transactions)(
     expect((await loadSnapshot(env.DB)).transactions).toHaveLength(5);
   },
 );
+it("tags every snapshot transaction exactly as the server's edit path does", async () => {
+  const snapshot = await loadSnapshot(env.DB);
+  expect(snapshot.transactions.length).toBeGreaterThan(0);
+  for (const tx of snapshot.transactions) {
+    const { snapshot: context } = await loadTransactionContext(env.DB, tx.id);
+    expect(transactionVersionTag(context.transactions[0]), tx.id).toBe(transactionVersionTag(tx));
+    // An unchanged save from a fresh copy is never a conflict, whatever the transaction type.
+    const response = await request(`/transactions/${tx.id}`, "PUT", draft(tx), {
+      [BASE_VERSION_HEADER]: transactionVersionTag(tx),
+    });
+    expect(response.status, tx.id).toBe(200);
+  }
+});
 it("rejects an edit that started from a stale copy instead of overwriting the newer change", async () => {
   const current = (await loadSnapshot(env.DB)).transactions.find((tx) => tx.type === "expense")!;
   const baseVersion = transactionVersionTag(current);
@@ -73,6 +86,8 @@ it("rejects an edit that started from a stale copy instead of overwriting the ne
   expect((await stale.json()).error).toMatch(/changed elsewhere/);
   const saved = (await loadSnapshot(env.DB)).transactions.find((tx) => tx.id === current.id)!;
   expect(saved.description).toBe("Edited in tab A");
+  // The browser keeps the PUT response as its copy, so it must tag identically to a reload.
+  expect(transactionVersionTag(await first.clone().json())).toBe(transactionVersionTag(saved));
   // Re-sending the already-saved values is an idempotent retry, not a conflict.
   expect((await fromTab("Edited in tab A", baseVersion)).status).toBe(200);
   expect((await fromTab("Edited again", transactionVersionTag(saved))).status).toBe(200);
