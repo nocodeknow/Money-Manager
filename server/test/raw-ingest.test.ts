@@ -10,7 +10,7 @@ import {
   stageRawEvent,
   stageSmsPayload,
 } from "../api/raw-ingest";
-import { ensureGmailWatch, syncGmailHistory } from "../api/gmail-sync";
+import { ensureGmailWatch, extractGmailBodyText, syncGmailHistory } from "../api/gmail-sync";
 
 beforeEach(async () => {
   await bootstrapLocalDatabase(env.DB, fixture);
@@ -282,4 +282,60 @@ it("auto-ignores irrelevant OTP, declined, notice, promo, delivery, and e-mandat
 
   expect((await listRawEvents(env.DB, { status: "pending" })).events).toHaveLength(0);
   expect((await listRawEvents(env.DB, { status: "ignored" })).events).toHaveLength(1);
+});
+
+it("falls back to HTML or snippet when Gmail text/plain is only punctuation or an HTML-only stub", () => {
+  const b64 = (value: string) => Buffer.from(value, "utf8").toString("base64url");
+
+  const flipkartDotPlain = extractGmailBodyText(
+    {
+      mimeType: "multipart/alternative",
+      parts: [
+        { mimeType: "text/plain", body: { data: b64(".") } },
+        {
+          mimeType: "text/html",
+          body: {
+            data: b64(
+              "<div><p>Refund of &#8377;&nbsp;488.00 credited to your Gift Card &amp; Wallet.</p></div>",
+            ),
+          },
+        },
+      ],
+    },
+    "Fallback snippet",
+  );
+  expect(flipkartDotPlain).toBe("Refund of ₹ 488.00 credited to your Gift Card & Wallet.");
+
+  const stubPlain = extractGmailBodyText(
+    {
+      mimeType: "multipart/alternative",
+      parts: [
+        { mimeType: "text/plain", body: { data: b64("Please enable HTML to view this email.") } },
+        { mimeType: "text/html", body: { data: b64("<p>Credited &#x20b9;1,250 to your account.</p>") } },
+      ],
+    },
+    "Snippet text",
+  );
+  expect(stubPlain).toBe("Credited ₹1,250 to your account.");
+
+  const dotPlainWithoutHtml = extractGmailBodyText(
+    {
+      mimeType: "text/plain",
+      body: { data: b64("...") },
+    },
+    "Refund of Rs. 488 credited",
+  );
+  expect(dotPlainWithoutHtml).toBe("Refund of Rs. 488 credited");
+
+  const normalPlain = extractGmailBodyText(
+    {
+      mimeType: "multipart/alternative",
+      parts: [
+        { mimeType: "text/plain", body: { data: b64("Rs. 500 debited from A/C XX1234") } },
+        { mimeType: "text/html", body: { data: b64("<p>HTML version with long footer</p>") } },
+      ],
+    },
+    "Snippet",
+  );
+  expect(normalPlain).toBe("Rs. 500 debited from A/C XX1234");
 });

@@ -65,16 +65,47 @@ function decodeBase64Url(data: string): string {
   return Buffer.from(normalized, "base64").toString("utf8");
 }
 
+const HTML_ONLY_STUB_RE =
+  /^(?:please\s+)?(?:enable\s+html|use\s+an?\s+html[- ]?(?:capable|compatible)|view(?:\s+this\s+(?:email|message))?\s+in\s+(?:an?\s+)?(?:html|web\s+browser|browser))/i;
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (match, dec: string) => {
+      const code = Number(dec);
+      return Number.isInteger(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (match, hex: string) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isInteger(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    });
+}
+
 function stripHtml(html: string): string {
-  return html
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|tr|li|h[1-6])>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
+  return decodeHtmlEntities(
+    html
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|tr|li|h[1-6])>/gi, "\n")
+      .replace(/<[^>]+>/g, " "),
+  )
+    .replace(/[ \t]{2,}/g, " ")
     .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+function isUsablePlainText(plain: string, hasHtmlFallback: boolean): boolean {
+  if (!/[a-z0-9]/i.test(plain)) return false;
+  if (hasHtmlFallback && plain.length < 160 && HTML_ONLY_STUB_RE.test(plain)) return false;
+  return true;
 }
 
 export function extractGmailBodyText(payload: GmailMessagePart | undefined, snippet = ""): string {
@@ -98,9 +129,9 @@ export function extractGmailBodyText(payload: GmailMessagePart | undefined, snip
 
   walk(payload);
   const plain = plainParts.join("\n").trim();
-  if (plain) return plain;
   const html = htmlParts.map(stripHtml).join("\n").trim();
-  return html || snippet;
+  if (isUsablePlainText(plain, Boolean(html))) return plain;
+  return html || snippet || plain;
 }
 
 function getHeader(headers: GmailHeader[] | undefined, name: string): string | null {
