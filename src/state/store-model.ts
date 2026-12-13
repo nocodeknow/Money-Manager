@@ -21,7 +21,6 @@ export interface SimpleTransactionInput {
   toAccountId?: string;
   categoryId?: string;
   categoryIds?: string[];
-  note?: string;
   source?: "manual" | "import";
 }
 
@@ -29,7 +28,6 @@ export interface SplitTransactionInput {
   type: "split";
   date: string;
   description: string;
-  note?: string;
   source?: "manual" | "import";
   lines: JournalLine[];
 }
@@ -95,7 +93,6 @@ export function makeTx(i: NewTransactionInput, id: string): Transaction {
       accountId: lines.find((l) => l.credit)?.ledgerId ?? "",
       categoryIds,
       categoryId: categoryIds[0],
-      note: i.note?.trim() || undefined,
       source: i.source ?? "manual",
       lines,
     };
@@ -111,7 +108,6 @@ export function makeTx(i: NewTransactionInput, id: string): Transaction {
     toAccountId: i.type === "transfer" ? i.toAccountId : undefined,
     categoryId: i.type === "transfer" ? undefined : i.categoryId,
     categoryIds: i.type === "transfer" ? undefined : i.categoryIds,
-    note: i.note?.trim() || undefined,
     source: i.source ?? "manual",
     lines: buildLines(i.type, i.amount, i.accountId, {
       categoryId: i.categoryId,

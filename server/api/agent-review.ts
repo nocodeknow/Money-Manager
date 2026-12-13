@@ -22,7 +22,7 @@ const cursorSchema = z.strictObject({
 export const agentReviewStateSql = `SELECT revision, (SELECT revision FROM inbox_read_state WHERE id=1) AS inboxRevision,
     (SELECT MAX(date) FROM reconciliation_checkpoints WHERE invalidated_at IS NULL) AS checkpointDate
     FROM ledger_state WHERE id=1`;
-export const agentTransactionColumns = `t.id,t.date,t.type,t.description,NULL AS note,t.source,
+export const agentTransactionColumns = `t.id,t.date,t.type,t.description,t.source,
        (SELECT json_object('source',r.source,'id',r.source_id,'bankReference',r.bank_reference)
         FROM agent_inbox_receipts r WHERE t.id LIKE 'tx_%' AND r.inbox_id = substr(t.id, 4)
         ORDER BY (r.event_key IS NOT NULL) DESC,r.received_at,r.source,r.source_id LIMIT 1) AS delivery,

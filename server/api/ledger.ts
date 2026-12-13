@@ -95,7 +95,6 @@ export async function saveTransaction(
     date: tx.date,
     type: tx.type,
     description: tx.description,
-    note: tx.note ?? null,
     source: tx.source,
     accountId: tx.accountId,
     toAccountId: tx.toAccountId ?? null,
@@ -113,15 +112,14 @@ export async function saveTransaction(
       binding
         .prepare(
           `INSERT INTO transactions
-      (id, date, type, description, note, source, account_id, to_account_id, modified_at)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
+      (id, date, type, description, source, account_id, to_account_id, modified_at)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
         )
         .bind(
           tx.id,
           header.date,
           header.type,
           header.description,
-          header.note,
           header.source,
           header.accountId,
           header.toAccountId,

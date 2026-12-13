@@ -78,7 +78,6 @@ export const transactions = sqliteTable(
     date: text("date").notNull(),
     type: text("type", { enum: ["expense", "income", "transfer", "split"] }).notNull(),
     description: text("description").notNull(),
-    note: text("note"),
     source: text("source", { enum: ["manual", "import"] }).notNull(),
     // Display hints preserve existing imported rows. Money/category totals come from lines.
     accountId: text("account_id")
@@ -97,7 +96,6 @@ export const transactions = sqliteTable(
     check("transaction_type", sql`${t.type} IN ('expense','income','transfer','split')`),
     check("transaction_source", sql`${t.source} IN ('manual','import')`),
     check("transaction_description", sql`length(${t.description}) <= 500`),
-    check("transaction_note", sql`${t.note} IS NULL OR length(${t.note}) <= 4000`),
     check("transaction_posted", sql`${t.posted} IN (0, 1)`),
     check(
       "transaction_date",

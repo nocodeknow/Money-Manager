@@ -273,10 +273,6 @@ function HistorySnapshot({
               <dd className="whitespace-pre-wrap break-words">{tx.description || "—"}</dd>
             </div>
             <div>
-              <dt className="text-xs text-sand-11">Note</dt>
-              <dd className="whitespace-pre-wrap break-words">{tx.note || "—"}</dd>
-            </div>
-            <div>
               <dt className="text-xs text-sand-11">Source</dt>
               <dd>{tx.source === "import" ? "Imported" : "Manual"}</dd>
             </div>

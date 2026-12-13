@@ -147,7 +147,6 @@ export function createApiRepository(fetcher: typeof fetch = (...args) => fetch(.
       date: tx.date,
       type: tx.type,
       description: tx.description,
-      note: tx.note,
       accountId: tx.accountId,
       toAccountId: tx.toAccountId,
       lines: tx.lines,

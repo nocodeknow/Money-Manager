@@ -104,8 +104,8 @@ it("downloads the filtered transaction list as CSV", async () => {
   );
   expect(filename).toMatch(/^transactions-\d{4}-\d{2}-\d{2}\.csv$/);
   expect(lines).toEqual([
-    "Date,Type,Description,Category,Account / counterparty,Amount (INR),Note",
-    "2026-09-26,Expense,Lunch,Daily expenses › Others,HDFC,10.01,",
+    "Date,Type,Description,Category,Account / counterparty,Amount (INR)",
+    "2026-09-26,Expense,Lunch,Daily expenses › Others,HDFC,10.01",
     "",
   ]);
 });
@@ -119,11 +119,11 @@ it("downloads a ledger CSV with signed amounts and running balances", async () =
   );
   expect(filename).toMatch(/^ledger-hdfc-\d{4}-\d{2}-\d{2}\.csv$/);
   expect(lines[0]).toBe(
-    "Date,Type,Description,Category,Account / counterparty,Amount (INR),Note,Running balance (INR)",
+    "Date,Type,Description,Category,Account / counterparty,Amount (INR),Running balance (INR)",
   );
   expect(lines.slice(1, -1)).toEqual([
-    "2026-09-25,Income,Earnings,Earnings,Earnings,10000.00,,20000.00",
-    "2026-09-26,Expense,Lunch,Daily expenses › Others,Daily expenses › Others,-10.01,,19989.99",
+    "2026-09-25,Income,Earnings,Earnings,Earnings,10000.00,20000.00",
+    "2026-09-26,Expense,Lunch,Daily expenses › Others,Daily expenses › Others,-10.01,19989.99",
   ]);
 });
 

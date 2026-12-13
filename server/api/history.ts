@@ -63,10 +63,10 @@ export async function undoTransactionHistory(binding: LedgerDatabase, id: number
   const context: UndoContext = { row, before: entry.before, after: entry.after };
   if (!entry.before) await deleteTransaction(binding, row.transaction_id, context);
   else {
-    const { id: transactionId, date, type, description, note, accountId, toAccountId, lines } = entry.before;
+    const { id: transactionId, date, type, description, accountId, toAccountId, lines } = entry.before;
     await saveTransaction(
       binding,
-      { id: transactionId, date, type, description, note, accountId, toAccountId, lines },
+      { id: transactionId, date, type, description, accountId, toAccountId, lines },
       entry.after ? "update" : "create",
       undefined,
       context,

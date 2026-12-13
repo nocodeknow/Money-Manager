@@ -35,7 +35,6 @@ export function transactionVersion(tx: Transaction | null | undefined): string {
           tx.date,
           tx.type,
           tx.description,
-          tx.note ?? null,
           tx.source,
           tx.accountId,
           tx.toAccountId ?? null,

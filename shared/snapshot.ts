@@ -69,7 +69,6 @@ const snapshotSchema = z.strictObject({
       toAccountId: id.optional(),
       categoryId: id.optional(),
       categoryIds: z.array(id).optional(),
-      note: z.string().max(4000).optional(),
       source: z.enum(["manual", "import"]),
       lines: z
         .array(
@@ -213,7 +212,6 @@ export function normalizeParsedSnapshot(input: LedgerSnapshot): LedgerSnapshot {
       ...(tx.toAccountId ? { toAccountId: tx.toAccountId } : {}),
       ...(categoryIds[0] ? { categoryId: categoryIds[0] } : {}),
       ...(categoryIds.length ? { categoryIds } : {}),
-      ...(tx.note !== undefined ? { note: tx.note } : {}),
       source: tx.source,
       lines: tx.lines,
     };

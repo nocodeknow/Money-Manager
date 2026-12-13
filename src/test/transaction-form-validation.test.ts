@@ -11,7 +11,6 @@ const valid = {
   category: "exp_others",
   account: "acc_cash",
   to: "",
-  note: "",
 };
 
 it.each(["1e3", "0x10", "12abc", "Infinity", "-5", "1.234", "9007199254740991"])(

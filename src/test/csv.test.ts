@@ -43,17 +43,16 @@ describe("CSV builder", () => {
         category: "Daily expenses › Others",
         account: "HDFC",
         amount: -10.01,
-        note: "=cmd",
         balance: 19989.99,
       },
     ];
     expect(transactionsCsv(rows)).toBe(
-      "Date,Type,Description,Category,Account / counterparty,Amount (INR),Note\r\n" +
-        `2026-09-26,Expense,"Lunch, with team",Daily expenses › Others,HDFC,-10.01,'=cmd\r\n`,
+      "Date,Type,Description,Category,Account / counterparty,Amount (INR)\r\n" +
+        `2026-09-26,Expense,"Lunch, with team",Daily expenses › Others,HDFC,-10.01\r\n`,
     );
     expect(transactionsCsv(rows, { runningBalance: true }).split("\r\n")).toEqual([
-      "Date,Type,Description,Category,Account / counterparty,Amount (INR),Note,Running balance (INR)",
-      `2026-09-26,Expense,"Lunch, with team",Daily expenses › Others,HDFC,-10.01,'=cmd,19989.99`,
+      "Date,Type,Description,Category,Account / counterparty,Amount (INR),Running balance (INR)",
+      `2026-09-26,Expense,"Lunch, with team",Daily expenses › Others,HDFC,-10.01,19989.99`,
       "",
     ]);
   });

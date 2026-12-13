@@ -39,11 +39,10 @@ beforeEach(async () => {
 it("reloads bounded read groups with more than 2 MiB of escaped text without changing field or allocation order", async () => {
   const target = structuredClone(fixture);
   const original = fixture.transactions.find((tx) => tx.type === "expense")!;
-  target.transactions = Array.from({ length: 100 }, (_, index) => ({
+  target.transactions = Array.from({ length: 700 }, (_, index) => ({
     ...original,
     id: `tx_text_${String(index).padStart(3, "0")}`,
-    description: `Quotes ' " and ₹ · ${index}`,
-    note: "\u0001".repeat(4000),
+    description: `${"\u0001".repeat(470)}Quotes ' " and ₹ · ${index}`,
   }));
   const backup = createBackup(target);
   expect(new TextEncoder().encode(JSON.stringify(backup)).byteLength).toBeGreaterThan(2 * 1024 * 1024);
@@ -96,7 +95,7 @@ it("previews and restores every field, archived history and out-of-order categor
   target.categories.forEach((category) => {
     if (category.kind === "expense") category.archived = true;
   });
-  target.transactions[0].note = " A restored note with ₹ and \n another line ";
+  target.transactions[0].description = " A restored description with ₹ and \n another line ";
   const backup = createBackup(target);
   expect(backup.data).toEqual(normalizeSnapshot(target));
   const input = await restoreInput(backup);
@@ -256,7 +255,7 @@ it("restores 1500 synthetic entries within the free-tier query and bound-value l
   target.transactions = Array.from({ length: 1500 }, (_, i) => ({
     ...structuredClone(fixture.transactions[i % 4]),
     id: `tx_bulk_${i}`,
-    note: "A note ".repeat(100),
+    description: "A description ".repeat(30),
   }));
   const input = await restoreInput(createBackup(target));
   const batch = env.DB.batch.bind(env.DB);

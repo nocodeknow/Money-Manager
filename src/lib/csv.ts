@@ -41,21 +41,12 @@ export interface TransactionCsvRow {
   category: string;
   account: string;
   amount: number;
-  note?: string;
   balance?: number;
 }
 
 /** Pure CSV for the currently filtered transaction or ledger list. */
 export function transactionsCsv(rows: TransactionCsvRow[], { runningBalance = false } = {}): string {
-  const header = [
-    "Date",
-    "Type",
-    "Description",
-    "Category",
-    "Account / counterparty",
-    "Amount (INR)",
-    "Note",
-  ];
+  const header = ["Date", "Type", "Description", "Category", "Account / counterparty", "Amount (INR)"];
   if (runningBalance) header.push("Running balance (INR)");
   return buildCsv(
     header,
@@ -67,7 +58,6 @@ export function transactionsCsv(rows: TransactionCsvRow[], { runningBalance = fa
         row.category,
         row.account,
         csvMoney(row.amount),
-        row.note ?? "",
       ];
       if (runningBalance) cells.push(row.balance === undefined ? "" : csvMoney(row.balance));
       return cells;

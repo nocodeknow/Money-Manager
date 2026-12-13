@@ -247,7 +247,6 @@ it("preserves restored text after reloads and catalog responses while trimming n
   restored.people[0].name = "  Friend  ";
   restored.categories[0].name = "  Original category  ";
   restored.transactions[0].description = "  Original description  ";
-  restored.transactions[0].note = "\n  Original note\n";
   const repository = createApiRepository(
     vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(restored))),
   );
@@ -265,13 +264,11 @@ it("preserves restored text after reloads and catalog responses while trimming n
     date: tx.date,
     type: tx.type,
     description: tx.description,
-    note: tx.note,
     accountId: tx.accountId,
     toAccountId: tx.toAccountId,
     lines: tx.lines,
   });
   expect(parsed.description).toBe("Original description");
-  expect(parsed.note).toBe("Original note");
 });
 
 it("rejects fractional paise in an opening balance and retains a failed account draft", async () => {

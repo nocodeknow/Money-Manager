@@ -11,7 +11,7 @@ import { fixture } from "./fixtures/ledger";
 import type { HistoryEntry, HistoryPage } from "../../shared/history";
 
 const before = fixture.transactions.find((tx) => tx.type === "expense")!;
-const after = { ...before, description: "Changed lunch", note: "New note" };
+const after = { ...before, description: "Changed lunch" };
 const entry: HistoryEntry = {
   id: 1,
   transactionId: before.id,
@@ -68,7 +68,6 @@ it("compares historical snapshots and confirms undo before updating the ledger",
   const newValues = screen.getByRole("region", { name: "After" });
   expect(within(oldValues).getByText("Lunch")).toBeInTheDocument();
   expect(within(newValues).getByText("Changed lunch")).toBeInTheDocument();
-  expect(within(newValues).getByText("New note")).toBeInTheDocument();
   expect(within(oldValues).getByText("HDFC")).toBeInTheDocument();
   expect(screen.getAllByText(/12:00.*IST/).length).toBeGreaterThan(0);
   await user.click(screen.getByRole("button", { name: "Undo change" }));

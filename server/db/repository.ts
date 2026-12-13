@@ -58,7 +58,6 @@ function snapshotQueries(binding: LedgerDatabase, transactionId?: string) {
         date: "t.date",
         type: "t.type",
         description: "t.description",
-        note: "t.note",
         source: "t.source",
         accountId: "t.account_id",
         toAccountId: "t.to_account_id",
@@ -222,7 +221,6 @@ function snapshotFromRows(
       accountId: row.accountId,
       ...(row.toAccountId !== null ? { toAccountId: row.toAccountId } : {}),
       ...(categoryIds[0] ? { categoryId: categoryIds[0], categoryIds } : {}),
-      ...(row.note !== null ? { note: row.note } : {}),
       source: row.source,
       lines: lines.map((line) => ({
         ledgerId: line.ledgerId,

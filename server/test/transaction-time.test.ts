@@ -16,8 +16,8 @@ import type { Transaction } from "../../src/types";
 
 const original = fixture.transactions.find((tx) => tx.type === "expense")!;
 const draft = (tx: Transaction) => {
-  const { id, date, type, description, note, accountId, toAccountId, lines } = tx;
-  return { id, date, type, description, note, accountId, toAccountId, lines };
+  const { id, date, type, description, accountId, toAccountId, lines } = tx;
+  return { id, date, type, description, accountId, toAccountId, lines };
 };
 const modified = (id: string, db = env.DB) =>
   db.prepare("SELECT modified_at FROM transactions WHERE id=?").bind(id).first<string>("modified_at");

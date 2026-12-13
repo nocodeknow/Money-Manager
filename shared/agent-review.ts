@@ -13,7 +13,6 @@ export const agentTransactionSchema = z.strictObject({
   date: calendarDate,
   type: z.enum(["expense", "income", "transfer", "split"]),
   description: z.string(),
-  note: z.string().nullable(),
   delivery: z
     .strictObject({ source: z.string(), id: z.string(), bankReference: z.string().nullable() })
     .nullable(),

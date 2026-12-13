@@ -154,7 +154,7 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
           .map((id) => categoryPath(id, categories))
           .join(" ");
         const hay =
-          `${t.description} ${categoryNames} ${label(t)} ${t.note ?? ""} ${ledger ? Math.abs(ledgerAmounts.get(t.id) ?? 0) : t.amount}`.toLowerCase();
+          `${t.description} ${categoryNames} ${label(t)} ${ledger ? Math.abs(ledgerAmounts.get(t.id) ?? 0) : t.amount}`.toLowerCase();
         const amount = ledger ? (ledgerAmounts.get(t.id) ?? 0) : t.amount;
         if (!hay.includes(term) && !amountMatchesQuery(amount, term)) return false;
       }
@@ -218,7 +218,6 @@ export function TransactionList({ ledger = false }: { ledger?: boolean }) {
         account:
           ledger && selectedId ? counterLedgerLabel(t, selectedId, accounts, people, categories) : label(t),
         amount: ledger ? (ledgerAmounts.get(t.id) ?? 0) : t.amount,
-        note: t.note,
         balance: ledger ? runningBalances.get(t.id) : undefined,
       })),
       { runningBalance: ledger },

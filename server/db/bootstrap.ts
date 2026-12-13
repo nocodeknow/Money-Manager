@@ -94,7 +94,6 @@ export async function bootstrapLocalDatabase(
         modifiedAt: transactionDateTimestamp(tx.date),
         type: tx.type,
         description: tx.description,
-        note: tx.note,
         source: tx.source,
         accountId: tx.accountId,
         toAccountId: tx.toAccountId,

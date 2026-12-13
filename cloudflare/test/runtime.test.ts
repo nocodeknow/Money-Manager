@@ -86,14 +86,13 @@ it("rolls back the whole financial batch when a final posting fails", async () =
     "CREATE TRIGGER reject_cloud_post BEFORE UPDATE OF posted ON transactions WHEN NEW.posted=1 AND NEW.description='Force rollback' BEGIN SELECT RAISE(ABORT,'Test rejection'); END",
   ).run();
   try {
-    const { id, date, type, accountId, toAccountId, note, lines } = original;
+    const { id, date, type, accountId, toAccountId, lines } = original;
     const response = await request(`/api/transactions/${id}`, "PUT", {
       id,
       date,
       type,
       accountId,
       toAccountId,
-      note,
       lines,
       description: "Force rollback",
     });
@@ -107,14 +106,13 @@ it("rolls back the whole financial batch when a final posting fails", async () =
 
 it("records a transaction once across retries and exports a valid backup", async () => {
   const original = fixture.transactions.find((tx) => tx.type === "expense")!;
-  const { date, type, accountId, toAccountId, note, lines } = original;
+  const { date, type, accountId, toAccountId, lines } = original;
   const input = {
     id: "tx_cloud_retry",
     date,
     type,
     accountId,
     toAccountId,
-    note,
     lines,
     description: "Cloud retry",
   };
@@ -144,14 +142,13 @@ it("enforces checkpoint confirmation and atomically invalidates the checkpoint o
     ).status,
   ).toBe(201);
   const original = fixture.transactions.find((tx) => tx.type === "expense")!;
-  const { id, date, type, accountId, toAccountId, note, lines } = original;
+  const { id, date, type, accountId, toAccountId, lines } = original;
   const input = {
     id,
     date,
     type,
     accountId,
     toAccountId,
-    note,
     lines,
     description: "Confirmed historical edit",
   };

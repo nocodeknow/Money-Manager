@@ -12,8 +12,8 @@ import { exportBackup, previewRestore, restoreBackup } from "../api/backup";
 
 const expense = fixture.transactions.find((tx) => tx.type === "expense")!;
 const draft = (tx: Transaction) => {
-  const { id, date, type, description, note, accountId, toAccountId, lines } = tx;
-  return { id, date, type, description, note, accountId, toAccountId, lines };
+  const { id, date, type, description, accountId, toAccountId, lines } = tx;
+  return { id, date, type, description, accountId, toAccountId, lines };
 };
 const current = async (id: string) => (await loadSnapshot(env.DB, id)).transactions[0];
 beforeEach(async () => {
@@ -27,17 +27,13 @@ it("records complete before/after values atomically, with stable names and times
     draft({ ...expense, id: "tx_history", description: "Added" }),
     "create",
   );
-  await saveTransaction(
-    env.DB,
-    draft({ ...created.transaction, description: "Edited", note: "Details" }),
-    "update",
-  );
+  await saveTransaction(env.DB, draft({ ...created.transaction, description: "Edited" }), "update");
   await deleteTransaction(env.DB, "tx_history");
   await deleteTransaction(env.DB, "tx_history");
   const page = historyPageSchema.parse(await listTransactionHistory(env.DB));
   expect(page.entries.map((entry) => entry.action)).toEqual(["delete", "update", "create"]);
   expect(page.entries[0]).toMatchObject({
-    before: { description: "Edited", note: "Details" },
+    before: { description: "Edited" },
     after: null,
     canUndo: true,
   });

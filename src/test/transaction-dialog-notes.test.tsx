@@ -19,59 +19,22 @@ function Observe({ id, onChange }: { id: string; onChange: (tx: Transaction | un
   return null;
 }
 
-it("adds a note to a new expense", async () => {
+it("exposes only description (no separate Notes field) on simple and split dialogs", () => {
   const repository = memoryRepository();
-  const create = vi.spyOn(repository, "createTransaction");
-  const user = userEvent.setup();
-  render(
+  const { unmount } = render(
     <StoreProvider repository={repository}>
       <AddTransactionDialog onClose={vi.fn()} toast={vi.fn()} />
     </StoreProvider>,
   );
-  await user.type(screen.getByRole("textbox", { name: "Amount (INR)" }), "42");
-  await user.click(screen.getByRole("button", { name: "Category" }));
-  await user.click(screen.getByRole("option", { name: "Daily expenses › Others" }));
-  await user.type(screen.getByRole("textbox", { name: "Notes (optional)" }), "Receipt in drawer");
-  await user.click(screen.getByRole("button", { name: "Add expense" }));
-  await waitFor(() => expect(create).toHaveBeenCalledOnce());
-  expect(create.mock.calls[0][0]).toMatchObject({ amount: 42, note: "Receipt in drawer" });
-});
-
-it("edits notes on simple and split transactions", async () => {
-  const repository = memoryRepository();
-  repository.updateTransaction = vi.fn(async (tx: Transaction) => tx);
-  const user = userEvent.setup();
-  let saved: Transaction | undefined;
-  const { unmount } = render(
-    <StoreProvider repository={repository}>
-      <Observe id={expense.id} onChange={(tx) => (saved = tx)} />
-      <EditTransactionDialog id={expense.id} onClose={vi.fn()} toast={vi.fn()} />
-    </StoreProvider>,
-  );
-  const notes = screen.getByRole("textbox", { name: "Notes (optional)" });
-  expect(notes).toHaveValue("");
-  // Optional notes never take initial focus away from the first blank required field.
-  expect(notes).not.toHaveFocus();
-  await user.type(notes, "Team lunch");
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(saved?.note).toBe("Team lunch"));
+  expect(screen.queryByRole("textbox", { name: /notes/i })).not.toBeInTheDocument();
   unmount();
 
-  let savedSplit: Transaction | undefined;
-  const splitRepository = memoryRepository();
-  splitRepository.updateTransaction = vi.fn(async (tx: Transaction) => tx);
   render(
-    <StoreProvider repository={splitRepository}>
-      <Observe id={split.id} onChange={(tx) => (savedSplit = tx)} />
+    <StoreProvider repository={repository}>
       <EditTransactionDialog id={split.id} onClose={vi.fn()} toast={vi.fn()} />
     </StoreProvider>,
   );
-  const splitNotes = screen
-    .getAllByRole("textbox", { name: "Notes (optional)" })
-    .find((element) => !element.closest("[hidden]"))!;
-  await user.type(splitNotes, "Friends owe their share");
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(savedSplit?.note).toBe("Friends owe their share"));
+  expect(screen.queryByRole("textbox", { name: /notes/i })).not.toBeInTheDocument();
 });
 
 const review: InboxItem = {

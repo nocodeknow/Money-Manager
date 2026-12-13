@@ -215,14 +215,13 @@ export async function restoreBackup(binding: LedgerDatabase, input: RestoreReque
   }
   insertJson(
     "transactions",
-    "id,date,type,description,note,source,account_id,to_account_id,modified_at",
-    9,
+    "id,date,type,description,source,account_id,to_account_id,modified_at",
+    8,
     backup.data.transactions.map((tx) => [
       tx.id,
       tx.date,
       tx.type,
       tx.description,
-      tx.note ?? null,
       tx.source,
       tx.accountId,
       tx.toAccountId ?? null,

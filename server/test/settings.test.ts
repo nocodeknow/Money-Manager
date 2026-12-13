@@ -18,7 +18,6 @@ const draft = (tx: Transaction) => ({
   date: tx.date,
   type: tx.type,
   description: tx.description,
-  note: tx.note,
   accountId: tx.accountId,
   toAccountId: tx.toAccountId,
   lines: tx.lines,

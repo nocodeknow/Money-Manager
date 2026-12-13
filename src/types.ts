@@ -56,7 +56,6 @@ export interface Transaction {
   categoryId?: string;
   /** All categories represented when an imported row has a split allocation. */
   categoryIds?: string[];
-  note?: string;
   source: "manual" | "import";
   /** The journal entry. This (not the fields above) is what balances and reports derive from. */
   lines: JournalLine[];

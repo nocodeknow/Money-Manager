@@ -15,7 +15,6 @@ const draft = (tx: Transaction) => ({
   description: tx.description,
   accountId: tx.accountId,
   toAccountId: tx.toAccountId,
-  note: tx.note,
   lines: tx.lines,
 });
 function request(path: string, method = "GET", body?: unknown, headers?: Record<string, string>) {
@@ -97,7 +96,6 @@ it("edits a split atomically, preserves its imported source, and deletes its lin
   const body = {
     ...draft(original),
     description: "Changed",
-    note: "A note",
     lines: original.lines.map((line) => ({ ...line, debit: line.debit * 2, credit: line.credit * 2 })),
   };
   const response = await request(`/transactions/${original.id}`, "PUT", body);
@@ -106,7 +104,6 @@ it("edits a split atomically, preserves its imported source, and deletes its lin
     amount: 2000,
     source: "import",
     description: "Changed",
-    note: "A note",
   });
   const reloaded = await request("/snapshot");
   expect(await reloaded.json()).toEqual(await loadSnapshot(env.DB));
@@ -195,7 +192,9 @@ it("rejects cross-origin writes, malformed JSON, non-JSON bodies, and oversized 
       )
     ).status,
   ).toBe(400);
-  expect((await request("/transactions", "POST", { ...body, note: "x".repeat(70_000) })).status).toBe(413);
+  expect((await request("/transactions", "POST", { ...body, description: "x".repeat(70_000) })).status).toBe(
+    413,
+  );
   expect((await loadSnapshot(env.DB)).transactions).toHaveLength(4);
 });
 it("persists new accounts and people and rejects existing names", async () => {

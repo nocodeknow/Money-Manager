@@ -4,7 +4,7 @@ import { useId, useRef, useState, useEffect, useImperativeHandle, type Ref, type
 import { ArrowLeftRight } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { AccountSelect, CategorySelect } from "../../components/shared";
-import { AmountInput, Button, Field, Input, Textarea, typeMeta } from "../../components/ui";
+import { AmountInput, Button, Field, Input, typeMeta } from "../../components/ui";
 import { DatePicker } from "../../components/ui/date-picker";
 import { fmtDate, inr, todayIST } from "../../lib/format";
 import { nextId } from "../../state/store-model";
@@ -284,7 +284,6 @@ function SimpleTransactionForm({
         to:
           transaction?.toAccountId ??
           (review?.item.direction === "credit" && initialType === "transfer" ? review.item.accountId : ""),
-        note: transaction?.note ?? "",
       },
     });
   const {
@@ -295,7 +294,6 @@ function SimpleTransactionForm({
     category: categoryId,
     account: accountId,
     to: toAccountId,
-    note,
   } = useWatch({ control }) as TransactionFormValues;
   const setDate = (value: string) => setValue("date", value, { shouldValidate: formState.isSubmitted });
   const setAmount = (value: string) => setValue("amount", value, { shouldValidate: formState.isSubmitted });
@@ -306,7 +304,6 @@ function SimpleTransactionForm({
   const setAccountId = (value: string) =>
     setValue("account", value, { shouldValidate: formState.isSubmitted });
   const setToAccountId = (value: string) => setValue("to", value, { shouldValidate: formState.isSubmitted });
-  const setNote = (value: string) => setValue("note", value, { shouldValidate: formState.isSubmitted });
   useImperativeHandle(draftRef, () => ({
     read: () => {
       const draft = getValues();
@@ -355,7 +352,6 @@ function SimpleTransactionForm({
           accountId: values.account,
           toAccountId: values.type === "transfer" ? values.to : undefined,
           categoryId: values.type === "transfer" ? undefined : values.category,
-          note: values.note,
         };
         const tx = await (transaction
           ? updateTransaction(transaction.id, input)
@@ -419,21 +415,6 @@ function SimpleTransactionForm({
           aria-describedby={dby("amount")}
         />
       </div>
-    </Field>
-  );
-
-  const noteField = (
-    <Field label="Notes (optional)" htmlFor={f("note")} error={err("note")}>
-      <Textarea
-        id={f("note")}
-        data-keyboard-skip
-        rows={2}
-        maxLength={4000}
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        aria-invalid={!!err("note") || undefined}
-        aria-describedby={dby("note")}
-      />
     </Field>
   );
 
@@ -529,7 +510,6 @@ function SimpleTransactionForm({
                 aria-describedby={dby("description")}
               />
             </Field>
-            {noteField}
           </>
         ) : (
           <>
@@ -574,7 +554,6 @@ function SimpleTransactionForm({
                 onChange={(e) => setDescription(e.target.value)}
               />
             </Field>
-            {noteField}
           </>
         )}
       </fieldset>

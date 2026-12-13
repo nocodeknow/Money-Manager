@@ -80,7 +80,6 @@ it("validates paise, repeated ledgers, unknown selections, and unequal sides", (
   const data = {
     date: "2026-10-03",
     description: "Shared",
-    note: "",
     from: [{ ledgerId: "acc_kotak", amount: "1000" }],
     to: [
       { ledgerId: "exp_others", amount: "230" },

@@ -10,8 +10,8 @@ import type { Transaction } from "../../src/types";
 import { saveTransaction } from "../api/ledger";
 
 const draft = (tx: Transaction) => {
-  const { id, date, type, description, note, accountId, toAccountId, lines } = tx;
-  return { id, date, type, description, note, accountId, toAccountId, lines };
+  const { id, date, type, description, accountId, toAccountId, lines } = tx;
+  return { id, date, type, description, accountId, toAccountId, lines };
 };
 async function request(path: string, method = "GET", body?: unknown, token?: string) {
   return app.request(
