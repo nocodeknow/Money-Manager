@@ -7,6 +7,9 @@ if [ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]; then
   # shellcheck source=/dev/null
   . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" >/dev/null 2>&1 || true
   nvm use --silent >/dev/null 2>&1 || true
+  if [ -n "${NVM_BIN:-}" ]; then
+    export PATH="$NVM_BIN:$PATH"
+  fi
 fi
 
 branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
