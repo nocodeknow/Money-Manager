@@ -272,8 +272,8 @@ function SimpleTransactionForm({
             : review
               ? String(review.item.amount)
               : "",
-        // Inbox approvals start from the bank narration so approving without typing keeps context.
-        description: transaction?.description ?? review?.item.narrationHint.trim() ?? "",
+        // Inbox approvals start blank; the bank narration is only shown as a placeholder hint.
+        description: transaction?.description ?? "",
         category: transaction?.type !== "split" ? (transaction?.categoryId ?? "") : "",
         account:
           transaction && transaction.type !== "split"

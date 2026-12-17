@@ -93,7 +93,7 @@ export function SplitTransactionForm({
       resolver: zodResolver(schema),
       defaultValues: {
         date: transaction?.date ?? review?.item.date ?? todayIST(),
-        description: transaction?.description ?? review?.item.narrationHint.trim() ?? "",
+        description: transaction?.description ?? "",
         from: transaction
           ? transaction.lines
               .filter((line) => line.credit > 0)
